@@ -23,6 +23,10 @@ import sys
 import numpy as np
 import torch
 import torch.nn.functional as F
+
+# decodificação de vídeo pela placa: d3d11va no Windows; fora dele, nada ainda (o VAAPI do Linux só entra depois de
+# validado na distribuição — a mesma regra de util._hwaccel_args; decodifica no processador, os vídeos da cena são curtos)
+_HWACCEL = ["-hwaccel", "d3d11va"] if os.name == "nt" else []
 from PIL import Image, ImageDraw, ImageFont
 from enquadramento_gpu import conter_caixa, foco_saliente  # noqa: E402,F401  moram lá desde 11/12 (teto de linhas deste arquivo)
 
@@ -372,7 +376,7 @@ def quadros_video(ffmpeg: str, caminho: str, n: int, inicio: float = 0.3, inteir
     m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info)
     w, h = (int(m.group(1)), int(m.group(2))) if m else (W, H)
     w, h = w - w % 2, h - h % 2
-    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-stream_loop", "-1",
+    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-stream_loop", "-1",
                           "-ss", f"{inicio:.3f}", "-i", caminho, "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n),
                           "-pix_fmt", "nv12", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     tam = w * h * 3 // 2
@@ -416,7 +420,7 @@ def quadros_segmento(ffmpeg: str, caminho: str, ini: float, n: int):
     info = subprocess.run([ffmpeg, "-hide_banner", "-i", caminho], capture_output=True).stderr.decode("utf-8", "replace")
     m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info)
     w, h = (int(m.group(1)) - int(m.group(1)) % 2, int(m.group(2)) - int(m.group(2)) % 2)
-    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-ss", f"{ini:.3f}", "-i", caminho,
+    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-ss", f"{ini:.3f}", "-i", caminho,
                           "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n), "-pix_fmt", "nv12", "-f", "rawvideo", "-"],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     ultimo = None
@@ -859,7 +863,7 @@ def _quadros_empilhados(arq: str):
     import os
     info = subprocess.run([FFMPEG, "-hide_banner", "-i", arq], capture_output=True).stderr.decode("utf-8", "replace")
     w, h2 = (int(x) for x in re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info).groups())
-    p = subprocess.Popen([FFMPEG, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-i", arq,
+    p = subprocess.Popen([FFMPEG, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-i", arq,
                           "-pix_fmt", "nv12", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     tam, h = w * h2 * 3 // 2, h2 // 2
     try:
