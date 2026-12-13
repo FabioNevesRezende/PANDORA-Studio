@@ -15,6 +15,8 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
   clique em Conserte o PANDORA. Ele confere o seu PC e manda o seu texto para o chat de suporte, que propõe o
   conserto (nada muda sem o seu clique).
 - Projetos: o menu ⋯ da pasta não fica mais cortado atrás do painel lateral.
+- Chat do vídeo: não pede mais fonte para o que você mesmo escreveu no roteiro, e mostra onde trocar um bloco
+  (na tela Roteiro, editando o texto e aprovando).
 
 ## 1.0.5
 - IA de texto: o Codex agora pesquisa na internet. A pesquisa e a checagem do roteiro usam a busca ao vivo

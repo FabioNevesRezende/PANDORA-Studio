@@ -182,6 +182,8 @@ button.status-placa:hover { border-color: var(--borda-ativa); }
 .cartao-conserte > .ico { margin-top: 2px; color: var(--lilas); }
 .cartao-conserte-corpo { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .cartao-conserte-corpo strong { color: var(--texto); font-weight: 600; }
+/* a regra do .aviso-movimento span (flex 1 1 280px) viraria 280 px de altura nesta coluna */
+.cartao-conserte-corpo > span { flex: none; }
 .cartao-conserte-linha { display: flex; flex-wrap: wrap; gap: var(--e1); }
 .cartao-conserte-linha .campo { flex: 1 1 220px; min-width: 0; }
 .cartao-conserte-corpo a { align-self: flex-start; }
