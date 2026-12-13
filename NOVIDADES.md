@@ -4,6 +4,18 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.6
+- Sem depender do Claude: quem usa só o Codex, o Antigravity ou o OpenCode produz no Automático, com a IA que
+  tem no PC. O Codex e o Antigravity também conferem os quadros do vídeo e seguem a imagem de referência da
+  miniatura.
+- Motion e vídeo 100% animado: sem o Claude Code, vão para a sua IA ligada pelo plugue do PANDORA (Conexões ›
+  Outras IAs no PANDORA; o Codex também pode ser ligado assim). Sem nenhum dos dois, o vídeo animado avisa logo
+  ao criar, antes de gastar roteiro e voz.
+- Início: o cartão "Problemas com o PANDORA? Ele se conserta." tem um campo: escreva o bug que está tendo e
+  clique em Conserte o PANDORA. Ele confere o seu PC e manda o seu texto para o chat de suporte, que propõe o
+  conserto (nada muda sem o seu clique).
+- Projetos: o menu ⋯ da pasta não fica mais cortado atrás do painel lateral.
+
 ## 1.0.5
 - IA de texto: o Codex agora pesquisa na internet. A pesquisa e a checagem do roteiro usam a busca ao vivo
   dele, e o aviso "Codex não pesquisa na internet" deixa de aparecer.

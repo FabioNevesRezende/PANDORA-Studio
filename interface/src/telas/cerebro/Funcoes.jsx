@@ -24,8 +24,14 @@ const NOTA = {
     <span data-fn="ia_pesquisa_sem_web_assume">Sem nenhum deles, a pesquisa vai para a sua IA mesmo sem web, com aviso. </span>
     <span data-fn="ia_sabe_a_data_de_hoje">Toda IA recebe a data de hoje.</span>
   </>,
-  motion: <span data-fn="ia_motion_outras_ias">As suas outras IAs ficam de reserva do motion.</span>,
-  visao: <span data-fn="ia_revisor_com_a_ia_da_pessoa">Sem o Claude no PC, a revisão das imagens usa esta IA.</span>,
+  motion: <>
+    <span data-fn="ia_motion_outras_ias">As suas outras IAs ficam de reserva do motion. </span>
+    <span data-fn="motion_pelo_plugue_sem_claude">Sem o Claude, o que grava arquivos vai para a sua IA ligada pelo plugue.</span>
+  </>,
+  visao: <>
+    <span data-fn="ia_revisor_com_a_ia_da_pessoa">Sem o Claude no PC, a revisão das imagens usa esta IA. </span>
+    <span data-fn="quadros_e_referencia_anexados">A conferência dos quadros e a referência da miniatura também.</span>
+  </>,
 };
 
 export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPreset, aoMeuJeito, ocupado, refPrimeiro }) {
@@ -60,7 +66,8 @@ export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPrese
           </button>
         </div>
       </LayoutGroup>
-      <p className="texto-p cb-dica">Defina o que cada IA faz. Cada uma trabalha na função em que é melhor e, quando uma falha (cota, login ou outro erro), a reserva escolhida para a função assume.</p>
+      <p className="texto-p cb-dica">Defina o que cada IA faz. Cada uma trabalha na função em que é melhor e, quando uma falha (cota, login ou outro erro), a reserva escolhida para a função assume.{" "}
+        <span data-fn="ia_automatico_com_a_ia_do_pc">Sem o Claude, o Automático usa a IA que você tem: o Codex, o Antigravity ou o OpenCode.</span></p>
 
       <div className="cb-aviso cb-lilas em-breve" aria-disabled="true" data-fn="ce_cerebro_minimo">
         <span className="cb-aviso-ico"><Info className="ico" aria-hidden="true" /></span>

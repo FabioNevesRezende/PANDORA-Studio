@@ -20,6 +20,10 @@ def campos(d: dict, out: dict) -> None:
         if d["animado"] and not animado.instalado():  # 09/12: sem isto a falta só aparecia depois do roteiro e da voz
             raise ValueError("O motor do navegador não está instalado nesta pasta (falta motor_html\\node_modules). "
                              "Rode o INSTALAR_PANDORA.bat de novo: ele instala o motor e confere no fim.")
+        if d["animado"] and not animado.tem_quem_escreva():  # 13/12: a falta também só aparecia depois do roteiro e da voz
+            raise ValueError("O vídeo 100% animado precisa de uma IA que grave os arquivos das cenas: o Claude Code, ou a sua IA "
+                             "(o Codex também) ligada pelo plugue do PANDORA, em Conexões, Outras IAs no PANDORA. Se ela já está ligada, abra "
+                             "a sua IA e peça para ela pegar as tarefas do PANDORA.")
         out["animado"] = d["animado"] or None
 
 

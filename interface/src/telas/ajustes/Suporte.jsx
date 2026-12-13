@@ -1,6 +1,6 @@
 // PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, LifeBuoy } from "lucide-react";
 import { api } from "../../api.js";
 import { useAvisar } from "../../casco/avisos.jsx";
@@ -11,10 +11,19 @@ import { Cab, Entra, Opcao } from "./pecas.jsx";
 import "../../estilo/conversa-nova.css";
 
 // chat de suporte (guia em guias/suporte/agente-suporte.md): olha o PC e explica simples; sem IA, o servidor responde sozinho
-export function ChatSuporte({ ir }) {
+export function ChatSuporte({ ir, inicial }) {
   const avisar = useAvisar();
   const C = useConversa("/api/chat-area/suporte", { ativa: true, avisar });
   const campoRef = useRef(null);
+  // o bug escrito no cartão do Início vai sozinho, depois de a conversa carregar (senão a leitura apagaria a mensagem)
+  const mandar = useRef(inicial || "");
+  const { carregando, texto, setTexto, enviar } = C;
+  useEffect(() => {
+    if (!mandar.current || carregando) return;
+    if (texto !== mandar.current) { setTexto(mandar.current); return; }
+    mandar.current = "";
+    enviar();
+  }, [carregando, texto, setTexto, enviar]);
   const [relatorio, setRelatorio] = useState("");
   // o relatório não usa IA: funciona mesmo quando nenhuma IA responde
   const copiar = async () => {
@@ -29,7 +38,7 @@ export function ChatSuporte({ ir }) {
     <section className="cartao cv-aba" aria-label="Chat de suporte do PANDORA" data-fn="suporte_chat_ajudante">
       <header className="cv-aba-cab">
         <strong>Chat de suporte do PANDORA</strong>
-        <p className="texto-p">Conte o que aconteceu. Eu olho o seu PC e explico bem simples.</p>
+        <p className="texto-p">Escreva o bug que está tendo. Eu olho o seu PC, explico bem simples e proponho o conserto.</p>
         <div className="conversa-cab-linha">
           <button type="button" className="bt bt-pequeno" onClick={copiar} data-fn="suporte_copiar_relatorio"><Copy className="ico ico-p" aria-hidden="true" />Copiar relatório</button>
         </div>

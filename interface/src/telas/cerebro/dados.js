@@ -17,7 +17,7 @@ export const OPS_IA = [["claude", "Claude"], ["fable", "Claude Fable"], ["sonnet
 export const PAPEL = { escrita: "Roteirista", direcao: "Diretor de cena", motion: "Motion", busca: "Busca de mídia", visao: "Olhar imagens", mimico: "Mímico", diretor: "Diretor" };
 export const PRESET_NOME = { pre_selecionado: "Automático (recomendado): quem respondeu neste PC vai na frente", tudo_claude: "Tudo no Claude", economizar: "Economizar cotas", economica: "IA econômica (GPT, Gemini e OpenCode na frente)" };
 // uma IA para tudo: o motion fica na base recomendada (Claude); as outras IAs entram nele de reserva sozinhas (11/12)
-export const PARA = { codex: ["escrita", "direcao", "busca", "visao", "diretor"], antigravity: ["escrita", "direcao", "busca", "diretor"],
+export const PARA = { codex: ["escrita", "direcao", "busca", "visao", "diretor"], antigravity: ["escrita", "direcao", "busca", "visao", "diretor"],
   opencode: ["escrita", "direcao", "busca", "diretor"] };
 export const QUE = { escrita: "roteiro, pesquisa, título, humanizar", direcao: "cenas, cortes, miniatura, pedidos de imagem", motion: "animações e gráficos feitos por código · recomendado: Claude",
   busca: "vídeos e imagens reais, receitas de busca", visao: "conferir se o material bate com a fala", mimico: "estudar e imitar um estilo", "3d": "bibliotecas 3D" };

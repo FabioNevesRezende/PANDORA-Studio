@@ -47,17 +47,19 @@ def _funcoes_sem_ia() -> list[str]:
 
 def _fica_de_fora(ias: list[dict]) -> str:
     """Sem o Claude o vídeo longo sai, mas com menos: o que cada IA faz vem de llm.capacidades (em llm.perguntar: sem web a
-    pesquisa responde só com o que o modelo sabe; sem abrir arquivos a conferência de quadros fica pendente; sem gravar arquivos
-    ficam as cenas novas de motion e o vídeo 100% animado, desde 11/12 abertos a outras IAs). Vazio quando o Claude respondeu."""
+    pesquisa responde só com o que o modelo sabe; sem ver imagens a conferência de quadros fica pendente; sem gravar arquivos
+    ficam as cenas novas de motion e o vídeo 100% animado, que vão para a IA ligada pelo plugue, decisão de 13/12).
+    Vazio quando o Claude respondeu."""
     from . import llm
     ok = [i["programa"] for i in ias if i["estado"] == "ok"]
     if "claude" in ok:
         return ""
     cap = set().union(*(llm.capacidades(p) for p in ok))
     fora = ((["a pesquisa na internet (o roteiro usa só o que a IA já sabe)"] if "web" not in cap else [])
-            + (["a conferência dos quadros do vídeo pela IA"] if "abrir_arquivos" not in cap else [])
-            + (["as cenas novas de motion e o vídeo 100% animado (precisam de uma IA que grave arquivos: o Claude Code ou a "
-                "IA ligada pelo plugue)"] if "escrever" not in cap else []))
+            + (["a conferência dos quadros do vídeo pela IA"] if "imagens" not in cap else [])
+            + (["as cenas novas de motion e o vídeo 100% animado (precisam de uma IA que grave arquivos: o Claude Code, ou a "
+                "sua IA ligada pelo plugue do PANDORA, em Conexões, e o Codex também pode ser ligado assim)"]
+               if "escrever" not in cap else []))
     return "Sem o Claude o vídeo sai, mas fica de fora: " + "; ".join(fora) + "."
 
 

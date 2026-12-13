@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
 import { Undo2 } from "lucide-react";
+import { abrirConserte } from "../abrirConserte.js";
 import { useAvisar } from "../avisos.jsx";
 import { desfazerRegra, destinoDaAcao, nomeDaEtapa, produzirAte } from "./dados.js";
 
@@ -19,7 +20,7 @@ export default function AcoesDaMensagem({ acoes, projeto, ir, aoTirar, aoProduzi
   const regras = lista.filter(([a]) => a.tipo === "desfazer");
 
   const clicar = a => {
-    if (a.tipo === "conserto") { window.dispatchEvent(new CustomEvent("pandora:conserte", { detail: a.valor })); return; }
+    if (a.tipo === "conserto") { abrirConserte(a.valor); return; }
     const destino = destinoDaAcao(a, projeto);
     if (destino) { ir(destino); return; }
     if (a.tipo === "etapa" && projeto) setPergunta(a);

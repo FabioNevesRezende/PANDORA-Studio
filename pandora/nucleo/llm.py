@@ -162,12 +162,12 @@ PRESETS = {
     "tudo_claude": {**{a: ["claude"] for a in ("escrita", "direcao", "busca", "visao", "mimico", "diretor")}, "motion": ["opus", "sonnet"]},
     # Codex e o Claude mais leve na frente; o Sonnet fica de reserva
     "economizar": {"escrita": ["codex", "sonnet"], "direcao": ["codex", "haiku"], "motion": ["sonnet", "opus"],
-                   "busca": ["sonnet", "agente"], "visao": ["haiku", "sonnet"], "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
+                   "busca": ["sonnet", "agente"], "visao": ["haiku", "sonnet", "codex"], "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
     # IA econômica (12/11): Codex (GPT), Antigravity (Gemini) e OpenCode escrevem e dirigem, com molde e exemplo no pedido
-    # (pandora/nucleo/economica.py). Ficam no Claude: a web de reserva (o Sonnet no fim da escrita), a conferência
-    # de foto e o juiz, no modelo mais leve, e o motion (nos presets, o Claude forte).
+    # (pandora/nucleo/economica.py). Ficam no Claude: a web de reserva (o Sonnet no fim da escrita), a conferência de foto e o
+    # juiz, no modelo mais leve (o Codex de reserva: quem só tem o GPT também olha imagens, 13/12), e o motion (o Claude forte).
     "economica": {"escrita": ["codex", "antigravity", "opencode", "sonnet"], "direcao": ["codex", "antigravity", "opencode", "haiku"],
-                  "motion": ["sonnet", "opus"], "busca": ["haiku", "sonnet"], "visao": ["haiku", "antigravity"],
+                  "motion": ["sonnet", "opus"], "busca": ["haiku", "sonnet"], "visao": ["haiku", "antigravity", "codex"],
                   "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
 }
 
@@ -272,7 +272,7 @@ def cadeia_da_area(area: str, projeto=None) -> list[str]:
     cad = list(dict.fromkeys(c["modelo_llm"] if m == "claude" else m for m in cad))
     if area == "motion":  # sem escolha da pessoa, só o Claude forte na frente; o Claude e as outras IAs dela ficam de reserva
         cad = cad if escolhida or _lista(c.get("ia_motion")) or velho == "agente" else [m for m in cad if m in MOTION_SO]
-        cad += [m for m in MOTION_SO + ("codex", "antigravity", "opencode") if m not in cad]
+        cad += [m for m in MOTION_SO + cadeia_validada.IAS_DE_TEXTO + ("agente",) if m not in cad]  # agente: o plugue grava (13/12)
     return cad
 
 
@@ -308,12 +308,12 @@ def pela_tarefa(cadeia: list[str], etapa: str, projeto=None) -> list[str]:
 
 
 def modelo_da_area(etapa: str, projeto=None, precisa: set = frozenset()) -> str:
-    cad = cadeia_validada.cadeia(area_da_etapa(etapa), projeto)  # a 1ª que faz o que `precisa`; nenhuma: a 1ª, e o erro diz o que falta
-    return next((m for m in cad if precisa <= capacidades(m)), cad[0])
+    cad = cadeia_validada.cadeia(area_da_etapa(etapa), projeto)  # quem faz o que `precisa`: cadeia_validada.primeira
+    return cadeia_validada.primeira(cad, precisa)
 
 
 def nome_ia(modelo: str) -> str:
-    return {"codex": "Codex", "antigravity": "Antigravity", "agente": "IA guia (Antigravity)", "opencode": "OpenCode", "openai": "OpenAI", "openrouter": "OpenRouter",
+    return {"codex": "Codex", "antigravity": "Antigravity", "agente": "IA guia (plugue)", "opencode": "OpenCode", "openai": "OpenAI", "openrouter": "OpenRouter",
             "local": "modelo local"}.get(modelo.split(":")[0], f"Claude {modelo.capitalize() if modelo in CLAUDES else roteiro_modelo.NOMES.get(modelo, modelo)}")
 
 
@@ -433,7 +433,7 @@ def perguntar(
     def chamar(i, m, prazo=timeout):
         if m == "agente":  # ninguém pega a tarefa: esperar 2 h calado parecia vídeo travado em 0% (11/12); falha na hora, com o que fazer
             from . import ia_guia
-            if time.time() - (ia_guia.estado().get("ultimo") or 0) > ia_guia.VIVA_S:
+            if not ia_guia.viva():
                 raise ErroAusente("nenhuma IA conectada pelo plugue do PANDORA: abra a sua IA e peça para ela pegar as tarefas, ou desligue \"A IA conectada escreve\"")
         try:
             from .economica import reforco  # IA que não é o Claude recebe molde e exemplo completo no pedido
@@ -803,14 +803,14 @@ def _um(modelo, prompt, schema, sistema, ferramentas, pasta, tentativas, timeout
             projeto.custo(etapa, {"modelo": "ia_guia", "tarefa": tid})
         return dados
     api = _provedor(modelo)
-    if api:  # outra IA: só texto. Pesquisa na web e leitura de imagens são do Claude Code; a falta vira aviso visível
+    if api:  # provedor de API: só texto. Web e imagens ficam com os programas (Claude, Codex, Antigravity); a falta vira aviso
         if ferramentas:
             msg = f"{api[0]} não usa {', '.join(ferramentas)} pelo PANDORA em '{etapa}': resposta só com o conhecimento do modelo"
             log(f"  aviso: {msg}")
             if projeto is not None:
                 projeto.aviso("IA_SEM_FERRAMENTA", msg)
         if imagens or "Read" in (ferramentas or []):
-            raise ErroLLM(f"'{etapa}' precisa olhar imagens: escolha o Claude Code para a avaliação de materiais.")
+            raise ErroLLM(f"'{etapa}' precisa olhar imagens: escolha em Olhar imagens o Claude, o Codex ou o Antigravity.")
         ultimo = ""
         for n in range(1, tentativas + 1):
             t0 = time.time()

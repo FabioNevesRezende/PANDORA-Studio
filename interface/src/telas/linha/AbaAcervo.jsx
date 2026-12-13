@@ -101,7 +101,7 @@ export default function AbaAcervo({ x }) {
         </>
       )}
       <button type="button" className="bt bt-pequeno" data-fn="li_trocar_midia_tela" onClick={julgar} disabled={des || !cands || !cands.length || julgando}
-        title={cands && cands.length ? "A IA olha as opções achadas e diz o que viu em cada uma (usa o Claude Code)" : "Procure no banco primeiro"}>
+        title={cands && cands.length ? "A IA olha as opções achadas e diz o que viu em cada uma (usa a IA de Olhar imagens)" : "Procure no banco primeiro"}>
         <Eye className="ico ico-p" />{julgando ? "A IA está olhando…" : "O que a IA viu em cada opção"}
       </button>
       {juizo && (

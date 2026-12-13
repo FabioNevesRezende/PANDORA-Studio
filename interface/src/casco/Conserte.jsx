@@ -8,11 +8,11 @@ import Janela from "./Janela.jsx";
 import { destinoDaAcao } from "./conversa/dados.js";
 import { entrar } from "../telas/cerebro/dados.js";
 import { ChatSuporte } from "../telas/ajustes/Suporte.jsx";
+import { EVENTO_CONSERTE } from "./abrirConserte.js";
 
 // Conserte o PANDORA (só na gratuita; pandora/nucleo/conserto.py): a conferência do PC só lendo, os consertos da lista
 // fechada em cartões com Fazer e Pular, e o chat de suporte junto. Abre pelo botão da barra da esquerda e quando o chat
-// sugere um conserto (AcoesDaMensagem). Nada roda sem o clique em Fazer.
-export const abrirConserte = id => window.dispatchEvent(new CustomEvent("pandora:conserte", { detail: id || null }));
+// sugere um conserto (AcoesDaMensagem), sempre por abrirConserte (abrirConserte.js). Nada roda sem o clique em Fazer.
 
 const ROTULO = { ok: "ok", atencao: "atenção", problema: "problema", nao_conferi: "não conferi" };
 
@@ -26,6 +26,7 @@ export default function Conserte({ ir }) {
   const [pulados, setPulados] = useState([]);
   const [fazendo, setFazendo] = useState("");
   const [feitos, setFeitos] = useState({});     // id -> {ok, msg}
+  const [bug, setBug] = useState("");           // o que a pessoa escreveu no Início
 
   const conferir = useCallback(async () => {
     setLendo(true);
@@ -39,16 +40,18 @@ export default function Conserte({ ir }) {
 
   useEffect(() => {
     const abrir = ev => {
+      const { id, texto } = ev.detail || {};
+      setBug(texto || "");
       setAberta(true);
       conferir();
-      if (ev.detail) pedir(ev.detail);
+      if (id) pedir(id);
     };
-    window.addEventListener("pandora:conserte", abrir);
-    return () => window.removeEventListener("pandora:conserte", abrir);
+    window.addEventListener(EVENTO_CONSERTE, abrir);
+    return () => window.removeEventListener(EVENTO_CONSERTE, abrir);
   }, [conferir, pedir]);
 
   // cada abertura começa limpa: cartão esquecido ou "feito" de horas atrás não volta
-  const fechar = () => { setAberta(false); setPedidos([]); setPulados([]); setFeitos({}); };
+  const fechar = () => { setAberta(false); setPedidos([]); setPulados([]); setFeitos({}); setBug(""); };
   const consertos = (v && v.consertos) || {};
   const pular = id => { setPedidos(p => p.filter(x => x !== id)); setPulados(p => (p.includes(id) ? p : [...p, id])); };
   const fazer = async id => {
@@ -137,7 +140,7 @@ export default function Conserte({ ir }) {
             {pulados.length > 0 && (
               <p className="texto-2">Ficou para depois: {pulados.map(id => (consertos[id] && consertos[id].titulo) || id).join(", ")}.</p>
             )}
-            <div className="e-conversa-nova conserte-chat"><ChatSuporte ir={irFechando} /></div>
+            <div className="e-conversa-nova conserte-chat"><ChatSuporte ir={irFechando} inicial={bug} /></div>
           </div>
         </Janela>
       )}

@@ -489,11 +489,14 @@
     "src/casco/PainelListas.jsx",
     "src/telas/Inicio.jsx",
     "src/telas/preparo/CartaoConfiguracoes.jsx",
+    "src/telas/preparo/CartaoConserte.jsx",
     "src/telas/preparo/FaixaPreparo.jsx",
     "src/telas/preparo/dados.js"
    ],
    "funcoes": {
     "suporte_aviso_inicio": "feito",
+    "sem_claude_liga_pelo_plugue": "feito",
+    "conserte_escreva_o_bug": "feito",
     "inicio_cartao_leia_config": "feito",
     "preparo_faixa_inicio": "feito",
     "preparo_placa_fora_do_minimo": "feito",
@@ -568,6 +571,9 @@
    ],
    "funcoes": {
     "ce_escolher": "feito",
+    "ia_automatico_com_a_ia_do_pc": "feito",
+    "motion_pelo_plugue_sem_claude": "feito",
+    "quadros_e_referencia_anexados": "feito",
     "codex_pesquisa_na_web": "feito",
     "ia_sabe_a_data_de_hoje": "feito",
     "codex_do_aplicativo_da_loja": "feito",

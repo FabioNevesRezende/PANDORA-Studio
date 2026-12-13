@@ -7,7 +7,7 @@ import { api } from "../api.js";
 import { estaFora, foraRespondeu, useFora } from "../dados.js";
 import PainelListas from "./PainelListas.jsx";
 import { abrirNovidades } from "./Novidades.jsx";
-import { abrirConserte } from "./Conserte.jsx";
+import { abrirConserte } from "./abrirConserte.js";
 import { hrefDe } from "../rota.js";
 import { lerNavegador } from "../telas/fila/dados.js";
 
