@@ -287,11 +287,11 @@ def POST(partes, dados, h):
         return _tarefa(nome, "miniatura", _ajustar_texto, pasta, int(dados.get("i") or 0), texto)
     if acao == "referencia":
         return _referencia(pasta, dados)
-    if acao == "abrir-exportacao":  # abre a pasta da última exportação no Explorador
-        import os
+    if acao == "abrir-exportacao":  # abre a pasta da última exportação no gerenciador de arquivos
+        from ..util import abrir_pasta
         u = ler_json(pasta / "exportacao" / "ultima.json") or {}
         alvo = Path(u.get("pasta") or pasta / "saida")
         if alvo.is_dir():
-            os.startfile(str(Path(u["arquivos"][0]) if dados.get("video") and u.get("arquivos") else alvo))
+            abrir_pasta(Path(u["arquivos"][0]) if dados.get("video") and u.get("arquivos") else alvo)
         return {"ok": alvo.is_dir()}
     return None

@@ -51,6 +51,8 @@ LENTA_VEZES, LENTA_FORA_S = 2, 600  # 2 prazos seguidos: a IA fica 10 min de for
 CLAUDE_SO_DO_APP = ("Só existe o Claude Code que vem dentro do app Claude (desktop): ele não tem login próprio e muda de "
                     "pasta a cada atualização. Instale o Claude Code oficial (no PowerShell: irm https://claude.ai/install.ps1 | iex), "
                     "abra 'claude' uma vez e faça o /login com a sua conta.")
+CLAUDE_AUSENTE_LINUX = ("Claude CLI não encontrada. Instale a oficial (no terminal: npm install -g @anthropic-ai/claude-code), "
+                        "abra 'claude' uma vez e faça o /login com a sua conta.")
 
 
 def claude_do_app() -> bool:
@@ -67,13 +69,13 @@ def _conferido(c: str | None, nome: str) -> str | None:
 
 def _exe() -> str:
     """O Claude Code oficial: config, ~/.local/bin (instalador oficial) ou o PATH; nunca o de dentro do app desktop."""
-    oficial = Path.home() / ".local" / "bin" / "claude.exe"
+    oficial = Path.home() / ".local" / "bin" / ("claude.exe" if os.name == "nt" else "claude")
     c = cfg().get("claude_exe") or (str(oficial) if oficial.exists() else None) or shutil.which("claude")
     if c and "Claude-Data" in c and not cfg().get("claude_exe"):  # o do app desktop no PATH (sessão aberta pelo app)
         c = None
     if not _conferido(c, "Claude Code"):
-        raise ErroAusente(CLAUDE_SO_DO_APP if claude_do_app() else
-                          "Claude CLI não encontrado. Instale o Claude Code ou defina 'claude_exe' em config.json.")
+        raise ErroAusente(CLAUDE_SO_DO_APP if (os.name == "nt" and claude_do_app()) else
+                          (CLAUDE_SO_DO_APP if os.name == "nt" else CLAUDE_AUSENTE_LINUX))
     return c
 
 
@@ -104,7 +106,7 @@ def _opencode_candidatos() -> list[Path]:
               loc / "OpenCode"]
     achados = [p / n for p in pastas for n in ("opencode-cli.exe", "opencode.exe")]
     nativo = shutil.which("opencode")
-    return achados + ([Path(nativo)] if nativo and nativo.lower().endswith(".exe") else [])
+    return achados + ([Path(nativo)] if nativo and (nativo.lower().endswith(".exe") or os.name != "nt") else [])
 
 
 def _opencode_exe() -> str:

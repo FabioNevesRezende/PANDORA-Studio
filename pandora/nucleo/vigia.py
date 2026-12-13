@@ -23,8 +23,11 @@ def run_ffmpeg(args: list[str], *, entrada: bytes | None = None, prazo: float = 
     from .pc_fraco import PROCESSADOR, ligado
     proibidos = [a for a in args if str(a) in CODIFICADORES_CPU]
     # regra do estúdio: vídeo só no codificador da placa (AMF ou NVENC); processador só com permissão da pessoa. A exceção é
-    # o modo PC fraco sem chip de vídeo: o gravador do processador, limitado (o último da escada, 11/12)
-    if proibidos and not (ligado() and all(a in (PROCESSADOR["h264"], PROCESSADOR["hevc"]) for a in proibidos)):
+    # o modo PC fraco sem chip de vídeo: o gravador do processador, limitado (o último da escada, 11/12). No Linux, a segunda
+    # exceção é a gravada pelo instalador ("codificador_linux": "cpu" = a placa não tem caminho de hardware nesta versão).
+    from .config import cfg
+    permitido_cpu = cfg().get("codificador_linux") == "cpu"
+    if proibidos and not permitido_cpu and not (ligado() and all(a in (PROCESSADOR["h264"], PROCESSADOR["hevc"]) for a in proibidos)):
         raise ErroGPU(f"codificador de processador {proibidos} bloqueado: use o da placa (util.codificador) ou peça permissão ao dono")
     cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:2", "-y", *args]
     try:

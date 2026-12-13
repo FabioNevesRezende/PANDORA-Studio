@@ -31,14 +31,24 @@ class TestCodificador(unittest.TestCase):
             self.assertEqual(util.codificador()[:2], ["-c:v", "h264_nvenc"])
             self.assertEqual(util.codificador("hevc")[:2], ["-c:v", "hevc_nvenc"])
 
+    @unittest.skipUnless(os.name == "nt", "a AMF é do Windows; no Linux a placa AMD grava pelo VAAPI (test_sistema_linux)")
     def test_amd_continua_amf(self):
         with self._com("amd"):
             self.assertEqual(util.codificador(), ["-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak"])
 
     def test_nenhum_codificador_de_processador(self):
-        for p in util.PLACAS.values():
-            for arg in (p["h264"], p["hevc"], *p["args"]):
+        for p in (*util.PLACAS.values(), *util.PLACAS_LINUX.values()):
+            for arg in (p["h264"], p["hevc"], *p["args"], *p.get("pre", [])):
                 self.assertNotIn(arg, util.CODIFICADORES_CPU)
+
+    @unittest.skipUnless(os.name == "nt", "o perfil p7/tune hq é do NVENC; no Linux vale o teste do sistema")
+    def test_perfil_so_vale_para_a_mesma_placa(self):
+        perfil = {"perfil_gpu": {"placa": "nvidia", "args": ["-preset", "p7", "-tune", "hq", "-rc", "vbr"]}}
+        with mock.patch("pandora.nucleo.config.cfg", lambda: perfil):
+            with mock.patch.dict(os.environ, {"PANDORA_PLACA": "nvidia"}):
+                self.assertEqual(util.codificador(), ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr"])
+            with mock.patch.dict(os.environ, {"PANDORA_PLACA": "amd"}):  # trocou de placa: volta ao padrão dela
+                self.assertEqual(util.codificador(), ["-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak"])
 
     def test_sem_placa_avisa_e_nao_cai_no_processador(self):
         with self._com(""):
@@ -63,7 +73,7 @@ class TestCodificador(unittest.TestCase):
 class TestHsaOverride(unittest.TestCase):
     """HSA_OVERRIDE_GFX_VERSION da voz: só na AMD e pelo modelo; nada fixo na NVIDIA nem em AMD desconhecida."""
     def _com(self, placa, nomes, cfg=None):
-        return (mock.patch.dict(os.environ, {"PANDORA_PLACA": placa}), mock.patch.object(util, "_placas_windows", lambda: nomes),
+        return (mock.patch.dict(os.environ, {"PANDORA_PLACA": placa}), mock.patch.object(util, "placas", lambda: nomes),
                 mock.patch("pandora.nucleo.config.cfg", lambda: cfg or {}))
 
     def test_por_placa(self):
@@ -85,6 +95,7 @@ class TestAjusteGpu(unittest.TestCase):
         self.assertEqual(escolher_preset({"p7": 40, "p5": 60, "p4": 90}), "p4")  # nenhum rápido: o mais rápido
         self.assertEqual(escolher_preset({"p7": None, "p5": None, "p4": None}), "p5")
 
+    @unittest.skipUnless(os.name == "nt", "o perfil p7 e o AMF são do Windows; o teste do sistema vale em test_sistema_linux")
     def test_perfil_so_vale_para_a_mesma_placa(self):
         perfil = {"perfil_gpu": {"placa": "nvidia", "args": ["-preset", "p7", "-tune", "hq", "-rc", "vbr"]}}
         with mock.patch("pandora.nucleo.config.cfg", lambda: perfil):

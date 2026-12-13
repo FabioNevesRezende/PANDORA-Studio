@@ -38,9 +38,13 @@ def _espera_sem_giro() -> None:
     if not torch.version.hip:
         return
     os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
-    dll = glob.glob(os.path.join(os.path.dirname(os.path.dirname(torch.__file__)), "_rocm_sdk_core", "bin", "amdhip64*.dll"))
+    raiz_torch = os.path.dirname(os.path.dirname(torch.__file__))
+    if os.name == "nt":
+        dll = glob.glob(os.path.join(raiz_torch, "_rocm_sdk_core", "bin", "amdhip64*.dll"))
+    else:  # Linux: a biblioteca do HIP mora junto do torch (torch/lib), com o nome libamdhip64.so
+        dll = glob.glob(os.path.join(os.path.dirname(torch.__file__), "lib", "libamdhip64.so*"))
     if dll:
-        ctypes.WinDLL(dll[0]).hipSetDeviceFlags(ctypes.c_uint(4))  # hipDeviceScheduleBlockingSync
+        (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(dll[0]).hipSetDeviceFlags(ctypes.c_uint(4))  # hipDeviceScheduleBlockingSync
 
 
 _espera_sem_giro()

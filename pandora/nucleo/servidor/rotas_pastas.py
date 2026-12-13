@@ -13,6 +13,7 @@ tudo o que ele produziu, mandando para a Lixeira do Windows (dá para recuperar)
 """
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import time
@@ -84,23 +85,35 @@ LIXEIRA_INTERNA = "_lixeira"  # dentro de projetos/: as listagens só olham */pr
 
 
 def _tem_lixeira(caminho: Path) -> bool:
-    """Só disco fixo do PC tem Lixeira garantida; rede e pendrive o Windows apagaria de vez."""
+    """Só disco fixo do PC tem Lixeira garantida; rede e pendrive o Windows apagaria de vez.
+    Fora do Windows não há Lixeira do sistema para restaurar: vale a interna de todo jeito."""
+    if os.name != "nt":
+        return False
     import ctypes
     raiz = Path(caminho).resolve().anchor
     return ctypes.windll.kernel32.GetDriveTypeW(raiz) == 3  # DRIVE_FIXED
 
 
+def _mover_para_interna(caminho: Path) -> None:
+    """Move para projetos/_lixeira/, no mesmo disco: instantâneo e recuperável arrastando de volta."""
+    import time
+    destino = Path(caminho).resolve().parent / LIXEIRA_INTERNA / f"{Path(caminho).name}_{time.strftime('%Y%m%d-%H%M%S')}"
+    destino.parent.mkdir(exist_ok=True)
+    Path(caminho).resolve().rename(destino)
+
+
 def lixeira(caminho: Path) -> None:
     """Manda para a Lixeira do Windows (SHFileOperationW com "permitir desfazer"), sem instalar nada. Em disco sem
     Lixeira (pasta de projetos na rede ou no pendrive, auditoria 14/11) vai para projetos/_lixeira/, no mesmo disco:
-    mover dentro do disco é instantâneo e dá para recuperar arrastando de volta."""
+    mover dentro do disco é instantâneo e dá para recuperar arrastando de volta. Fora do Windows (porte Linux): a
+    interna também, com o mesmo efeito."""
+    if os.name != "nt":
+        _mover_para_interna(caminho)
+        return
     import ctypes
-    import time
     from ctypes import wintypes
     if not _tem_lixeira(caminho):
-        destino = Path(caminho).resolve().parent / LIXEIRA_INTERNA / f"{Path(caminho).name}_{time.strftime('%Y%m%d-%H%M%S')}"
-        destino.parent.mkdir(exist_ok=True)
-        Path(caminho).resolve().rename(destino)
+        _mover_para_interna(caminho)
         return
 
     class Op(ctypes.Structure):

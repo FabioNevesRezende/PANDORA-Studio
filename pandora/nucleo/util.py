@@ -107,8 +107,13 @@ def registro_do_projeto(pasta: Path):
 
 
 def ffmpeg_exe() -> str:
+    """O FFmpeg que o PANDORA usa: o de dentro do pacote (imageio-ffmpeg, autocontido) ou, se o instalador gravou
+    "ffmpeg_exe" no config.json, o do sistema (no Linux, quando o de dentro não tem o codificador de hardware da placa)."""
     import imageio_ffmpeg
-
+    from .config import cfg
+    exe = cfg().get("ffmpeg_exe")
+    if exe and Path(exe).is_file():
+        return exe
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
@@ -215,6 +220,22 @@ PLACAS = {  # o único lugar que sabe a diferença entre AMD e NVIDIA (codificad
                "args": ["-preset", "p5", "-tune", "hq", "-rc", "vbr"]},
 }
 
+PLACAS_LINUX = {  # o que de verdade grava vídeo no Linux (o instalador testa com 3 quadros e grava no config.json):
+    # a AMF do Windows não existe lá (o ffmpeg acha o codificador, mas falta a biblioteca do fabricante); a AMD grava
+    # pelo VAAPI da Mesa, que na arquitetura RX 7000/9000 expõe o codificador de AV1 (h264/hevc hardware não aparecem).
+    # "h264"/"hevc" apontam para o AV1 da placa: é o que ela tem de hardware; o arquivo continua .mp4 (o player lê).
+    # A NVIDIA segue o NVENC, que existe igual no Linux.
+    "amd": {"nome": "AMD (ROCm + VAAPI/AV1)", "h264": "av1_vaapi", "hevc": "av1_vaapi",
+            "pre": ["-vaapi_device", "/dev/dri/renderD128", "-vf", "format=nv12,hwupload"], "args": []},
+    "nvidia": {"nome": "NVIDIA (CUDA + NVENC)", "h264": "h264_nvenc", "hevc": "hevc_nvenc",
+               "pre": [], "args": ["-preset", "p5", "-tune", "hq", "-rc", "vbr"]},
+}
+
+
+def placas_de() -> dict:
+    """O dicionário da placa DESTE sistema: AMF/NVENC no Windows; VAAPI (AV1)/NVENC no Linux (PLACAS_LINUX)."""
+    return PLACAS_LINUX if os.name != "nt" else PLACAS
+
 
 @functools.lru_cache(maxsize=1)
 def _placas_windows() -> tuple[str, ...]:
@@ -227,6 +248,15 @@ def _placas_windows() -> tuple[str, ...]:
         return tuple(l.strip() for l in p.stdout.splitlines() if l.strip())
     except (OSError, subprocess.TimeoutExpired):
         return ()
+
+
+def placas() -> tuple[str, ...]:
+    """Nomes das placas de vídeo que o sistema enxerga (só leitura, sem carregar nada na placa):
+    Windows pelo PowerShell (acima); fora dele, pelo lspci ou pelo driver em /sys (sistema.py)."""
+    if os.name != "nt":
+        from .sistema import placas_linux
+        return placas_linux()
+    return _placas_windows()
 
 
 def escolher_placa(nomes) -> str | None:
@@ -249,7 +279,7 @@ def placa() -> str | None:
     if not _PLACA:
         from .config import cfg
         c = cfg().get("placa")
-        _PLACA.append(c if c in PLACAS else escolher_placa(_placas_windows()))
+        _PLACA.append(c if c in PLACAS else escolher_placa(placas()))
     return _PLACA[0]
 
 
@@ -262,7 +292,7 @@ def hsa_override() -> str | None:
     if placa() != "amd":
         return None
     from .config import cfg
-    return cfg().get("hsa_override") or next((v for m, v in HSA_POR_MODELO.items() for n in _placas_windows() if m in n), None)
+    return cfg().get("hsa_override") or next((v for m, v in HSA_POR_MODELO.items() for n in placas() if m in n), None)
 
 
 def exigir_placa() -> str:
@@ -283,6 +313,12 @@ def codificador(codec: str = "h264") -> list[str]:
     p = exigir_placa()
     from .config import cfg
     perfil = cfg().get("perfil_gpu") or {}
+    if os.name != "nt":  # o VAAPI da AMD no Linux pede o dispositivo e o upload ANTES do -c:v: a ordem muda só aqui
+        if cfg().get("codificador_linux") == "cpu":
+            return ["-c:v", pc_fraco.PROCESSADOR[codec], *pc_fraco.PROCESSADOR["args"]]  # instalador gravou: sem hardware nesta placa
+        pl = PLACAS_LINUX[p]
+        return [*pl["pre"], "-c:v", pl[codec],
+                *(perfil.get("args") if perfil.get("placa") == p and perfil.get("args") else pl["args"])]
     return ["-c:v", PLACAS[p][codec], *(perfil.get("args") if perfil.get("placa") == p and perfil.get("args") else PLACAS[p]["args"])]
 
 
@@ -304,18 +340,29 @@ TRAVA_GPU = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "gpu_compar
 @contextlib.contextmanager
 def trava_arquivo(arq: Path):
     """Um por vez em `arq` (a trava é o arquivo `arq` + ".trava"), entre processos e entre threads.
-    O Windows solta a trava sozinho se o processo morrer: não existe trava órfã."""
-    try:
-        import msvcrt
-    except ImportError:  # shortcut: fora do Windows não há trava entre processos; o PANDORA é só Windows
-        yield
-        return
+    O sistema solta a trava sozinho se o processo morrer (no Windows e no Linux): não existe trava órfã."""
     arq.parent.mkdir(parents=True, exist_ok=True)
     with open(arq.with_name(arq.name + ".trava"), "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+
+            def travar():
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+
+            def soltar():
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            def travar():
+                fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+            def soltar():
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
         for n in range(200):  # até ~10 s; uma gravação leva milésimos
             try:
                 f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                travar()
                 break
             except OSError:
                 if n == 199:
@@ -325,7 +372,7 @@ def trava_arquivo(arq: Path):
             yield
         finally:
             f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            soltar()
 
 
 def dono_da_trava() -> dict:
@@ -511,7 +558,11 @@ _VRAM_TOTAL: list = []
 
 
 def vram_livre_mb() -> float | None:
-    """VRAM livre da placa inteira (todos os programas), pelo contador do Windows; None se não der para medir."""
+    """VRAM livre da placa inteira (todos os programas), pelo contador do sistema; None se não der para medir."""
+    if os.name != "nt":  # Linux: nvidia-smi (NVIDIA) ou rocm-smi (AMD)
+        from .sistema import vram_livre_linux
+        return vram_livre_linux()
+
     def ps(cmd):
         return float(subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
                                     timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip())
@@ -880,15 +931,23 @@ def _rodar_gpu(script: str, *args: str, timeout: int = 6 * 3600, tentativas: int
     raise ErroGPU(f"worker GPU {script}: memória continuou ocupada após {tentativas} tentativas")
 
 
+def _hwaccel_args() -> list[str]:
+    """Argumentos de decodificação pela placa no FFmpeg. No Windows é d3d11va; fora dele, nada ainda
+    (o VAAPI do Linux só entra depois de validado na distribuição: sem acelerar, decodifica no processador)."""
+    if os.name != "nt":
+        return []
+    from .pc_fraco import ligado  # modo PC fraco: sem o formato preso à placa, o FFmpeg decodifica sem ela se faltar
+    return ["-hwaccel", "d3d11va", *([] if ligado() else ["-hwaccel_output_format", "d3d11"])]
+
+
 def info_video(caminho: Path) -> dict:
     """Decodifica o arquivo inteiro NA GPU (d3d11va) e devolve duração, quadros, resolução e áudio.
     Prazo proporcional à duração (auditoria 11/12): o decodificador da placa pendurado no driver segurava a produção sem
     fim. Estourou: confere só o arquivo (-c copy, sem decodificar), com o motivo em "erros"."""
     duracao = duracao_midia(caminho)
     prazo = max(120.0, 2 * duracao) if duracao else 1800.0
-    from .pc_fraco import ligado  # modo PC fraco: sem o formato preso à placa, o FFmpeg decodifica sem ela se faltar
     try:
-        p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-hwaccel", "d3d11va", *([] if ligado() else ["-hwaccel_output_format", "d3d11"]),
+        p = subprocess.run([ffmpeg_exe(), "-hide_banner", *_hwaccel_args(),
                             "-i", str(caminho), "-map", "0:v:0", "-f", "null", "-"], capture_output=True, timeout=prazo)
         aviso = ""
     except subprocess.TimeoutExpired:
@@ -997,12 +1056,26 @@ def slug(texto: str, n: int = 40) -> str:
 
 
 def fonte(nomes: list[str]) -> str:
-    """Primeira fonte existente do Windows na lista."""
+    """Arquivo de fonte para desenhar texto (render e satelite): no Windows, na pasta das fontes do
+    sistema; fora dele, o fontconfig acha uma família equivalente (sistema.fonte_linux)."""
+    if os.name != "nt":
+        from .sistema import fonte_linux
+        return fonte_linux(nomes)
     pasta = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
     for n in nomes:
         if (pasta / n).exists():
             return str(pasta / n)
     return str(pasta / "arial.ttf")
+
+
+def abrir_pasta(caminho) -> bool:
+    """Abre no gerenciador de arquivos do sistema (Explorador no Windows, xdg-open fora dele).
+    False se não houver gerenciador: quem chama avisa o que aconteceu (nada calado de erro)."""
+    if os.name == "nt":
+        os.startfile(str(caminho))  # noqa: S606  só abre o Explorador
+        return True
+    from .sistema import abrir_pasta_linux
+    return abrir_pasta_linux(caminho)
 
 
 if sys.platform == "win32":

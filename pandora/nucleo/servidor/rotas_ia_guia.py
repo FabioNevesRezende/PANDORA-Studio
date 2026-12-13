@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -24,7 +25,9 @@ CASA = Path.home()
 
 
 def comando() -> tuple[str, list[str]]:
-    return str(RAIZ / ".venv" / "Scripts" / "python.exe"), [str(LANCADOR)]
+    if os.name == "nt":
+        return str(RAIZ / ".venv" / "Scripts" / "python.exe"), [str(LANCADOR)]
+    return str(RAIZ / ".venv" / "bin" / "python"), [str(LANCADOR)]  # o venv de Linux: bin/, não Scripts/
 
 
 def _arquivos(casa: Path = CASA) -> dict:

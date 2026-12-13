@@ -8,6 +8,7 @@ Nada é baixado nem instalado sem o clique: instalar_claude abre uma janela VIS�
 """
 from __future__ import annotations
 
+import os
 import subprocess
 
 from . import cadeia_validada
@@ -117,8 +118,16 @@ def comando_codex() -> str:
     return "npm install -g @openai/codex"
 
 
+CLAUDE_COMANDO_LINUX = ("npm install -g @anthropic-ai/claude-code   (o npm já instalado no seu PC, ex.: sudo, ou o do Node "
+                        "do PANDORA em runtime/node/bin) — depois rode claude uma vez e faça o /login")
+
+
 def instalar_claude() -> dict:
-    """Abre uma janela visível do PowerShell com o instalador oficial. Só é chamada depois da confirmação na tela."""
+    """Abre uma janela visível do PowerShell com o instalador oficial (Windows); no Linux, devolve o comando oficial
+    para o terminal da pessoa (o instalador de Linux da Anthropic é o mesmo do npm). Só é chamada depois da confirmação na tela."""
+    if os.name != "nt":
+        return {"ok": False, "msg": f"No Linux, instale o Claude Code no seu terminal: {CLAUDE_COMANDO_LINUX}. "
+                                    "Quando terminar, volte aqui e clique em Entrar na minha conta."}
     subprocess.Popen(["powershell.exe", "-NoExit", "-NoProfile", "-Command", f"irm {CLAUDE_URL} | iex"],
                      creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     return {"ok": True, "msg": "Abri uma janela do PowerShell com o instalador oficial do Claude. Acompanhe por ela; "

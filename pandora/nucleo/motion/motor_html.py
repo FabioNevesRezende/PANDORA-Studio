@@ -117,11 +117,13 @@ def dirigir(estilo_id: str, itens: list[dict], projeto=None) -> dict:
 
 def chrome() -> str:
     """Chrome sem janela do Playwright: o do config, o que o instalador da Beta põe em runtime/ms-playwright ou o do
-    usuário (%LOCALAPPDATA%/ms-playwright), a versão mais nova que existir. A cópia de dentro do PANDORA ganha sempre
-    (17/11, PANDORA autocontido: a pasta do usuário pode ser apagada)."""
+    usuário (%LOCALAPPDATA%/ms-playwright no Windows, ~/.cache/ms-playwright no Linux), a versão mais nova que existir.
+    A cópia de dentro do PANDORA ganha sempre (17/11, PANDORA autocontido: a pasta do usuário pode ser apagada)."""
+    usuario = (Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright") if os.name == "nt" else (Path.home() / ".cache" / "ms-playwright")
     achados = []
-    for base in (RUNTIME / "ms-playwright", Path(os.environ.get("LOCALAPPDATA", "")) / "ms-playwright"):
-        achados = sorted(base.glob("chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe"),
+    for base in (RUNTIME / "ms-playwright", usuario):
+        achados = sorted(base.glob("chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell"
+                                    + (".exe" if os.name == "nt" else "")),
                          key=lambda x: int("0" + "".join(filter(str.isdigit, x.parts[-3]))))  # número da versão
         if achados:
             break
@@ -132,8 +134,8 @@ def chrome() -> str:
 
 
 def node() -> str:
-    for n in (cfg().get("node_exe"), str(RUNTIME / "node" / "node.exe"), r"C:\Program Files\nodejs\node.exe"):
-        if exe_valido(n):  # beta F02: nunca um node.exe quebrado
+    for n in (cfg().get("node_exe"), str(RUNTIME / "node" / "node.exe"), r"C:\Program Files\nodejs\node.exe", "node"):
+        if exe_valido(n):  # beta F02: nunca um node.exe quebrado; "node" solto = o do PATH (fora do Windows é o que sobra)
             return n
     raise RuntimeError("Node não encontrado para o motor HTML.")
 

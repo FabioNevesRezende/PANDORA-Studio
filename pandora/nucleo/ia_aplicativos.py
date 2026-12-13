@@ -18,29 +18,39 @@ PACOTES = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVe
 CODEX_PACOTE = "OpenAI.Codex_"  # com o "_": o pacote de apoio (OpenAI.CodexPrimaryRuntime...) fica de fora
 CODEX_AUSENTE = ("Codex não encontrado. Instale o aplicativo Codex (Loja da Microsoft) ou a linha de comando "
                  "('npm i -g @openai/codex') e entre com a sua conta.")
-AGY_INSTALAR = "irm https://antigravity.google/cli/install.ps1 | iex"
-ANTIGRAVITY_SO_O_APP = ("O aplicativo Antigravity está instalado, mas o PANDORA conversa com ele pela linha de comando dele, o agy, "
-                        f"que é instalada à parte. No PowerShell: {AGY_INSTALAR}. Depois rode agy uma vez para entrar com a "
-                        "conta Google e volte aqui.")
-ANTIGRAVITY_AUSENTE = f"Antigravity (agy) não encontrado. No PowerShell: {AGY_INSTALAR}. Depois rode agy uma vez para entrar com a conta."
+if os.name == "nt":
+    AGY_INSTALAR = "irm https://antigravity.google/cli/install.ps1 | iex"
+    ANTIGRAVITY_SO_O_APP = ("O aplicativo Antigravity está instalado, mas o PANDORA conversa com ele pela linha de comando dele, o agy, "
+                            f"que é instalada à parte. No PowerShell: {AGY_INSTALAR}. Depois rode agy uma vez para entrar com a "
+                            "conta Google e volte aqui.")
+    ANTIGRAVITY_AUSENTE = f"Antigravity (agy) não encontrado. No PowerShell: {AGY_INSTALAR}. Depois rode agy uma vez para entrar com a conta."
+else:  # no Linux a linha de comando do Antigravity vem pelo instalador oficial dele (o .ps1 é do Windows)
+    ANTIGRAVITY_SO_O_APP = ("O aplicativo Antigravity está instalado, mas o PANDORA conversa com ele pela linha de comando dele, o agy, "
+                            "que é instalada à parte. Instale o agy pelo instalador oficial do Antigravity para Linux e rode agy uma "
+                            "vez para entrar com a conta Google e volte aqui.")
+    ANTIGRAVITY_AUSENTE = ("Antigravity (agy) não encontrado. Instale a linha de comando do Antigravity pelo instalador oficial "
+                           "dele para Linux. Depois rode agy uma vez para entrar com a conta.")
 
 
 def _pacotes(prefixo: str) -> list[tuple[str, Path]]:
     """(nome completo, pasta) dos aplicativos da Loja deste usuário com o nome começando pelo prefixo; vazio fora do Windows
-    ou sem acesso ao registro."""
+    ou sem acesso ao registro (a camada de registro em sistema.py devolve None fora dele: aqui a resposta é "nenhum")."""
+    from .sistema import winreg
+    reg = winreg()
+    if reg is None:
+        return []
     try:
-        import winreg
-        raiz = winreg.OpenKey(winreg.HKEY_CURRENT_USER, PACOTES)
-    except (ImportError, OSError):
+        raiz = reg.OpenKey(reg.HKEY_CURRENT_USER, PACOTES)
+    except OSError:
         return []
     achados = []
     with raiz:
-        for i in range(winreg.QueryInfoKey(raiz)[0]):
+        for i in range(reg.QueryInfoKey(raiz)[0]):
             try:
-                nome = winreg.EnumKey(raiz, i)
+                nome = reg.EnumKey(raiz, i)
                 if nome.startswith(prefixo):
-                    with winreg.OpenKey(raiz, nome) as pacote:
-                        achados.append((nome, Path(str(winreg.QueryValueEx(pacote, "PackageRootFolder")[0]))))
+                    with reg.OpenKey(raiz, nome) as pacote:
+                        achados.append((nome, Path(str(reg.QueryValueEx(pacote, "PackageRootFolder")[0]))))
             except OSError:  # pacote sem a pasta registrada ou removido no meio da leitura: os outros continuam
                 continue
     return achados

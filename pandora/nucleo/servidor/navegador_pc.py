@@ -23,36 +23,42 @@ _PROGIDS = [("opera gx", "operagx"), ("operagx", "operagx"), ("opera", "opera"),
 
 
 def _progid() -> str:
+    from ..sistema import winreg
+    reg = winreg()
+    if reg is None:
+        return ""  # fora do Windows não há associação de navegador no registro: a descoberta fica por outro caminho
     try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
-            return str(winreg.QueryValueEx(k, "ProgId")[0])
-    except (ImportError, OSError):
+        with reg.OpenKey(reg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
+            return str(reg.QueryValueEx(k, "ProgId")[0])
+    except OSError:
         return ""
 
 
 def _exe_do_progid(progid: str) -> str:
+    from ..sistema import winreg
+    reg = winreg()
+    if reg is None:
+        return ""
     try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{progid}\shell\open\command") as k:
-            cmd = str(winreg.QueryValueEx(k, "")[0]).strip()
-    except (ImportError, OSError):
+        with reg.OpenKey(reg.HKEY_CLASSES_ROOT, rf"{progid}\shell\open\command") as k:
+            cmd = str(reg.QueryValueEx(k, "")[0]).strip()
+    except OSError:
         return ""
     return cmd[1:cmd.find('"', 1)] if cmd.startswith('"') else cmd.split(" ")[0]
 
 
 def _exe_app_paths(arquivo: str) -> str:
-    try:
-        import winreg
-    except ImportError:
+    from ..sistema import winreg
+    reg = winreg()
+    if reg is None:
         return ""
     # as duas vistas do registro: o Edge (instalado em Program Files (x86)) só aparece na de 32 bits
-    for raiz in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-        for vista in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+    for raiz in (reg.HKEY_LOCAL_MACHINE, reg.HKEY_CURRENT_USER):
+        for vista in (reg.KEY_WOW64_64KEY, reg.KEY_WOW64_32KEY):
             try:
                 chave = rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{Path(arquivo).name}"
-                with winreg.OpenKey(raiz, chave, 0, winreg.KEY_READ | vista) as k:
-                    return str(winreg.QueryValueEx(k, "")[0]).strip('"')
+                with reg.OpenKey(raiz, chave, 0, reg.KEY_READ | vista) as k:
+                    return str(reg.QueryValueEx(k, "")[0]).strip('"')
             except OSError:
                 continue
     return ""

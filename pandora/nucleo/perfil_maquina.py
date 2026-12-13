@@ -10,6 +10,7 @@ Uso: python -m pandora.nucleo.perfil_maquina   (mostra a medida e a recomendaç�
 from __future__ import annotations
 
 import math
+import os
 import re
 import shutil
 import time
@@ -32,7 +33,10 @@ def piso_de_memoria(repo: str) -> int:
 
 
 def _nome_do_processador() -> str | None:
-    """O nome do processador no registro do Windows; None se não der para ler."""
+    """O nome do processador: pelo /proc no Linux, pelo registro no Windows; None se não der para ler."""
+    if os.name != "nt":
+        from .sistema import nome_do_processador
+        return nome_do_processador()
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", 0,
@@ -46,10 +50,11 @@ def medir() -> dict:
     """RAM, processador (nome e núcleos), placa (fabricante, nome, VRAM total) e disco (livre e total) da pasta dos dados."""
     import psutil
     from . import util
-    nomes = util._placas_windows()
+    nomes = util.placas()
     fab = util.escolher_placa(nomes)
     cand = [n for n in nomes if re.search("nvidia" if fab == "nvidia" else "amd|radeon", n, re.I)] if fab else []
-    util.vram_livre_mb()  # lê o total pelo registro do driver (o Win32_VideoController para em 4 GB)
+    if os.name == "nt":
+        util.vram_livre_mb()  # lê o total pelo registro do driver (o Win32_VideoController para em 4 GB; só no Windows)
     disco = shutil.disk_usage(RAIZ)
     return {"ram_gb": round(psutil.virtual_memory().total / 2**30, 1),
             "processador_nome": _nome_do_processador(),

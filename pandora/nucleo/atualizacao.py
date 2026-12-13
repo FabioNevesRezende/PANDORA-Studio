@@ -163,13 +163,16 @@ def _buscar(pasta: Path) -> dict:
     if not ok:
         return nada("Não atualizei: algum arquivo do programa foi mudado nesta pasta, ou o git recusou. Nada foi apagado. "
                     "Se não entender, mostre esta mensagem à sua IA: " + " ".join(saida.split())[:400])
-    # o que o instalar.ps1 lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
-    _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", "requirements.txt", "instalador", "INSTALAR_PANDORA.bat",
+    # o que o instalador lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
+    _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", "requirements.txt", "instalador",
+                   "INSTALAR_PANDORA.bat", "INSTALAR_PANDORA_LINUX.sh",
                    "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
     _CONFERIDA.clear()  # a próxima conferência lê de novo a versão desta pasta
     msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
     if pede:
-        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
+        msg += (" Antes de abrir, rode INSTALAR_PANDORA_LINUX.sh: a versão nova pede programas novos, e ele só baixa o que faltar."
+                if os.name != "nt" else
+                " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar.")
     return {"mudou": True, "msg": msg, "reinstalar": bool(pede)}
 
 

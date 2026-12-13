@@ -77,8 +77,8 @@ def _ponte(proj: Path, *args: str, timeout: int = 900) -> dict:
         try:
             out, err = pr.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:  # o navegador é filho do node: sem isto ele ficaria aberto, usando a placa
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pr.pid)], capture_output=True)
-            pr.communicate()
+            from ..util import matar_arvore
+            matar_arvore(pr)  # a árvore inteira (no Windows era taskkill /T; aqui o psutil faz o mesmo papel)
             raise RuntimeError(f"página do motor ({args[0]}): não respondeu em {timeout} s")
     try:
         d = json.loads((out.strip().splitlines() or [""])[-1])
