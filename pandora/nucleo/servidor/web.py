@@ -30,7 +30,7 @@ from ..projeto import ORDEM, Projeto, ordem_de, so_o_que_a_versao_faz
 from ..producao import blocos, edicao
 from ..motion import motion_estilos, pacotes
 from ..producao.ritmo import validar as validar_ritmo
-from .sinal_de_vida import CPU_VISTA, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+from .sinal_de_vida import CPU_VISTA, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
 from ..producao.roteiro import chars_por_minuto, normalizar_skills
 from .. import gavetas
 from ..util import PROGRAMA, RAIZ, ler_json
@@ -70,10 +70,11 @@ def _resumo(pasta: Path) -> dict:
     pronto = etapas.get(ordem[-1] if e.get("modo") == "cortes" or "montagem" not in ordem else "montagem", {}).get("status") == "ok"
     estado = "rodando" if rodando else ("falhou" if falhou else ("pronto" if pronto else "parado"))
     dur = (ler_json(pasta / "audio" / "voz.json", {}) or {}).get("duracao")  # tempo real da narração, quando já existe (achado T028)
+    frac, passo = andamento_etapa(pasta, atual) if rodando and atual else (0.0, "")
     return {"nome": pasta.name, "titulo": m.get("nome_exibicao") or e.get("titulo", pasta.name), "estilo": e.get("estilo"), "minutos": round(dur / 60, 2) if dur else e.get("duracao_min"),
-            "criado": m.get("criado"), "estado": estado, "etapa_atual": atual, "falhou_em": falhou,
+            "criado": m.get("criado"), "estado": estado, "etapa_atual": atual, "passo_atual": passo, "falhou_em": falhou,
             "sem_sinal_min": max(0, int((time.time() - ultimo_sinal(pasta, pid)) // 60)) if rodando else None,
-            "progresso": round(feitas / len(ordem), 3), "video": bool(video),
+            "progresso": round(min(0.999 if rodando else 1.0, (feitas + frac) / len(ordem)), 3), "video": bool(video),
             "video_arquivo": video.relative_to(pasta).as_posix() if video else None, "modo": e.get("modo"),
             "arquivado": bool(m.get("arquivado")), "fechado": m.get("fechado"), "pasta": m.get("pasta"), "atualizado": time.strftime("%Y-%m-%d %H:%M", time.localtime((pasta / "projeto.json").stat().st_mtime)),
             "ultima_ok": next((x for x in reversed(ordem) if etapas.get(x, {}).get("status") == "ok"), None),
