@@ -9,6 +9,15 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - Fila e barra de progresso: enquanto o roteiro ou outra etapa está rodando, a barra não fica mais parada em
   0% feito — ela acompanha o andamento e mostra ao lado o que está sendo feito no momento (como escrevendo
   cada parte ou revisando o roteiro).
+- Extensão do navegador: corrigido o falso aviso de verificação de robô no Google Flow causado pelo rodapé do
+  próprio site, e o aviso agora mostra qual trecho ou desafio disparou a pausa.
+- Memória RAM em PCs de 16 GB: o render não fica mais travado esperando memória quando já há cerca de 7 GB
+  livres, não aponta mais a memória comprimida do Windows como programa para fechar e informa exatamente quantos
+  GB faltam liberar.
+- Conferência de mídia: quando a busca nova sofre limite dos bancos de imagem, a cena mantém o material real
+  anterior em vez de cair para tela de texto.
+- Instalador no Windows: a conferência de arquivos não depende mais do comando externo de hash do PowerShell,
+  evitando falhas de instalação em PCs com módulos do PowerShell bloqueados.
 
 ## 1.0.6
 - Sem depender do Claude: quem usa só o Codex, o Antigravity ou o OpenCode produz no Automático, com a IA que

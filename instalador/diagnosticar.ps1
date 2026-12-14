@@ -152,7 +152,9 @@ function Coletar {
             if ($nome -notmatch $codigo) { continue }
             $arq = Join-Path $Pasta $nome
             if (-not (Test-Path -LiteralPath $arq)) { $pac.diferentes += "$nome (faltando)"; continue }
-            if ((Get-FileHash -LiteralPath $arq -Algorithm SHA256).Hash -ne $lista[$nome]) { $pac.diferentes += $nome }
+            $h = [System.Security.Cryptography.SHA256]::Create(); $fs = [IO.File]::OpenRead($arq)
+            try { $hashArq = ([BitConverter]::ToString($h.ComputeHash($fs)) -replace "-", "") } finally { $fs.Dispose(); $h.Dispose() }
+            if ($hashArq -ne $lista[$nome]) { $pac.diferentes += $nome }
         }
         # sobra de outra versão: código que não é desta (fora o que o programa e o instalador criam)
         # (sem entrar nas pastas enormes: ambientes, pacotes do Node, projetos)

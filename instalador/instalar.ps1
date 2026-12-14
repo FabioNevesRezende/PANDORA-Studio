@@ -78,6 +78,12 @@ $Resumo = @{
     "torchvision-0.24.1+rocm7.2.1-cp312-cp312-win_amd64.whl" = "b5c34d76a2f01fb97e1e0f224bd97fc3a58ec1ee1ef2376af2d72086e9aca34c"
     "torchaudio-2.9.1+rocm7.2.1-cp312-cp312-win_amd64.whl" = "62835605995c7812a3224733abf08e222afddb7a487c493521e613ca46e578ab"
 }
+function HashArquivo([string]$caminho, [string]$alg = "SHA256") {
+    $h = [System.Security.Cryptography.HashAlgorithm]::Create($alg)
+    $fs = [System.IO.File]::OpenRead($caminho)
+    try { return ([BitConverter]::ToString($h.ComputeHash($fs)) -replace "-", "").ToLowerInvariant() }
+    finally { $fs.Dispose(); $h.Dispose() }
+}
 function Baixar([string]$url, [string]$nome) {
     $arq = Join-Path $Down $nome
     if (-not (Test-Path $arq)) {
@@ -87,7 +93,7 @@ function Baixar([string]$url, [string]$nome) {
         $esperado = $Resumo[$nome]
         if (-not $esperado) { throw "sem resumo conferido para $nome (B20): atualize a lista `$Resumo do instalador" }
         $alg = if ($esperado.Length -eq 128) { "SHA512" } else { "SHA256" }
-        if ((Get-FileHash "$arq.parcial" -Algorithm $alg).Hash -ne $esperado) {
+        if ((HashArquivo "$arq.parcial" $alg) -ne $esperado.ToLowerInvariant()) {
             Remove-Item "$arq.parcial" -Force
             throw "o arquivo baixado não é o original ($nome, $alg diferente): apagado; rode o instalador de novo"
         }
@@ -95,7 +101,7 @@ function Baixar([string]$url, [string]$nome) {
     } else {  # já baixado antes (outra tentativa): confere o resumo de novo antes de usar
         $esperado = $Resumo[$nome]
         $alg = if ($esperado.Length -eq 128) { "SHA512" } else { "SHA256" }
-        if (-not $esperado -or (Get-FileHash $arq -Algorithm $alg).Hash -ne $esperado) {
+        if (-not $esperado -or (HashArquivo $arq $alg) -ne $esperado.ToLowerInvariant()) {
             Remove-Item $arq -Force
             throw "o arquivo $nome que já estava baixado não confere com o original: apagado; rode o instalador de novo"
         }
