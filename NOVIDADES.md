@@ -4,6 +4,11 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.8
+- Atualização automática para quem baixou por ZIP: o botão Buscar atualização e o arquivo ATUALIZAR_PANDORA.bat agora
+  funcionam sozinhos mesmo sem git na pasta, baixando a versão nova do GitHub e preservando projetos, vozes e
+  configuração.
+
 ## 1.0.7
 - Render das cenas: corrigido o erro que interrompia a gravação logo na cena 1 após a atualização 1.0.6.
 - Fila e barra de progresso: enquanto o roteiro ou outra etapa está rodando, a barra não fica mais parada em

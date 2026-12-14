@@ -340,15 +340,15 @@ const MANUTENCAO = {
     h3("Como atualizar"),
     p("Escolha o jeito que combina com a forma como você baixou o PANDORA. Seus projetos, vozes, configuração e programas instalados ficam fora da atualização e não são mexidos."),
     funcoes([
-      ["Pelo botão", "Clique em **Buscar atualização**, na barra da esquerda. O PANDORA confere o GitHub e, se houver versão nova, atualiza a pasta sozinho. Se não houver, avisa que você já está na mais nova."],
+      ["Pelo botão", "Clique em **Buscar atualização**, na barra da esquerda. O PANDORA confere o GitHub e, se houver versão nova, atualiza a pasta sozinho — tanto para quem baixou por git quanto por ZIP. Se não houver, avisa que você já está na mais nova."],
       ["Pelo arquivo", "Na pasta do PANDORA, clique duas vezes em **ATUALIZAR_PANDORA.bat**. Ele faz o mesmo que o botão. Espere a mensagem final e aperte uma tecla para fechar."],
-      ["Se você baixou o ZIP", "Baixe o ZIP novo no GitHub, abra e copie o conteúdo da pasta de dentro dele por cima da sua pasta do PANDORA, aceitando substituir os arquivos."],
+      ["Por ZIP ou por git", "Os dois caminhos funcionam automaticamente: sem a pasta do git, o PANDORA baixa o ZIP novo do GitHub e aplica por cima preservando seus projetos, vozes e configuração."],
     ]),
     passos([
       "**Depois de atualizar:** feche o PANDORA e abra de novo para usar a versão nova.",
       "**Se a mensagem pedir:** clique duas vezes em **INSTALAR_PANDORA.bat**. Ele só baixa o que a versão nova pedir e confere o resto. Quando a atualização avisa que há programas novos, esse passo é obrigatório.",
     ]),
-    nota("atencao", "Dois cuidados", "O botão **Buscar atualização** e o **ATUALIZAR_PANDORA.bat** precisam do programa git no computador (git-scm.com, o site oficial, ensina a instalar) e só funcionam se a pasta veio de **git clone**. Pasta que veio de ZIP atualiza copiando o ZIP novo por cima. Se houver um vídeo sendo feito, o PANDORA avisa que há versão nova e não troca nada no meio: espere o vídeo terminar e clique de novo."),
+    nota("atencao", "Um cuidado", "Se houver um vídeo sendo feito, o PANDORA avisa que há versão nova e não troca nada no meio: espere o vídeo terminar e clique de novo. Projetos, vozes, configuração e programas instalados não são tocados."),
     nota("", "Se o PANDORA recusar atualizar", "Isso acontece quando algum arquivo do programa foi mudado dentro da pasta, ou quando o git recusa. Nada é apagado. Copie a mensagem que apareceu e mostre ao chat de suporte (veja “Onde pedir ajuda”)."),
     h3("Conserte o PANDORA"),
     p("O botão **Conserte o PANDORA**, na barra da esquerda, abre uma janela que confere o seu PC só lendo. Nada é mudado nessa conferência. O botão **Conferir de novo** repete a leitura."),
@@ -391,7 +391,7 @@ const MANUTENCAO = {
     perguntas([
       ["Apareceu “Versão nova disponível”. O que faço?", "Clique em **Buscar atualização**, na barra da esquerda. Quando terminar, feche o PANDORA, abra de novo e rode o **INSTALAR_PANDORA.bat** se a mensagem pedir."],
       ["Atualizar apaga os meus vídeos?", "Não. Projetos, vozes, configuração e programas instalados ficam fora da atualização."],
-      ["Aparece “Esta pasta veio de um ZIP”", "Baixe o ZIP novo no GitHub e copie o conteúdo da pasta de dentro dele por cima da sua pasta, aceitando substituir."],
+      ["Funciona mesmo se baixei por ZIP?", "Sim. O botão **Buscar atualização** e o **ATUALIZAR_PANDORA.bat** baixam o ZIP novo do GitHub sozinhos e preservam seus projetos, vozes e configuração."],
       ["Aparece “Falta o programa git neste PC”", "Instale o git pelo site oficial, git-scm.com, ou atualize pelo ZIP. O git só é preciso para atualizar com um clique."],
       ["Depois de atualizar o número não mudou", "Feche o PANDORA e abra de novo. A pasta já é a nova, mas o programa aberto ainda é o antigo."],
     ]),

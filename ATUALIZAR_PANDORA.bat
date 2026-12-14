@@ -2,14 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 title Atualizando o PANDORA
-if not exist ".git" (
-  echo.
-  echo   Esta pasta veio de um ZIP, sem o git. Para atualizar: baixe o ZIP novo no GitHub e copie o conteudo
-  echo   da pasta de dentro dele por cima desta, aceitando substituir. Projetos, vozes e configuracao nao sao tocados.
-  echo.
-  pause
-  exit /b 1
-)
+if not exist ".git" goto sem_git
 where git >nul 2>nul || (echo   Falta o programa git neste PC. & pause & exit /b 1)
 rem tudo num bloco so: o cmd le o bloco inteiro antes de rodar, e o git pull pode trocar este proprio arquivo
 (
@@ -23,6 +16,15 @@ rem tudo num bloco so: o cmd le o bloco inteiro antes de rodar, e o git pull pod
     echo.
     echo   Atualizado. Rode INSTALAR_PANDORA.bat de novo: ele so baixa o que a versao nova pedir.
   )
+  pause
+  exit /b
+)
+:sem_git
+set "PY=python"
+if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
+(
+  echo   Atualizando pelo GitHub...
+  "%PY%" -c "from pandora.nucleo.atualizacao import buscar; r=buscar(); print(r['msg'])"
   pause
   exit /b
 )
