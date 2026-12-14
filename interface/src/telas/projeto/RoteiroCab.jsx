@@ -85,7 +85,7 @@ export default function RoteiroCab({ p, id, blocos, editado, aprov, temRefs, aoL
         </label>
         <div className="pilha rt-dicas">
           <p className="texto-p dica-editar"><AlignLeft className="ico" />Editar à mão: clique no texto de qualquer bloco. Salvar também aprova.</p>
-          <p className="texto-p" data-fn="rv_pedir_mudanca">Quer mudar algo? Peça na conversa.</p>
+          <p className="texto-p" data-fn="rv_pedir_mudanca">Quer mudar um bloco? Edite o texto aqui e salve. A conversa ajuda a pensar, mas não muda o roteiro.</p>
         </div>
       </div>
     </div>

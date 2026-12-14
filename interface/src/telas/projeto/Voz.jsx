@@ -9,7 +9,8 @@ import { useAvisar } from "../../casco/avisos.jsx";
 import { hrefDe } from "../../rota.js";
 import { U, useProjeto } from "../../projeto.js";
 import { fmt, seg } from "./comum.js";
-import { AVISO_MOTOR, avisoNavegador, carregarEleven, carregarGemini, carregarGoogle, carregarVozes, importarAudio, mudarMotor, narrar, previa, situacao, usarEleven, usarGemini, usarGoogle, usarNuvem, usarVoz } from "./dadosVoz.js";
+import { AVISO_MOTOR, NUVEM, avisoNavegador, carregarEleven, carregarGemini, carregarGoogle, carregarVozes, importarAudio, mudarMotor, narrar, previa, situacao, usarEleven, usarGemini, usarGoogle, usarNuvem, usarVoz } from "./dadosVoz.js";
+import { emBlocos } from "./dadosRoteiro.js";
 import VozQuem from "./VozQuem.jsx";
 import { ListaBiblioteca, ListaEleven, ListaGemini, ListaGoogle } from "./VozLista.jsx";
 import AvisoGemini from "../conexoes/AvisoGemini.jsx";
@@ -20,13 +21,6 @@ import VozImportar from "./VozImportar.jsx";
 import "../../estilo/projeto-voz.css";
 
 // para onde vai o texto e quem cobra (a Fish tem modelo grátis; ElevenLabs e Google cobram na conta da pessoa)
-const NUVEM = {
-  fish: ["à Fish Audio", "o custo depende do modelo escolhido em Conexões; o modelo grátis não cobra"],
-  elevenlabs: ["à ElevenLabs", "cobrança na sua conta"],
-  google_tts: ["ao Google", "cobrança na sua conta"],
-  gemini_tts: ["ao Google (Gemini)", "grátis; no plano grátis o Google usa o texto"],
-};
-
 // etapa 7 do vídeo longo: quem narra e narrar o roteiro aprovado (mesmas rotas da tela atual)
 export default function Voz({ params, fila, config, ir }) {
   const id = params.id;
@@ -120,6 +114,7 @@ export default function Voz({ params, fila, config, ir }) {
     setPergunta({
       titulo: rotulo, sim: p.voz ? "Sim, narrar de novo" : "Sim, narrar",
       textos: [p.voz && p.voz.provedor === "importado" && "Isto troca a narração importada pela voz escolhida.",
+        p.voz && emBlocos(p) && "Refaz a voz e as cenas de todos os blocos. Para refazer só um trecho, edite o bloco na tela Roteiro e use Salvar e refazer só o que mudou.",
         `${rotulo}${auto ? " e seguir até o vídeo pronto" : ""}? ${uso ? uso + (auto ? "; depois a placa de vídeo segue até o fim da produção" : "")
           : `Usa a placa de vídeo${auto ? " até o fim da produção" : " por alguns minutos"}`}.${auto ? avisoNavegador(p) : ""}`].filter(Boolean),
       acao: async () => {

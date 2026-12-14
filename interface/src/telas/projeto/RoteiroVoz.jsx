@@ -1,16 +1,18 @@
 // PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, AudioLines, Check, Mic, Pause, Play } from "lucide-react";
+import { ArrowRight, AudioLines, Check, Mic, Pause, Play, RefreshCw } from "lucide-react";
 import { estaFora } from "../../dados.js";
 import { hrefDe } from "../../rota.js";
 import { U } from "../../projeto.js";
 import { useAvisar } from "../../casco/avisos.jsx";
 import { frase, seg } from "./comum.js";
 import { PROVEDOR, amostraVoz, motorDe, nomeVoz, notaQuem, quemNarra, vozAtual } from "./dadosRoteiro.js";
+import { NUVEM, avisoNavegador } from "./dadosVoz.js";
 
-// lado direito: a voz escolhida (trocar fica na tela da Voz) e a aprovação do roteiro
-export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocupado, aviso, aoAprovar }) {
+// lado direito: a voz escolhida (trocar fica na tela da Voz) e a aprovação do roteiro.
+// soOQueMudou: vídeo em blocos com o texto mudado; o botão principal refaz só os blocos que mudaram (13/12)
+export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocupado, aviso, aoAprovar, atrasada, soOQueMudou, inteiro, aoRefazer }) {
   const avisar = useAvisar();
   const e = p.entrada || {};
   const padrao = config && config.dados ? config.dados.voz_motor : "";
@@ -22,6 +24,10 @@ export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocu
   const [confirma, setConfirma] = useState("");
   const audio = useRef(null);
   useEffect(() => () => { if (audio.current) audio.current.pause(); }, []);
+  // a pergunta de refazer não fica pendurada quando o botão some (texto desfeito, produção começou)
+  useEffect(() => {
+    if (!soOQueMudou) setConfirma(c => (c === "refazer" ? "" : c));
+  }, [soOQueMudou]);
 
   const ouvir = () => {
     const a = audio.current || (audio.current = new Audio());
@@ -36,6 +42,20 @@ export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocu
     if (aviso && confirma !== k) { setConfirma(k); return; }
     setConfirma("");
     aoAprovar(irVoz);
+  };
+  // refazer gasta placa (e a voz paga, se for por API): sempre pergunta antes, dizendo o que roda e para onde vai o texto
+  const envio = motor === "edge" ? "para a voz da nuvem (Edge TTS)" : NUVEM[motor] ? `${NUVEM[motor][0]} (${NUVEM[motor][1]})` : "";
+  const uso = envio ? `A voz dos blocos que mudaram vai pela internet ${envio}; o resto usa a placa de vídeo.` : "Usa a placa de vídeo.";
+  const textoRefazer = "Aprova o roteiro e refaz só os blocos com o que mudou e o que vem depois deles (a junção, a montagem e "
+    + "a capa). Se a mudança acrescenta ou apaga um bloco no começo ou no fim do vídeo, o bloco vizinho também é refeito."
+    + `${p.automatico ? "" : " No Passo a passo, você aprova cada bloco refeito na Produção."} ${uso}${avisoNavegador(p)}`;
+  const refazer = () => {
+    if (confirma !== "refazer") {
+      setConfirma("refazer");
+      return;
+    }
+    setConfirma("");
+    aoRefazer();
   };
   const chip = k => "chip" + (quem === k ? " ativo" : "");
   const atual = k => (quem === k ? "true" : undefined);
@@ -85,7 +105,7 @@ export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocu
           </div>
           {p.voz && (
             <div className="rt-pronta" role="status">
-              <span><strong>Narração pronta</strong> · {PROVEDOR[p.voz.provedor] || p.voz.provedor || ""} · {seg(p.voz.duracao)} de áudio</span>
+              <span><strong>{atrasada ? "Narração de antes da última mudança" : "Narração pronta"}</strong> · {PROVEDOR[p.voz.provedor] || p.voz.provedor || ""} · {seg(p.voz.duracao)} de áudio</span>
               <a className="bt bt-pequeno" href={hrefDe("/p/" + U(id) + "/producao")} data-fn="nv_seguir">Seguir para a produção<ArrowRight className="ico ico-p" /></a>
             </div>
           )}
@@ -125,8 +145,15 @@ export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocu
       </section>
 
       <div className="pilha aprovar">
-        <button type="button" className="bt bt-principal" onClick={() => aprovar(true)} disabled={rodando || !!ocupado}>
-          <Mic className="ico" />{ocupado === "narrar" ? "Aprovando…" : confirma === "narrar" ? "Sim, aprovar e narrar" : "Aprovar o roteiro e narrar"}
+        {soOQueMudou && (
+          <button type="button" className="bt bt-principal" onClick={refazer} disabled={rodando || !!ocupado} data-fn="rv_refazer_so_o_bloco">
+            <RefreshCw className="ico" />{ocupado === "so-o-que-mudou" ? "Refazendo…" : confirma === "refazer" ? "Sim, refazer só o que mudou"
+              : editado ? "Salvar e refazer só o que mudou" : "Refazer só o que mudou"}
+          </button>
+        )}
+        <button type="button" className={soOQueMudou ? "bt" : "bt bt-principal"} onClick={() => aprovar(true)} disabled={rodando || !!ocupado}>
+          <Mic className="ico" />{ocupado === "narrar" ? "Aprovando…" : confirma === "narrar" ? "Sim, aprovar e narrar"
+            : soOQueMudou && p.voz ? "Aprovar e narrar tudo de novo" : "Aprovar o roteiro e narrar"}
         </button>
         <button type="button" className="bt" onClick={() => aprovar(false)} disabled={rodando || !!ocupado} data-fn="rv_editar">
           <Check className="ico ico-p" />{ocupado === "salvar" ? "Salvando…" : confirma === "salvar" ? "Sim, salvar e aprovar"
@@ -134,10 +161,11 @@ export default function RoteiroVoz({ p, id, config, aprov, editado, rodando, ocu
         </button>
         {confirma && (
           <div className="rt-confirma" role="alert">
-            <p>{aviso}</p>
+            <p>{confirma === "refazer" ? [textoRefazer, aviso].filter(Boolean).join(" ") : `${aviso} Salvar e aprovar assim mesmo?`}</p>
             <button type="button" className="bt bt-fantasma bt-pequeno" onClick={() => setConfirma("")}>Não</button>
           </div>
         )}
+        {inteiro && <p className="texto-p rt-inteiro">Este vídeo foi narrado inteiro: mudar o texto refaz a narração e as cenas do vídeo todo.</p>}
         <p className="texto-p">Aprove o roteiro antes de narrar. Se só aprovar, você narra depois.</p>
         <a className="bt bt-fantasma bt-pequeno" href={voz} data-fn="rv_narrar">Ir para a Voz e narrar<ArrowRight className="ico ico-p" /></a>
       </div>

@@ -19,6 +19,7 @@ from pathlib import Path
 from ..projeto import Projeto
 from ..util import FPS, gravar_json, ler_json, log, sha, trava_arquivo
 from . import falha_de_bloco
+from .blocos_estaveis import costura
 
 MODOS = ("manual", "automatico")
 DENTRO = ("voz", "tempos", "direcao", "cenas_claude", "midia", "legenda", "render_cenas")  # etapas que cada bloco faz por conta própria
@@ -45,8 +46,7 @@ def modo(p) -> str | None:
 def narrado_inteiro(p) -> bool:
     """Narração inteira já feita para o roteiro de agora, na tela da Voz (02/12): a produção segue inteira com ela.
     Antes, no Passo a passo, cada bloco narrava de novo: jogava fora a voz que a pessoa ouviu e gastava a placa outra vez."""
-    v = p.m["etapas"].get("voz") or {}
-    return v.get("status") == "ok" and not v.get("nos_blocos") and v.get("hash_entrada") == p.hash_ate("voz")
+    return not (p.m["etapas"].get("voz") or {}).get("nos_blocos") and p.em_dia("voz")
 
 
 def ligado(p, ate: str | None = None) -> bool:
@@ -57,10 +57,16 @@ def ligado(p, ate: str | None = None) -> bool:
             and not e.get("audio_importado") and ate in (None, "montagem", "miniatura") and not narrado_inteiro(p))
 
 
-def trechos(texto: str) -> list[str]:
+def _alvo(texto: str) -> int:
+    """Tamanho-alvo de um bloco: o roteiro em até BLOCOS_MAX blocos, nunca menores que CHARS_MIN."""
+    return max(CHARS_MIN, len(texto) // BLOCOS_MAX + 1)
+
+
+def trechos(texto: str, alvo: int | None = None) -> list[str]:
     """Reserva quando a direção não marca as ideias: parágrafos INTEIROS (no roteiro, um parágrafo é uma ideia) juntados
-    até o tamanho-alvo. A narração nunca quebra no meio de um parágrafo, por maior que ele seja."""
-    alvo = max(CHARS_MIN, len(texto) // BLOCOS_MAX + 1)
+    até o tamanho-alvo. A narração nunca quebra no meio de um parágrafo, por maior que ele seja. alvo: o do roteiro
+    inteiro, quando o texto é só um pedaço dele (o trecho editado, em _estaveis)."""
+    alvo = alvo or _alvo(texto)
     partes = []
     for par in (x.strip() for x in re.split(r"\n\s*\n", texto) if x.strip()):
         if partes and len(partes[-1]) + len(par) + 2 <= alvo:
@@ -76,28 +82,83 @@ def _ideia(texto: str) -> str:
     return frase if len(frase) <= 60 else frase[:57].rsplit(" ", 1)[0] + "…"
 
 
-def divisao(p, texto: str) -> list[dict]:
-    """Blocos por IDEIA: vale a divisão que a direção marcar no roteiro (roteiro.json ->
-    "blocos": [{"ideia", "texto"}], somando o roteiro inteiro); sem ela, a reserva por parágrafos. Projeto que já começou
-    com a divisão antiga continua nela (trocar refaria a voz dos blocos prontos)."""
+def _texto_antigo(p, b: dict) -> str | None:
+    """O texto do bloco: o guardado no blocos.json (desde 13/12) ou, em projeto de antes, o do projeto da pasta dele.
+    Só vale se ainda bate com o código do bloco (texto_sha); bloco antigo ainda sem pasta fica sem texto (None)."""
+    t = b.get("texto") or ((ler_json(p.pasta / b["pasta"] / "projeto.json", {}) or {}).get("entrada") or {}).get("texto")
+    return t if t and sha(t) == b.get("texto_sha") else None
+
+
+def _estaveis(velhos: list[dict], antigos: list[str | None], texto: str, alvo: int) -> list[dict] | None:
+    """Roteiro editado com o vídeo já em blocos: o bloco antigo que segue igual no texto novo (blocos_estaveis.costura)
+    fica com o mesmo texto e a mesma pasta, com a voz, as cenas e a mídia; só o trecho que mudou vira bloco novo.
+    Antes, trocar uma palavra mudava a divisão por tamanho e refazia os blocos seguintes. Nenhum bloco antigo igual: None."""
+    pedacos = costura(texto, antigos)
+    if pedacos is None:
+        return None
+    out = []
+    for x in pedacos:
+        if "velho" in x:
+            t = antigos[x["velho"]]
+            out.append({"texto": t, "ideia": velhos[x["velho"]].get("ideia") or _ideia(t)})
+            continue
+        novos, lugar = trechos(x["novo"], alvo), x["no_lugar_de"]
+        rotulo = None
+        if len(novos) == 1 and len(lugar) == 1:  # um bloco editado no lugar de um antigo: guarda o rótulo dele
+            rotulo = velhos[lugar[0]].get("ideia")
+        out.extend({"texto": t, "ideia": rotulo or _ideia(t)} for t in novos)
+    return out
+
+
+def _divisao_nova(p, texto: str, alvo: int) -> list[dict]:
+    """A divisão a partir do texto: as ideias que a direção marcar no roteiro (roteiro.json -> "blocos": [{"ideia",
+    "texto"}], somando o roteiro inteiro); sem elas, a reserva por parágrafos. Projeto que já começou com a divisão
+    antiga continua nela (trocar refaria a voz dos blocos prontos)."""
     marcados = (ler_json(p.caminho("roteiro.json"), {}) or {}).get("blocos") or []
     sem_espacos = lambda t: "".join(t.split())
     if (marcados and all(str(b.get("texto") or "").strip() for b in marcados)
             and sem_espacos("".join(b["texto"] for b in marcados)) == sem_espacos(texto)):  # nada do roteiro se perde
         # ideias vizinhas pequenas viram um bloco só (cada bloco paga as cargas fixas da placa); nenhuma ideia é partida
-        alvo, out = max(CHARS_MIN, len(texto) // BLOCOS_MAX + 1), []
+        out = []
         for m in marcados:
             t, rotulo = m["texto"].strip(), str(m.get("ideia") or "").strip() or _ideia(m["texto"])
             if out and len(out[-1]["texto"]) + len(t) + 2 <= alvo:
                 out[-1] = {"texto": out[-1]["texto"] + "\n\n" + t, "ideia": f"{out[-1]['ideia']} · {rotulo}"}
             else:
                 out.append({"texto": t, "ideia": rotulo})
-        return [{**x, "ideia": x["ideia"][:120]} for x in out]
+        return out
     from ..voz.narracao import partes_do_texto
-    antiga = partes_do_texto(texto, max(CHARS_MIN, len(texto) // BLOCOS_MAX + 1))
+    antiga = partes_do_texto(texto, alvo)
     if ler(p) and [b["texto_sha"] for b in ler(p)] == [sha(t) for t in antiga]:
         return [{"texto": t, "ideia": _ideia(t)} for t in antiga]
     return [{"texto": t, "ideia": _ideia(t)} for t in trechos(texto)]
+
+
+def divisao(p, texto: str) -> list[dict]:
+    """Os blocos da produção, por IDEIA (_divisao_nova). Vídeo que já tem blocos: texto igual dá exatamente os blocos
+    que ele tem; roteiro editado: os blocos que seguem iguais ficam como estavam e só o trecho que mudou vira bloco novo."""
+    alvo = _alvo(texto)
+    velhos = ler(p)
+    antigos = [_texto_antigo(p, b) for b in velhos]
+    sem_espacos = lambda t: "".join(t.split())
+    if velhos and all(antigos) and sem_espacos("".join(antigos)) == sem_espacos(texto):
+        out = [{"texto": t, "ideia": b.get("ideia") or _ideia(t)} for b, t in zip(velhos, antigos)]
+    else:
+        out = _divisao_nova(p, texto, alvo)
+        shas = {b.get("texto_sha") for b in velhos} - {None}  # bloco sem o código do texto não conta
+        if shas and any(sha(x["texto"]) not in shas for x in out):  # o roteiro mudou depois que os blocos nasceram
+            out = _estaveis(velhos, antigos, texto, alvo) or out
+    return [{**x, "ideia": x["ideia"][:120]} for x in out]
+
+
+def texto_mudou(p) -> bool | None:
+    """Para a tela Roteiro: None se o vídeo não segue em blocos (ou ainda não tem blocos); senão, se o roteiro salvo
+    tem trecho que nenhum bloco narrou (aí "Salvar e refazer só o que mudou" tem o que refazer)."""
+    velhos = {b.get("texto_sha") for b in ler(p)} - {None}
+    if not velhos or not ligado(p):
+        return None
+    texto = (ler_json(p.caminho("roteiro.json"), {}) or {}).get("texto") or ""
+    return any(sha(x["texto"]) not in velhos for x in divisao(p, texto))
 
 
 def _arq(p) -> Path:
@@ -134,7 +195,8 @@ def _sincronizar_sem_trava(p, partes: list[str], ideias: list[str] | None) -> li
         h = sha(t)
         b = (velhos.get(h) or [None]).pop(0) or {"estado": "pendente", "decisao": None, "voz_extra": 0, "tentativas": 0}
         # a pasta acompanha o texto (bloco que mudou de posição reaproveita a voz já feita)
-        bs.append({**b, "k": k, "texto_sha": h, "caracteres": len(t), "ideia": (ideias or [""] * len(partes))[k],
+        # o texto fica junto: roteiro editado antes de o bloco ter pasta ainda acha o bloco igual (divisao, 13/12)
+        bs.append({**b, "k": k, "texto_sha": h, "texto": t, "caracteres": len(t), "ideia": (ideias or [""] * len(partes))[k],
                    "pasta": b.get("pasta") or f"blocos/{k + 1:02d}-{h[:8]}"})
     gravar_json(_arq(p), {"blocos": bs})
     return bs

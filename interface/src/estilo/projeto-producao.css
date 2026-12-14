@@ -2,7 +2,6 @@
 
 .pd-tela { container: pd / inline-size; display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
 .pd-acoes { justify-content: flex-end; }
-.pd-confirma { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--e1); min-width: 0; }
 .pd-esp { flex: 1 1 auto; }
 .pd-ok { color: var(--verde); }
 .pd-at { color: var(--coral); }

@@ -54,7 +54,7 @@ export default function RoteiroBloco({ i, valor, salvo, ultimo, desligado, aoMud
           )}
         </div>
       </div>
-      <textarea ref={ta} id={"rt-bloco-" + i} className="bloco-texto" rows={3} value={valor} readOnly={desligado}
+      <textarea ref={ta} id={"rt-bloco-" + i} className="bloco-texto" rows={3} value={valor} readOnly={desligado} aria-describedby={desligado ? "rt-travado" : undefined}
         onChange={ev => aoMudar(ev.target.value)} onFocus={aoFoco} onBlur={aoSair} />
       <div className="bloco-pe">
         <span className="bloco-conta">{fmt(valor.trim().length)} caracteres</span>

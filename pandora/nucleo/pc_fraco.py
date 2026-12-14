@@ -18,8 +18,20 @@ import functools
 import os
 import subprocess
 
-NUCLEOS, THREADS = 2, 4  # 2 núcleos/4 threads; 3/6 só depois de ver que não trava
-WHISPER = "openai/whisper-small"  # o mesmo do perfil da placa pequena; no processador ainda cabe em 4 threads
+
+def _fisicos() -> int:
+    """Núcleos físicos estimados do PC (no Windows sem psutil: lógicos // 2, piso 2)."""
+    return max(2, (os.cpu_count() or 4) // 2)
+
+
+def limites() -> tuple[int, int]:
+    """(núcleos, threads) no modo PC fraco: físicos - 1 (piso 2) e threads = núcleos * 2."""
+    n = max(2, _fisicos() - 1)
+    return n, n * 2
+
+
+NUCLEOS, THREADS = limites()
+WHISPER = "openai/whisper-small"  # o mesmo do perfil da placa pequena; no processador ainda cabe no limite
 # o chip de vídeo do PC, na ordem; os ajustes da AMD e da NVIDIA são os da placa (util.PLACAS)
 GRAVADORES = [
     {"nome": "chip de vídeo AMD (AMF)", "h264": "h264_amf", "hevc": "hevc_amf", "placa": "amd"},
@@ -30,7 +42,7 @@ GRAVADORES = [
     {"nome": "chip de vídeo do Windows", "h264": "h264_mf", "hevc": "hevc_mf", "args": ["-hw_encoding", "1", "-rate_control", "pc_vbr"],
      "perfil": ["-profile:v", "100"]},
 ]
-PROCESSADOR = {"nome": "processador (2 núcleos)", "h264": "libx264", "hevc": "libx265",
+PROCESSADOR = {"nome": f"processador ({NUCLEOS} núcleos)", "h264": "libx264", "hevc": "libx265",
                "args": ["-preset", "veryfast", "-threads", str(THREADS)]}
 # gpu/ que usam a placa direto (CUDA fixo ou a memória da placa): no PyTorch do processador dariam erro técnico
 SO_NA_PLACA = frozenset({"cortes_gpu.py", "estilos_gpu.py", "juiz_gpu.py", "mapa_obra_gpu.py", "mimico_gpu.py", "nitidez_gpu.py",
@@ -44,14 +56,24 @@ def ligado() -> bool:
     return not placa_ok() and cfg().get("modo_pc_fraco") is True
 
 
+def teto_cpu_pct(atual: int) -> int:
+    """No modo PC fraco, sobe o padrão 80% para 90% (prioridade baixa evita travar o PC e tira o freio do Job Object)."""
+    return 90 if ligado() and atual == 80 else atual
+
+
 def preparar(nucleos: int) -> int:
-    """Chamado por util.limitar_recursos ao abrir o PANDORA: no modo, os trabalhadores calculam no processador com 4
-    threads e o PANDORA inteiro fica em 2 núcleos (vale a escolha da tela, se ela pedir menos). Fora do modo, nada muda."""
+    """Chamado por util.limitar_recursos ao abrir o PANDORA: no modo, usa físicos - 1 núcleos (piso 2) e 2× threads
+    (vale a escolha da tela, se ela pedir menos). Fora do modo, nada muda."""
     if not ligado():
         return nucleos
-    os.environ.update(PANDORA_DISPOSITIVO="cpu", PANDORA_THREADS=str(THREADS), OMP_NUM_THREADS=str(THREADS),
-                      MKL_NUM_THREADS=str(THREADS))
-    return min(nucleos, NUCLEOS) if nucleos > 0 else NUCLEOS
+    n, t = limites()
+    usar = min(nucleos, n) if nucleos > 0 else n
+    t_usar = min(t, usar * 2)
+    os.environ.update(PANDORA_DISPOSITIVO="cpu", PANDORA_THREADS=str(t_usar), OMP_NUM_THREADS=str(t_usar),
+                      MKL_NUM_THREADS=str(t_usar))
+    from .util import log
+    log(f"  modo PC fraco: {usar} núcleo(s), {t_usar} threads (físicos estimados: {_fisicos()})")
+    return usar
 
 
 def barrar(script: str) -> None:
@@ -79,6 +101,8 @@ def _args(g: dict, codec: str = "h264") -> list[str]:
     from .util import PLACAS
     if g.get("placa"):
         return list(PLACAS[g["placa"]]["args"])
+    if g is PROCESSADOR:
+        return ["-preset", "veryfast", "-threads", str(limites()[1])]
     return [*g.get("args", []), *(g.get("perfil", []) if codec == "h264" else [])]  # o perfil High é só do H.264
 
 

@@ -572,54 +572,78 @@ def _nasa(q: str, video: bool, n=4) -> list[dict]:
 
 ARCHIVE_LICENCAS = ("*publicdomain*", r"*\/by\/*")  # domínio público, CC0 e CC BY: uso comercial (NC/ND ficam de fora)
 ARCHIVE_MIN_LARG = {"video": 960, "foto": 1200}  # filme antigo de 640 px estoura na tela 1080p: fica de fora
+ARCHIVE_OLHAR = 6  # itens do acervo abertos por busca até achar os que servem (os primeiros às vezes são de 640 px)
 _FILA_ARCHIVE = threading.Semaphore(2)  # o archive.org é lento e limita rajadas
 _POOL_ARCHIVE = ThreadPoolExecutor(max_workers=2, thread_name_prefix="archive")  # corre ao lado dos outros bancos
+
+
+def _archive_docs(q: str, video: bool):
+    """Itens da busca do acervo, licença por licença (um OR de curingas derruba a busca): a 2ª consulta só roda se faltar.
+    Metade das olhadas para cada licença: o filme bom às vezes só está na CC BY (13/12, "moon landing")."""
+    for lic in ARCHIVE_LICENCAS:
+        with _FILA_ARCHIVE:
+            r = requests.get("https://archive.org/advancedsearch.php", headers=julgamento.UA, timeout=30, params={
+                "q": f"({q}) AND mediatype:{'movies' if video else 'image'} AND licenseurl:{lic}",
+                "fl[]": ["identifier", "title", "licenseurl", "creator"], "rows": ARCHIVE_OLHAR // len(ARCHIVE_LICENCAS), "output": "json"})
+        r.raise_for_status()
+        yield from (r.json().get("response") or {}).get("docs") or []
+
+
+def _largura_da_foto(url: str) -> int:
+    """Largura real da foto pelos primeiros 64 KB: o acervo quase nunca grava a largura das fotos (13/12)."""
+    from PIL import ImageFile
+    with _FILA_ARCHIVE:
+        r = requests.get(url, headers={**julgamento.UA, "Range": "bytes=0-65535"}, timeout=30)
+    if not r.ok:
+        return 0
+    leitor = ImageFile.Parser()
+    leitor.feed(r.content)
+    return leitor.image.size[0] if leitor.image else 0
 
 
 def _archive(q: str, video: bool, n=3, momentos=4) -> list[dict]:
     """Internet Archive (archive.org, sem chave): fotos e filmes com licença de uso comercial. Do filme, cada miniatura
     que o próprio acervo guarda (uma a cada ~30 s, com o segundo no nome) vira uma candidata com o seu instante:
-    o juiz escolhe o momento e a mídia baixa só o trecho dele."""
-    docs = []
-    with _FILA_ARCHIVE:
-        for lic in ARCHIVE_LICENCAS:  # um OR de curingas derruba a busca do acervo: uma consulta por licença
-            r = requests.get("https://archive.org/advancedsearch.php", headers=julgamento.UA, timeout=30, params={
-                "q": f"({q}) AND mediatype:{'movies' if video else 'image'} AND licenseurl:{lic}",
-                "fl[]": ["identifier", "title", "licenseurl", "creator"], "rows": n, "output": "json"})
-            r.raise_for_status()
-            docs += (r.json().get("response") or {}).get("docs") or []
-            if len(docs) >= n:  # domínio público bastou: poupa a 2ª consulta (~1,5 s)
-                break
-    out = []
-    for d in docs[:n]:
-        ident = d["identifier"]
-        with _FILA_ARCHIVE:
-            m = requests.get(f"https://archive.org/metadata/{ident}", headers=julgamento.UA, timeout=30)
-        if not m.ok:
-            continue
-        fs = m.json().get("files") or []
-        base = {"provedor": "archive", "pagina": f"https://archive.org/details/{ident}", "titulo": d.get("title"),
-                "autor": ", ".join(d["creator"]) if isinstance(d.get("creator"), list) else d.get("creator") or "Internet Archive",
-                "licenca": d.get("licenseurl")}
-        url = lambda nome: f"https://archive.org/download/{ident}/{requests.utils.quote(nome)}"  # noqa: E731
-        if not video:
-            for x in fs:
-                if x.get("format") in ("JPEG", "PNG") and int(x.get("width") or 0) >= ARCHIVE_MIN_LARG["foto"]:
-                    out.append({**base, "meio": "foto", "id": f"{ident}/{x['name']}", "miniatura": url(x["name"]), "arquivo_url": url(x["name"])})
-                    break
-            continue
-        mp4 = max((x for x in fs if x.get("format") in ("h.264", "h.264 IA", "MPEG4") and x["name"].endswith(".mp4")),
-                  key=lambda x: int(x.get("width") or 0), default=None)
-        if not mp4 or int(mp4.get("width") or 0) < ARCHIVE_MIN_LARG["video"]:
-            continue
-        thumbs = sorted((int(mm.group(1)), x["name"]) for x in fs
-                        if x.get("format") == "Thumbnail" and (mm := re.search(r"_(\d{6})\.jpg$", x["name"])))
-        thumbs = [t for t in thumbs if t[0] > 1] or thumbs  # o 1º quadro costuma ser cartela de título
-        for t, nome in thumbs[::max(1, len(thumbs) // momentos)][:momentos]:
-            out.append({**base, "meio": "video", "id": f"{ident}@{t}", "video_id": ident, "instante": float(t),
-                        "duracao_video": float(mp4.get("length") or 0) or None, "miniatura": url(nome), "arquivo_url": url(mp4["name"]),
-                        "pagina": f"{base['pagina']}?start={t}"})
+    o juiz escolhe o momento e a mídia baixa só o trecho dele. Abre até ARCHIVE_OLHAR itens até achar n que servem
+    (13/12: com só os 3 primeiros, filmes de 640 px e fotos sem largura gravada, a busca achava 218 filmes e não dava nenhum)."""
+    out, achados = [], 0
+    for olhados, d in enumerate(_archive_docs(q, video), 1):
+        novos = _archive_item(d, video, momentos)
+        out += novos
+        achados += bool(novos)
+        if achados >= n or olhados >= ARCHIVE_OLHAR:
+            break
     return out
+
+
+def _archive_item(d: dict, video: bool, momentos: int) -> list[dict]:
+    """As candidatas de um item do acervo; vazio se ele não tem foto ou filme do tamanho mínimo."""
+    ident = d["identifier"]
+    with _FILA_ARCHIVE:
+        m = requests.get(f"https://archive.org/metadata/{ident}", headers=julgamento.UA, timeout=30)
+    if not m.ok:
+        return []
+    fs = m.json().get("files") or []
+    base = {"provedor": "archive", "pagina": f"https://archive.org/details/{ident}", "titulo": d.get("title"),
+            "autor": ", ".join(d["creator"]) if isinstance(d.get("creator"), list) else d.get("creator") or "Internet Archive",
+            "licenca": d.get("licenseurl")}
+    url = lambda nome: f"https://archive.org/download/{ident}/{requests.utils.quote(nome)}"  # noqa: E731
+    if not video:
+        foto = max((x for x in fs if x.get("format") in ("JPEG", "PNG")), key=lambda x: int(x.get("size") or 0), default=None)
+        if not foto or (int(foto.get("width") or 0) or _largura_da_foto(url(foto["name"]))) < ARCHIVE_MIN_LARG["foto"]:
+            return []
+        return [{**base, "meio": "foto", "id": f"{ident}/{foto['name']}", "miniatura": url(foto["name"]), "arquivo_url": url(foto["name"])}]
+    mp4 = max((x for x in fs if x.get("format") in ("h.264", "h.264 IA", "MPEG4") and x["name"].endswith(".mp4")),
+              key=lambda x: int(x.get("width") or 0), default=None)
+    if not mp4 or int(mp4.get("width") or 0) < ARCHIVE_MIN_LARG["video"]:
+        return []
+    thumbs = sorted((int(mm.group(1)), x["name"]) for x in fs
+                    if x.get("format") == "Thumbnail" and (mm := re.search(r"_(\d{6})\.jpg$", x["name"])))
+    thumbs = [t for t in thumbs if t[0] > 1] or thumbs  # o 1º quadro costuma ser cartela de título
+    return [{**base, "meio": "video", "id": f"{ident}@{t}", "video_id": ident, "instante": float(t),
+             "duracao_video": float(mp4.get("length") or 0) or None, "miniatura": url(nome), "arquivo_url": url(mp4["name"]),
+             "pagina": f"{base['pagina']}?start={t}"}
+            for t, nome in thumbs[::max(1, len(thumbs) // momentos)][:momentos]]
 
 
 def baixar_trecho_url(url: str, ini: float, dur: float, destino) -> None:

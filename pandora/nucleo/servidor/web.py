@@ -27,7 +27,7 @@ from ..config import cfg, cortes
 from ..estilos import ESTILOS
 from ..producao.legenda import estilo_legenda
 from ..projeto import ORDEM, Projeto, ordem_de, so_o_que_a_versao_faz
-from ..producao import edicao
+from ..producao import blocos, edicao
 from ..motion import motion_estilos, pacotes
 from ..producao.ritmo import validar as validar_ritmo
 from .sinal_de_vida import CPU_VISTA, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
@@ -128,7 +128,10 @@ def _detalhe(pasta: Path) -> dict:
     d["roteiro"] = {k: rot.get(k) for k in ("titulo", "texto", "caracteres", "alvo_caracteres", "pendencias", "fontes")} if rot else None
     d["aprovacoes"] = m.get("aprovacoes", {})
     from ..projeto import automatico
-    d["automatico"] = automatico(Projeto(pasta))  # a chave "100% automático / Passo a passo"
+    pj = Projeto(pasta)
+    d["automatico"] = automatico(pj)  # a chave "100% automático / Passo a passo"
+    d["voz_em_dia"] = pj.em_dia("voz")  # a tela Roteiro diz quando a narração é de antes da última mudança
+    d["blocos_texto_mudou"] = blocos.texto_mudou(pj)  # vídeo em blocos: "Salvar e refazer só o que mudou"
     from ..motion.motion_estilos import usa_navegador
     d["usa_navegador"] = usa_navegador(d["entrada"])  # motor HTML: as perguntas antes de produzir avisam do processador
     from ..producao.antes_de_produzir import avisos_do_projeto as antes

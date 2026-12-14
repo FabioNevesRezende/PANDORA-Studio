@@ -14,9 +14,21 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - Início: o cartão "Problemas com o PANDORA? Ele se conserta." tem um campo: escreva o bug que está tendo e
   clique em Conserte o PANDORA. Ele confere o seu PC e manda o seu texto para o chat de suporte, que propõe o
   conserto (nada muda sem o seu clique).
+- Cenas: o Internet Archive (sem chave) volta a entregar fotos e filmes. Antes a busca achava os arquivos e
+  descartava quase todos: só olhava os 3 primeiros e não sabia o tamanho das fotos. O mínimo de qualidade continua.
+- Roteiro: dá para mudar um bloco de um vídeo que já foi feito sem refazer tudo. Edite o bloco, salve e clique
+  em Salvar e refazer só o que mudou: os blocos iguais guardam a voz, as cenas e a mídia, e só a parte com o
+  que mudou é refeita (mais a junção, a montagem e a capa). Com o vídeo produzindo, a tela diz por que o texto
+  está travado e pausa dali mesmo.
 - Projetos: o menu ⋯ da pasta não fica mais cortado atrás do painel lateral.
 - Chat do vídeo: não pede mais fonte para o que você mesmo escreveu no roteiro, e mostra onde trocar um bloco
   (na tela Roteiro, editando o texto e aprovando).
+- IA de texto: o OpenCode não abre e fecha mais a janela gráfica por engano no Windows (usa só o comando de texto e
+  avisa quando falta escolher um modelo), e o Claude Code instalado pelo npm ou em pasta nova agora é reconhecido
+  sem precisar reiniciar o PANDORA.
+- Modo PC fraco: agora aproveita os núcleos reais do processador (em vez de ficar preso em 2), evita refazer as
+  cenas de motion já prontas quando você cancela e retoma, reduz o peso de cada quadro na CPU e grava imagens de
+  diagnóstico quando o modo rápido do Chrome reprova.
 
 ## 1.0.5
 - IA de texto: o Codex agora pesquisa na internet. A pesquisa e a checagem do roteiro usam a busca ao vivo

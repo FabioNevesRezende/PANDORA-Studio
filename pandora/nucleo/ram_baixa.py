@@ -19,6 +19,15 @@ def total_gb() -> float:
     return psutil.virtual_memory().total / 2**30
 
 
+def livre_gb() -> float:
+    """RAM disponível agora em GB (0.0 se psutil indisponível)."""
+    try:
+        import psutil
+        return psutil.virtual_memory().available / 2**30
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def pouca() -> bool:
     """Este PC tem menos RAM que o recomendado para gravar? Leitura que falha conta como não: vale o caminho de sempre."""
     try:

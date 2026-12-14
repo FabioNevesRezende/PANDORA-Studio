@@ -155,8 +155,29 @@ def rotulos(idioma: str) -> dict:
     return {k: v[idioma] for k, v in todos.items() if isinstance(v, dict) and v.get(idioma) and v[idioma] != k}
 
 
-FILAS_HTML = 2  # gravações ao mesmo tempo (o render.mjs já limita as vagas da máquina)
+FILAS_HTML = 2  # padrão mínimo; `filas_padrao()` escala pela CPU e RAM livre do PC
 _COR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def filas_padrao() -> int:
+    """Quantos Chrome rodam ao mesmo tempo: `filas_html` na config, ou entre 2 e 4 limitado pelos núcleos e pela RAM livre."""
+    from ..config import cfg
+    from .. import pc_fraco, ram_baixa
+    conf = int(cfg().get("filas_html") or 0)
+    if conf > 0:
+        return max(1, min(6, conf))
+    por_cpu = max(FILAS_HTML, min(4, pc_fraco._fisicos() // 2))
+    livre = ram_baixa.livre_gb()
+    por_ram = max(1, int(livre // 2)) if livre else FILAS_HTML
+    return max(1, min(por_cpu, por_ram))
+
+
+def _cena_pronta(c: dict) -> bool:
+    """Na retomada após cancelar, pula cenas HTML cujo arquivo final já existe íntegro (marca `.ok` gravada no fim)."""
+    dest = Path(c["destino"])
+    if c.get("alpha"):
+        return (dest / ".ok").is_file() and any(dest.glob("f*.png"))
+    return dest.is_file() and dest.stat().st_size > 4096 and Path(f"{dest}.ok").is_file()
 
 
 def _falha(saida: str) -> str:
@@ -171,21 +192,28 @@ def _falha(saida: str) -> str:
     return (erro + " … " if erro else "") + t.strip()[-600:]
 
 
-def renderizar(cenas: list[dict], trabalho: Path, filas: int = FILAS_HTML, problemas: dict | None = None,
+def renderizar(cenas: list[dict], trabalho: Path, filas: int | None = None, problemas: dict | None = None,
                falhas: dict | None = None) -> list[str]:
     """cenas: [{html, quadros, destino, textos, alpha}] → MP4 AMF (ou pasta de PNG com transparência).
     Divide as cenas em `filas` gravações paralelas com quase o mesmo número de quadros (o Chrome desenha no processador).
     `falhas` ({destino: erro}): a cena que falhou sozinha volta para quem chama pôr a reserva, em vez de derrubar todas."""
     from concurrent.futures import ThreadPoolExecutor
-    grupos = [[] for _ in range(max(1, min(filas, len(cenas))))]
-    for c in sorted(cenas, key=lambda c: -c["quadros"]):
+    pendentes = [c for c in cenas if not _cena_pronta(c)]
+    puladas = len(cenas) - len(pendentes)
+    if puladas:
+        log(f"  motor HTML: {puladas} cena(s) já prontas aproveitadas na retomada; gravando {len(pendentes)} restante(s)")
+    if not pendentes:
+        return []
+    n_filas = filas_padrao() if filas is None else filas
+    grupos = [[] for _ in range(max(1, min(n_filas, len(pendentes))))]
+    for c in sorted(pendentes, key=lambda c: -c["quadros"]):
         min(grupos, key=lambda g: sum(x["quadros"] for x in g)).append(c)
     trabs = [trabalho if k == 0 else trabalho.with_name(f"{trabalho.stem}_{k}{trabalho.suffix}") for k in range(len(grupos))]
     rot = rotulos(idioma_do_trabalho(trabalho))
     for t, g in zip(trabs, grupos):
         gravar_json(t, {"chrome": chrome(), "ffmpeg": ffmpeg_exe(), "codificador": codificador(), "fps": 30, "cenas": g,
                         **({"rotulos": rot} if rot else {})})
-    log(f"  motor HTML: {len(cenas)} cena(s) reais em {len(grupos)} fila(s) (Chrome desenha, AMF codifica)")
+    log(f"  motor HTML: {len(pendentes)} cena(s) reais em {len(grupos)} fila(s) (Chrome desenha, placa codifica)")
 
     def gravar(t):  # uma linha por cena pronta: 30 min sem nenhuma, o Chrome ou o codificador pendurou (revisão de 11/12)
         from ..util import rodar_com_prazo

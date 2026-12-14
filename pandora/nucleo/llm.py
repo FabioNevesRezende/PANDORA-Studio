@@ -66,11 +66,8 @@ def _conferido(c: str | None, nome: str) -> str | None:
 
 
 def _exe() -> str:
-    """O Claude Code oficial: config, ~/.local/bin (instalador oficial) ou o PATH; nunca o de dentro do app desktop."""
-    oficial = Path.home() / ".local" / "bin" / "claude.exe"
-    c = cfg().get("claude_exe") or (str(oficial) if oficial.exists() else None) or shutil.which("claude")
-    if c and "Claude-Data" in c and not cfg().get("claude_exe"):  # o do app desktop no PATH (sessão aberta pelo app)
-        c = None
+    """O Claude Code oficial: config, pastas padrão, PATH atualizado do Windows ou npm; nunca o de dentro do app desktop."""
+    c = ia_aplicativos.claude_candidato(cfg().get("claude_exe"))
     if not _conferido(c, "Claude Code"):
         raise ErroAusente(CLAUDE_SO_DO_APP if claude_do_app() else
                           "Claude CLI não encontrado. Instale o Claude Code ou defina 'claude_exe' em config.json.")
@@ -96,15 +93,8 @@ OPENCODE_PADRAO = "opencode/deepseek-v4.1-flash-free"  # DeepSeek grátis do pr�
 
 
 def _opencode_candidatos() -> list[Path]:
-    """Onde o OpenCode Desktop põe o motor: a pasta antiga (@opencodedesktop) e a das versões 2.x (ai.opencode.desktop,
-    auditoria 14/11), e um opencode.exe nativo no PATH. O atalho do npm (.cmd) fica de fora: o Windows não o abre direto."""
-    loc = Path(os.environ.get("LOCALAPPDATA", ""))
-    pastas = [loc / "Programs" / "@opencodedesktop" / "resources", loc / "Programs" / "ai.opencode.desktop",
-              loc / "Programs" / "ai.opencode.desktop" / "resources", loc / "ai.opencode.desktop", loc / "Programs" / "OpenCode",
-              loc / "OpenCode"]
-    achados = [p / n for p in pastas for n in ("opencode-cli.exe", "opencode.exe")]
-    nativo = shutil.which("opencode")
-    return achados + ([Path(nativo)] if nativo and nativo.lower().endswith(".exe") else [])
+    """Onde o OpenCode Desktop põe o motor CLI (opencode-cli.exe); nunca o app GUI OpenCode.exe."""
+    return ia_aplicativos.opencode_candidatos()
 
 
 def _opencode_exe() -> str:
@@ -653,6 +643,8 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
         erro = next((json.dumps(e.get("error") or e, ensure_ascii=False) for e in eventos if e.get("type") == "error"), "")
         if p.returncode != 0 or erro or not resp.strip():
             ultimo = str(erro or p.stderr or p.stdout or f"código {p.returncode}")[-600:].strip() or "resposta vazia"
+            if ultimo == "resposta vazia":
+                ultimo += ia_aplicativos.opencode_dica_vazia(exe, modelo)
             if c := trecho_de_cota(erro or p.stderr or "\n".join(x for x in p.stdout.splitlines() if not re.search(r'"type"\s*:\s*"text"', x))):
                 raise ErroCota(c)
             if _SEM_LOGIN.search(ultimo):

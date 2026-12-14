@@ -19,10 +19,15 @@ export function erroTamanho(texto) {
   const n = String(texto || "").trim().length;
   return n > 400000 ? `O roteiro tem ${fmt(n)} caracteres: o máximo é 400.000 (cerca de 6 h de narração).` : "";
 }
-export function avisoAlvo(texto, alvo) {
+// pergunta: o fim do aviso; a tela Roteiro passa "" e põe a pergunta do botão que pediu (aprovar ou refazer)
+export function avisoAlvo(texto, alvo, pergunta = "Salvar e aprovar assim mesmo?") {
   const n = String(texto || "").trim().length;
-  return alvo && (n > alvo * 1.5 || n < alvo * 0.5) ? `O texto tem ${fmt(n)} caracteres e o tamanho escolhido é ~${fmt(alvo)}. Salvar e aprovar assim mesmo?` : "";
+  return alvo && (n > alvo * 1.5 || n < alvo * 0.5) ? `O texto tem ${fmt(n)} caracteres e o tamanho escolhido é ~${fmt(alvo)}.${pergunta ? " " + pergunta : ""}` : "";
 }
+
+// vídeo produzido em blocos (o servidor diz se o roteiro salvo tem trecho que nenhum bloco narrou; null = não é em
+// blocos): mudar um bloco refaz só a parte dele, com "Salvar e refazer só o que mudou" (13/12)
+export const emBlocos = p => typeof p.blocos_texto_mudou === "boolean";
 
 // índices dos blocos que mudaram entre a versão salva e a versão em edição
 export function mudancas(salvos, edicao) {

@@ -259,6 +259,7 @@ class Grade:
         r2 = (xx ** 2 + (yy * 0.75) ** 2) / 1.5625
         self.vinheta = (1 - g.get("vinheta", 0.0) * r2.clamp(0, 1) ** 1.5)[None]
         self.balanco = torch.tensor(g.get("balanco", [0, 0, 0]), device=DEV).view(3, 1, 1)
+        self._ruido, self._q = torch.randn(1, H, W, device=DEV), 0
 
     def __call__(self, x: torch.Tensor, grao_forca: float | None = None) -> torch.Tensor:
         g = self.g
@@ -271,7 +272,7 @@ class Grade:
         x = (x + self.balanco) * self.vinheta
         grao = g.get("grao", 0.0) if grao_forca is None else grao_forca
         if grao:
-            x = x + torch.randn(1, H, W, device=DEV) * grao
+            self._q += 1; x = x + torch.roll(self._ruido, (self._q * 37 % H, self._q * 73 % W), (1, 2)) * grao
         return x.clamp(0, 1)
 
 
@@ -724,31 +725,31 @@ class Legenda:
         if x1 > x0 and y1 > y0:
             fr[:, y0:y1, x0:x1] = fr[:, y0:y1, x0:x1] * (1 - alfa) + cor * alfa
 
-    def aplicar(self, fr: torch.Tensor, t: float):
+    def aplicar(self, fr: torch.Tensor, t: float) -> bool:
         if not self.cfg or self.modo == "nenhuma":
-            return
+            return False
         g = None
         for gi in self.grupos:  # grupos ordenados; busca simples
             if self.pal[gi[0]]["ini"] <= t < self.pal[gi[-1]]["fim"] + 0.05:
                 g = gi
                 break
         if g is None:
-            return
+            return False
         atual = None
         if self.modo == "palavra" or self.estilo == "unica":
             for i in g:
                 if self.pal[i]["ini"] <= t:
                     atual = i
         est = self.estilo
-        if est == "unica":  # uma palavra grande por vez (o marcador de tempo "00:16" saiu: sem sentido no Short, 06/11)
+        if est == "unica":  # uma palavra grande por vez
             if atual is None:
-                return
+                return False
             tam = int(110 * self.esc)
             y = self._y(tam)
             mf, mc = Texto.mascara(self.pal[atual]["t"].upper(), self.fonte, tam, contorno=6)
             colar(fr, self.preto, mc, W / 2, y, 0.95)
             colar(fr, self.cor, mf, W / 2, y)
-            return
+            return True
         tam = int(64 * self.esc * (1.35 if est == "grande" else 1))
         textos = [self.pal[i]["t"].upper() if est == "grande" else self.pal[i]["t"] for i in g]
         contorno = 5 if est in ("classica", "grande", "faixa") else 0  # marca-texto sem caixa precisa de contorno
@@ -777,6 +778,7 @@ class Legenda:
             elif est == "serifa":
                 self._caixa(fr, x - 28, y - alt / 2 - 14, x + larg + 28, y + alt / 2 + 14, self.papel, 0.94)
             self._palavras(fr, est, [g[j] for j in js], [masc[j] for j in js], x, y, espaco, atual, t)
+        return True
 
     def _palavras(self, fr, est, g, masc, x, y, espaco, atual, t):
         for i, (mf, mc) in zip(g, masc):
@@ -1470,7 +1472,8 @@ class Edicao:
         desloca = (onda * f * 1.5 * W / 1920).round().long()
         idx = (torch.arange(W, device=DEV)[None] - desloca[:, None]) % W
         x = torch.gather(x, 2, idx[None].expand(3, -1, -1))
-        return (x + torch.randn(1, H, W, generator=r, device=DEV) * 0.025 * f).clamp(0, 1)
+        if not hasattr(self, "_rvhs"): self._rvhs = torch.randn(1, H, W, device=DEV)
+        return (x + torch.roll(self._rvhs, (int(g) * 41 % H, int(g) * 67 % W), (1, 2)) * 0.025 * f).clamp(0, 1)
 
     def poeira(self, fr: torch.Tensor, g: int) -> torch.Tensor:
         """cor.poeira (0–1): pontos e fios de película que mudam a cada quadro e uma leve cintilação."""
@@ -1606,9 +1609,8 @@ def main():
     for c in job["cenas"]:
         enc = base = None
         try:
-            n, f0 = c["quadros"], c["f0"]
-            ed = eds.get(c.get("estilo")) or ed0
-            leg = legs.get(c.get("estilo")) or leg0
+            t_cena, n, f0 = time.time(), c["quadros"], c["f0"]
+            ed, leg = eds.get(c.get("estilo")) or ed0, legs.get(c.get("estilo")) or leg0
             enc = Codificador(job["ffmpeg"], c["destino"], job.get("mbps", 16))
             av = Avatar(job["avatar"], f0, n, job["ffmpeg"]) if c.get("avatar") and job.get("avatar") else None
             if c["meio"] == "acabamento":  # só a camada leve mudou: base pronta + legenda + avatar + fade
@@ -1617,25 +1619,20 @@ def main():
                         leg.aplicar(fr, (f0 + q) / FPS)
                         enc.quadro(fade(av.aplicar(fr) if av else fr, f0 + q))
                 enc.fechar()
-                print(json.dumps({"ok": c["n"], "quadros": n, "acabamento": True}), flush=True)
+                print(json.dumps({"ok": c["n"], "quadros": n, "acabamento": True, "fps": round(n / max(0.01, time.time() - t_cena), 2)}), flush=True)
                 continue
             base = Codificador(job["ffmpeg"], c["limpa"], 24) if c.get("limpa") else None  # camada base, guardada para refazer só o acabamento
             anterior = None
-            if ed and c.get("trans_in") in ("fusao", "deslize") and c.get("anterior_fim"):
-                import os
-                if os.path.exists(c["anterior_fim"]):
-                    anterior = torch.from_numpy(np.load(c["anterior_fim"])).to(DEV).float() / 255
+            if ed and c.get("trans_in") in ("fusao", "deslize") and c.get("anterior_fim") and os.path.exists(c["anterior_fim"]):
+                anterior = torch.from_numpy(np.load(c["anterior_fim"])).to(DEV).float() / 255
 
             def fechar(fr: torch.Tensor, q: int) -> None:
-                """Transição, legenda, avatar e fade; guarda o último quadro limpo para a fusão da próxima cena."""
-                if ed:
-                    fr = ed.poeira(ed.transicao(fr, q, n, f0 + q, c.get("trans_in"), c.get("trans_out"), anterior), f0 + q)
-                if (ed or c.get("guardar_fim")) and q == n - 1:  # a próxima cena funde com este quadro, ou o empurra para fora
-                    np.save(c["destino"] + ".fim.npy", (fr.clamp(0, 1) * 255).byte().cpu().numpy())
-                if base:
-                    base.quadro(fr)  # antes da legenda: quadro() já converte para NV12 na hora
-                leg.aplicar(fr, (f0 + q) / FPS)
-                enc.quadro(fade(av.aplicar(fr) if av else fr, f0 + q))
+                if ed: fr = ed.poeira(ed.transicao(fr, q, n, f0 + q, c.get("trans_in"), c.get("trans_out"), anterior), f0 + q)
+                if (ed or c.get("guardar_fim")) and q == n - 1: np.save(c["destino"] + ".fim.npy", (fr.clamp(0, 1) * 255).byte().cpu().numpy())
+                b_nv = nv12(fr) if base else None
+                if base: base.fila.put(b_nv)
+                mudou, fr2 = leg.aplicar(fr, (f0 + q) / FPS), fade(av.aplicar(fr) if av else fr, f0 + q)
+                enc.fila.put(b_nv) if (b_nv is not None and not mudou and av is None and fr2 is fr) else enc.quadro(fr2)
 
             with torch.inference_mode():
                 if c["meio"] == "motion":
@@ -1700,7 +1697,7 @@ def main():
             enc.fechar()
             if base:
                 base.fechar()
-            print(json.dumps({"ok": c["n"], "quadros": n}), flush=True)
+            print(json.dumps({"ok": c["n"], "quadros": n, "fps": round(n / max(0.01, time.time() - t_cena), 2)}), flush=True)
         except Exception as e:  # auditoria 11/12: a cena com defeito sai limpa (FFmpeg e arquivo pela metade) e o lote segue
             for cod in (enc, base):
                 if cod:

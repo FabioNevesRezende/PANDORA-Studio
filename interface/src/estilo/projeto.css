@@ -1,6 +1,8 @@
 /* PANDORA · moldura do projeto e etapa Ideia (o que o protótipo 02 tem e o base-v2.css não tem) */
 
 .novo-col { container: plano / inline-size; max-width: 1180px; margin: 0 auto; min-width: 0; padding-bottom: var(--e4); }
+/* DoisToques (PdPecas.jsx): o "Sim / Não" na própria tela, na Produção e no Roteiro */
+.pd-confirma { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--e1); min-width: 0; }
 .proj-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* topo: voltar + etapas + ações */

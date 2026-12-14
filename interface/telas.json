@@ -1091,6 +1091,7 @@
     "src/telas/projeto/RoteiroSkillFicha.jsx",
     "src/telas/projeto/RoteiroSkills.jsx",
     "src/telas/projeto/RoteiroTexto.jsx",
+    "src/telas/projeto/RoteiroTravado.jsx",
     "src/telas/projeto/RoteiroVoz.jsx",
     "src/telas/projeto/dadosRoteiro.js"
    ],
@@ -1099,6 +1100,7 @@
     "rv_escrever_de_novo": "feito",
     "nv_ja_tenho_texto": "feito",
     "rv_editar": "feito",
+    "rv_refazer_so_o_bloco": "feito",
     "rv_pedir_mudanca": "feito",
     "rv_aplicar_sugestoes": "feito",
     "rv_comparar_versoes": "feito",

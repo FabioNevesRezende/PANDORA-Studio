@@ -65,8 +65,7 @@ def _esperar_aprovacao(p: Projeto) -> bool:
     from .nucleo.projeto import automatico
     if (automatico(p) and not e.get("aprovar_roteiro")) or e.get("audio_importado"):
         return False
-    v = et.get("voz", {})
-    if v.get("status") == "ok" and v.get("hash_entrada") == p.hash_ate("voz"):
+    if p.em_dia("voz"):
         return False  # narração em dia: nada a narrar
     if (p.m.get("aprovacoes") or {}).get("roteiro", {}).get("hash") == et.get("roteiro", {}).get("hash_saida"):
         return False

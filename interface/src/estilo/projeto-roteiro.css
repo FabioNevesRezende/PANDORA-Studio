@@ -177,6 +177,12 @@ p.rt-falta { height: auto; padding: 4px 10px; align-self: flex-start; }
 .rt-confirma { display: flex; align-items: center; gap: var(--e1); font-size: 13px; color: var(--coral); }
 .rt-confirma p { flex: 1 1 auto; }
 .rt .aprovar .rt-confirma .bt { width: auto; }
+/* texto travado enquanto o vídeo produz (RoteiroTravado.jsx) e o aviso do vídeo narrado inteiro (RoteiroVoz.jsx) */
+.rt-travado { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e1) var(--e2); padding: var(--e1) var(--e2); border-radius: var(--r-medio);
+  border: 1px solid rgba(239, 170, 69, .32); background: rgba(239, 170, 69, .08); }
+.rt-travado > .ico { color: var(--ambar); flex: none; }
+.rt-travado > p { flex: 1 1 240px; min-width: 0; margin: 0; }
+.rt .rt-inteiro { color: var(--ambar); }
 
 /* seletor com pílula deslizante */
 .rt-seg > * { position: relative; }
