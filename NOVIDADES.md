@@ -18,6 +18,9 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
   anterior em vez de cair para tela de texto.
 - Instalador no Windows: a conferência de arquivos não depende mais do comando externo de hash do PowerShell,
   evitando falhas de instalação em PCs com módulos do PowerShell bloqueados.
+- Voz gratuita na nuvem (Edge TTS): agora liberada na versão gratuita, sem precisar de placa de vídeo nem chave
+  de API. Aparece em Conexões (para escolher a voz e o padrão) e na tela Voz do projeto. Depois de atualizar,
+  rode INSTALAR_PANDORA.bat uma vez para instalar o pacote leve da voz.
 
 ## 1.0.6
 - Sem depender do Claude: quem usa só o Codex, o Antigravity ou o OpenCode produz no Automático, com a IA que

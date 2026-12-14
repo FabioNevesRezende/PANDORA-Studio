@@ -498,11 +498,11 @@ def google_gerar(texto: str, destino, voz: dict | None) -> dict:
 # ---------- Edge TTS ----------
 
 def edge_liberada() -> str | None:
-    """None se a voz da nuvem pode narrar; senão o motivo, que vira pendência visível. A gratuita não instala o pacote."""
+    """None se a voz da nuvem pode narrar; senão o motivo, que vira pendência visível."""
     import importlib.util
     if importlib.util.find_spec("edge_tts"):
         return None
-    return "EDGE_AUSENTE: A voz da nuvem não vem nesta versão do PANDORA. Escolha outra voz em Conexões → Quem atende."
+    return "EDGE_AUSENTE: Falta instalar o pacote da voz da nuvem (edge-tts) neste PC. Rode INSTALAR_PANDORA.bat uma vez ou escolha outra voz em Conexões → Quem atende."
 
 
 def _edge_gerar(texto: str, destino) -> dict:
