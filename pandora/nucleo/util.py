@@ -158,10 +158,10 @@ def limitar_recursos(nome_job: str = "Local\\PANDORA_limite") -> str:
     nome_job: os testes usam um nome próprio, para nunca regravar o teto da produção (a produção divide o padrão)."""
     global _JOB
     from .config import cfg
-    from .pc_fraco import preparar  # no modo PC fraco, 2 núcleos e os trabalhadores no processador
-    cpu, ram = int(cfg().get("limite_cpu_pct", 80)), int(cfg().get("limite_ram_pct", 80))
+    from . import pc_fraco  # no modo PC fraco, usa físicos - 1 núcleos e sobe o teto padrão de CPU para 90%
+    cpu, ram = pc_fraco.teto_cpu_pct(int(cfg().get("limite_cpu_pct", 80))), int(cfg().get("limite_ram_pct", 80))
     teto = 100 if 0 < ram < 100 and ram_baixa.pouca() else ram  # abaixo de 13 GB, 80% não cabe o render: vale a RAM inteira
-    mascara = mascara_nucleos(preparar(int(cfg().get("nucleos_cpu", 0))))
+    mascara = mascara_nucleos(pc_fraco.preparar(int(cfg().get("nucleos_cpu", 0))))
     if os.name != "nt" or _JOB or not (0 < cpu < 100 or 0 < ram < 100 or mascara):
         return ""
     import ctypes

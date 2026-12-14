@@ -20,6 +20,13 @@ export const PROVEDOR = { vozlab_omnivoice: "OmniVoice na placa", fish_audio: "F
 export const blocosDe = texto => String(texto || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
 export const inicial = n => ((String(n || "").match(/[\p{L}\p{N}]/u) || ["?"])[0]).toUpperCase();
 export const amostraDe = id => `/api/vozlab/profiles/${U(id)}/sample-audio`;
+// voz por API: para quem o texto vai e quem cobra (a confirmação de narrar diz isso, não "usa a placa de vídeo")
+export const NUVEM = {
+  fish: ["à Fish Audio", "o custo depende do modelo escolhido em Conexões; o modelo grátis não cobra"],
+  elevenlabs: ["à ElevenLabs", "cobrança na sua conta"],
+  google_tts: ["ao Google", "cobrança na sua conta"],
+  gemini_tts: ["ao Google (Gemini)", "grátis; no plano grátis o Google usa o texto"],
+};
 export const avisoNavegador = p => !p.usa_navegador ? "" : (p.entrada || {}).animado ? " O vídeo animado é desenhado e gravado pelo navegador, na placa de vídeo."
   : " O estilo de motion usa o navegador: a captura dos quadros usa um pouco do processador.";
 const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

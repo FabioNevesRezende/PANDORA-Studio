@@ -2,6 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+// a borda esquerda que corta o menu: a mais à direita entre as caixas com rolagem ou corte (o painel do meio), não só a da
+// janela; a pasta mais à esquerda abria o menu por baixo do painel lateral (relato da comunidade, 13/12)
+function bordaQueCorta(el) {
+  let borda = 0;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) borda = Math.max(borda, p.getBoundingClientRect().left);
+  }
+  return borda;
+}
+
 // menu ⋯ do protótipo: fecha com Esc, clique fora ou escolha; as setas andam entre os itens
 export default function Menu({ rotulo, classe = "", aoFechar, children }) {
   const ref = useRef(null);
@@ -13,7 +23,7 @@ export default function Menu({ rotulo, classe = "", aoFechar, children }) {
     const r = ref.current.getBoundingClientRect();
     let l = "";
     if (r.bottom > window.innerHeight - 16 && r.top - r.height > 80) l += " para-cima";
-    if (r.left < 8) l += " para-direita";
+    if (r.left < bordaQueCorta(ref.current) + 8) l += " para-direita";
     setLado(l);
   }, []);
 

@@ -177,6 +177,16 @@ button.status-placa:hover { border-color: var(--borda-ativa); }
   font-size: 13px; color: var(--texto-2);
 }
 .aviso-movimento span { flex: 1 1 280px; }
+/* cartão "Conserte o PANDORA" do Início (telas/preparo/CartaoConserte.jsx): campo do bug e o botão na mesma linha */
+.aviso-movimento.cartao-conserte { align-items: flex-start; border-color: rgba(203, 163, 255, .35); background: rgba(203, 163, 255, .08); }
+.cartao-conserte > .ico { margin-top: 2px; color: var(--lilas); }
+.cartao-conserte-corpo { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cartao-conserte-corpo strong { color: var(--texto); font-weight: 600; }
+/* a regra do .aviso-movimento span (flex 1 1 280px) viraria 280 px de altura nesta coluna */
+.cartao-conserte-corpo > span { flex: none; }
+.cartao-conserte-linha { display: flex; flex-wrap: wrap; gap: var(--e1); }
+.cartao-conserte-linha .campo { flex: 1 1 220px; min-width: 0; }
+.cartao-conserte-corpo a { align-self: flex-start; }
 
 /* voz do Google (Conexões, janela da chave e etapa Voz): cobrança por conta e risco da pessoa (conexoes/AvisoGoogle.jsx) */
 .aviso-google {

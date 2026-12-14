@@ -403,7 +403,10 @@ try {
     }
     # sem IA de texto o PANDORA abre mas não escreve roteiro: avisa agora, em vez de a pessoa descobrir no meio do primeiro vídeo
     $temIA = (Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:USERPROFILE ".local\bin\claude.exe")) -or
-             (Get-Command codex -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:APPDATA "npm\codex.cmd"))
+             (Get-Command codex -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:APPDATA "npm\codex.cmd")) -or
+             (Get-Command agy -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA "agy\bin\agy.exe")) -or
+             (Get-Command opencode -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\ai.opencode.desktop")) -or
+             (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\@opencodedesktop"))
     if (-not $temIA) {
         Write-Host ""
         Write-Host "PRONTO, FALTA 1 COISA: conectar uma IA de texto. Abra o PANDORA: a tela Inicio mostra o botao que resolve." -ForegroundColor Yellow

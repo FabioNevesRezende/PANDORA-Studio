@@ -122,7 +122,7 @@ export const CAP_A = [
       passos([
         "Clique em **Escrever o roteiro (usa IA)**.",
         "Leia. Use **Editar à mão** para mexer no texto e depois **Salvar e aprovar**.",
-        "Quer mudar algo? **Peça na conversa** com a Pandora.",
+        "Quer mudar um bloco? **Edite o texto na tela Roteiro** e salve. A conversa com a Pandora ajuda a pensar, mas não muda o roteiro.",
         "Escolha a voz e narre. Aprove o roteiro antes de narrar.",
       ]),
       h3("Roteiro"),

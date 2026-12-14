@@ -38,6 +38,12 @@ def registrar_conexao(cliente: str) -> None:
     gravar_json(ESTADO, e)
 
 
+def viva() -> bool:
+    """A IA do plugue deu sinal há menos de VIVA_S: pega a tarefa. A produção, a reserva e a conferência do vídeo animado
+    usam esta mesma regra (13/12: a reserva olhava os 3 minutos da tela e recusava um plugue que a produção aceitaria)."""
+    return time.time() - (estado().get("ultimo") or 0) <= VIVA_S
+
+
 def estado() -> dict:
     e = ler_json(ESTADO, {}) or {}
     conectada = time.time() - e.get("ultimo", 0) < CONECTADA_S

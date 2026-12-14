@@ -62,6 +62,9 @@ def ordenar(cadeia: list[str], manter_primeira: bool = True) -> list[str]:
     return frente + [m for grupo in ("ok", "nunca", "falhou") for m in cadeia if st[m] == grupo and m not in frente]
 
 
+IAS_DE_TEXTO = ("codex", "antigravity", "opencode")  # os programas de IA além do Claude que o PANDORA chama
+
+
 def automatico(area: str, projeto=None) -> bool:
     """Modo Automático (padrão do estúdio): vale quando ninguém escolheu a IA desta função: preset
     "pre_selecionado" ou sem preset e sem lista da função. Escolha da pessoa (personalizado, ia_<função>, chave antiga) e
@@ -85,7 +88,19 @@ def cadeia(area: str, projeto=None) -> list[str]:
     auto = automatico(area, projeto)
     ordem = ordenar(llm.cadeia_da_area(area, projeto), manter_primeira=not auto)
     fixa = [] if auto else ordem[:1]
-    return (fixa + [m for m in ordem if m not in fixa and instalada(m)]) or ordem[:1]
+    resto = [m for m in ordem if m not in fixa and instalada(m)]
+    if auto and not resto:  # nenhuma da lista neste PC: as IAs de texto que estão (quem só tem o Antigravity ou o OpenCode, 13/12)
+        resto = [m for m in IAS_DE_TEXTO if m not in ordem and instalada(m)]
+    return (fixa + resto) or ordem[:1]
+
+
+def primeira(cad: list[str], precisa: set = frozenset()) -> str:
+    """A 1ª da cadeia que faz o que a etapa pede, a instalada antes, como a reserva de llm.perguntar (a escolhida que não está
+    no PC passa a vez): o Claude que nem está no PC não ganha da IA ligada pelo plugue nem tira do Codex o pedido com molde
+    (13/12). Nenhuma instalada: a 1ª que faz; nenhuma faz: a 1ª, e o erro diz o que falta."""
+    from . import llm
+    faz = [m for m in cad if precisa <= llm.capacidades(m)]
+    return next((m for m in faz if instalada(m)), (faz or cad)[0])
 
 
 def serve(m: str) -> bool:
@@ -109,9 +124,9 @@ def procurar(m: str) -> bool:
     from . import llm
     prog = llm.programa(m)
     try:
-        if prog == "agente":  # a IA guia não tem arquivo: vale se está conectada pelo MCP (só lê o estado)
+        if prog == "agente":  # a IA guia não tem arquivo: vale se deu sinal pelo plugue (só lê o estado)
             from . import ia_guia
-            return bool(ia_guia.estado()["conectada"])
+            return ia_guia.viva()
         achar = ACHAR.get(prog)
         return not achar or bool(getattr(llm, achar)())
     except Exception:  # noqa: BLE001  ausente ou instalado com defeito: como reserva não serve

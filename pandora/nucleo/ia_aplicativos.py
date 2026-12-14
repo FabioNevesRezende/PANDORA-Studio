@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 PACOTES = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
@@ -87,3 +88,94 @@ def aviso_sem_agy() -> str:
 def antigravity_so_o_app(configurado: str | None) -> str | None:
     """O aviso da tela: só o editor no PC e nenhum agy (um agy que não abre tem o aviso dele, "instalado com defeito")."""
     return None if agy_candidato(configurado) or not antigravity_aplicativo() else ANTIGRAVITY_SO_O_APP
+
+
+def path_do_registro() -> str:
+    """PATH atualizado do Registro do Windows (acha CLIs instaladas com o PANDORA já aberto); fora do Windows devolve ''."""
+    try:
+        import winreg
+    except ImportError:
+        return ""
+    partes = []
+    chaves = ((winreg.HKEY_CURRENT_USER, r"Environment"),
+              (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"))
+    for raiz, sub in chaves:
+        try:
+            with winreg.OpenKey(raiz, sub) as k:
+                v = os.path.expandvars(str(winreg.QueryValueEx(k, "Path")[0]))
+                if v:
+                    partes.append(v)
+        except OSError:
+            continue
+    return os.pathsep.join(partes)
+
+
+def _which_atualizado(nome: str) -> str | None:
+    """Procura no PATH do processo e, se não achar, no PATH atualizado do Registro do Windows."""
+    c = shutil.which(nome)
+    if c:
+        return c
+    reg = path_do_registro()
+    return shutil.which(nome, path=reg) if reg else None
+
+
+def claude_candidato(configurado: str | None) -> str | None:
+    """Claude Code oficial: config, pastas padrão (~/.local/bin, ~/.claude/local), PATH atualizado ou npm; nunca Claude-Data.
+    Fora do Windows (porte Linux): o binário é "claude", sem o .exe, e o PATH do sistema é quem resolve."""
+    if configurado:
+        return configurado
+    home = Path.home()
+    if os.name != "nt":
+        exe = home / ".local" / "bin" / "claude"
+        return str(exe) if exe.is_file() else shutil.which("claude")
+    appdata = Path(os.environ.get("APPDATA", ""))
+    fixos = [home / ".local" / "bin" / "claude.exe", home / ".claude" / "local" / "claude.exe",
+             appdata / "npm" / "claude.exe", appdata / "npm" / "claude.cmd"]
+    c = next((str(p) for p in fixos if p.is_file()), None) or _which_atualizado("claude")
+    return None if c and "Claude-Data" in c else c
+
+
+_OPENCODE_GUI_PASTAS = ("@opencodedesktop", "ai.opencode.desktop", "opencode")
+
+
+def _eh_gui_opencode(p: Path) -> bool:
+    """No Windows, OpenCode.exe dentro da pasta do app Desktop é a janela visual (abre e fecha em 'run'), nunca o CLI."""
+    if p.name.lower() != "opencode.exe":
+        return False
+    partes = {x.lower() for x in p.parts}
+    return "programs" in partes and any(g in partes for g in _OPENCODE_GUI_PASTAS)
+
+
+def opencode_candidatos() -> list[Path]:
+    """Somente o motor CLI do OpenCode (opencode-cli.exe nas pastas do Desktop, ou opencode.exe nativo CLI fora do app GUI).
+    Fora do Windows (porte Linux): o instalador oficial põe o CLI em ~/.opencode/bin/opencode, e o PATH também resolve."""
+    if os.name != "nt":
+        achados = [Path.home() / ".opencode" / "bin" / "opencode"]
+        nativo = shutil.which("opencode")
+        if nativo and Path(nativo).is_file() and Path(nativo).resolve() != achados[0].resolve():
+            achados.append(Path(nativo))
+        return achados
+    loc = Path(os.environ.get("LOCALAPPDATA", ""))
+    pastas = [loc / "Programs" / "@opencodedesktop" / "resources", loc / "Programs" / "ai.opencode.desktop" / "resources",
+              loc / "Programs" / "ai.opencode.desktop", loc / "ai.opencode.desktop" / "resources",
+              loc / "ai.opencode.desktop", loc / "Programs" / "OpenCode" / "resources", loc / "OpenCode" / "resources"]
+    achados = [p / "opencode-cli.exe" for p in pastas]
+    nativo = _which_atualizado("opencode")
+    if nativo and nativo.lower().endswith(".exe") and not _eh_gui_opencode(Path(nativo)):
+        achados.append(Path(nativo))
+    return achados
+
+
+def opencode_dica_vazia(exe: str, modelo: str) -> str:
+    """Quando o OpenCode devolve resposta vazia, confere 'models' para avisar se falta login/modelo configurado."""
+    try:
+        r = subprocess.run([exe, "models"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        lista = [l.strip() for l in (r.stdout or "").splitlines() if "/" in l]
+        if r.returncode == 0 and lista and modelo and modelo not in lista:
+            return f" (o modelo '{modelo}' não está disponível na sua conta OpenCode; disponíveis: {', '.join(lista[:3])})"
+        if r.returncode == 0 and not lista:
+            return " (nenhum modelo configurado no OpenCode: abra o OpenCode e conecte um provedor)"
+    except Exception:
+        pass
+    return ""

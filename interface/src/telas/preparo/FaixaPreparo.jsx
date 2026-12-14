@@ -49,6 +49,7 @@ export default function FaixaPreparo() {
   if (p.pronto) return (
     <div className="aviso-movimento preparo-ok" role="status" data-fn="preparo_faixa_inicio">
       <CircleCheck className="ico ico-p" aria-hidden="true" /><span>Tudo pronto para produzir.{ia.fora ? " " + ia.fora : ""}</span>
+      {ia.fora && <a className="bt bt-pequeno" href={hrefDe("/conexoes")} data-fn="sem_claude_liga_pelo_plugue">Ligar a sua IA pelo plugue</a>}
     </div>
   );
 
@@ -113,7 +114,7 @@ export default function FaixaPreparo() {
           </div>
           <div className="preparo-cartao">
             <b>Já instalou?</b>
-            <span>Entre com a sua conta na janela da própria IA. O PANDORA nunca pede nem guarda a sua senha.</span>
+            <span>Vale o Claude, o Codex, o Antigravity ou o OpenCode. Entre com a sua conta na janela da própria IA. O PANDORA nunca pede nem guarda a sua senha.</span>
             <button type="button" className="bt bt-pequeno" disabled={!alvo || !!ocupado} title={alvo ? undefined : "Instale uma IA primeiro"}
               onClick={() => rodar("entrar", async () => { await entrar(alvo.programa, avisar); })}><LogIn className="ico ico-p" aria-hidden="true" />Entrar na minha conta</button>
             <button type="button" className="bt bt-pequeno" disabled={!alvo || !!ocupado} title={alvo ? undefined : "Instale uma IA primeiro"}

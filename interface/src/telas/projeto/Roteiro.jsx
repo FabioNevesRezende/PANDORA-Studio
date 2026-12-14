@@ -7,13 +7,15 @@ import { useProjeto, U } from "../../projeto.js";
 import { useAvisar } from "../../casco/avisos.jsx";
 import Projeto from "../../casco/Projeto.jsx";
 import { CASCATA, ITEM, refsCheias, roteiroLiberado } from "./comum.js";
-import { avisoAlvo, blocosDe, erroTamanho, escreverRoteiro, juntar, salvarRoteiro } from "./dadosRoteiro.js";
+import { avisoAlvo, blocosDe, erroTamanho, escreverRoteiro, juntar, salvarRoteiro, emBlocos } from "./dadosRoteiro.js";
+import { retomar } from "./dadosProducao.js";
 import RoteiroSem from "./RoteiroSem.jsx";
 import RoteiroAcoes from "./RoteiroAcoes.jsx";
 import RoteiroCab from "./RoteiroCab.jsx";
 import RoteiroBloco from "./RoteiroBloco.jsx";
 import RoteiroInstrucoes from "./RoteiroInstrucoes.jsx";
 import RoteiroVoz from "./RoteiroVoz.jsx";
+import RoteiroTravado from "./RoteiroTravado.jsx";
 import RoteiroTexto from "./RoteiroTexto.jsx";
 import RoteiroComparar from "./RoteiroComparar.jsx";
 import RoteiroLado from "./RoteiroLado.jsx";
@@ -61,6 +63,10 @@ export default function Roteiro({ params, fila, config, ir }) {
   const refs = refsCheias(e);
   const visiveis = todos ? blocos : blocos.slice(0, VISIVEIS);
   const travado = rodando || !!ocupado;
+  // texto mudado num vídeo em blocos: refaz só os blocos que mudaram; narrado inteiro: mudar o texto refaz tudo (13/12)
+  const atrasada = !!p.voz && p.voz_em_dia === false && !e.audio_importado;  // o áudio importado não muda com o texto
+  const soOQueMudou = emBlocos(p) && (editado || p.blocos_texto_mudou);
+  const inteiro = !!p.voz && !emBlocos(p) && !e.audio_importado && editado;
 
   const mexer = novo => { setHist(h => [...h.slice(-49), blocos]); setBlocos(novo); };
   const mudar = (i, v) => setBlocos(b => b.map((x, j) => (j === i ? v : x)));
@@ -111,6 +117,22 @@ export default function Roteiro({ params, fila, config, ir }) {
     finally { setOcupado(""); }
   }
 
+  // salva e aprova (o roteiro reescrito pela IA também precisa da aprovação, senão a produção para esperando por ela)
+  // e continua sem forçar: os blocos que não mudaram guardam voz, cenas e mídia
+  async function refazerOQueMudou() {
+    if (!(await gravar(textoAtual))) return;
+    setOcupado("so-o-que-mudou");
+    try {
+      await retomar(id);
+      avisar("Refazendo só o que mudou. Acompanhe na Produção.");
+      if (fila && fila.recarregar) fila.recarregar();
+      ir(`/p/${U(id)}/producao`);
+    } catch (er) {
+      avisar(`O roteiro está salvo, mas a produção não recomeçou: ${er.message} Use Continuar, na Produção.`, "erro");
+      await recarregar();
+    } finally { setOcupado(""); }
+  }
+
   return (
     <Projeto p={p} id={id} etapa="roteiro" recarregar={recarregar}>
       <div className="rt">
@@ -137,6 +159,7 @@ export default function Roteiro({ params, fila, config, ir }) {
                 <RoteiroInstrucoes p={p} id={id} aberta={instrAberta} aoAlternar={() => setInstrAberta(v => !v)} refBotao={btEscrever}
                   desligado={travado} ocupado={ocupado === "refazer"} aoEscrever={() => escrever(true)}
                   aoMudou={recarregar} aoLerNerd={() => setJanela("nerd")} />
+                {rodando && <RoteiroTravado p={p} id={id} fila={fila} recarregar={recarregar} />}
                 <motion.div className="blocos" variants={CASCATA} initial={reduzir ? false : "hidden"} animate="show">
                   {visiveis.map((b, i) => (
                     <motion.div key={i} variants={ITEM}>
@@ -161,7 +184,8 @@ export default function Roteiro({ params, fila, config, ir }) {
               </section>
 
               <RoteiroVoz p={p} id={id} config={config} aprov={aprov} editado={editado} rodando={rodando} ocupado={ocupado}
-                aviso={editado ? avisoAlvo(textoAtual, e.chars_alvo) : ""} aoAprovar={irVoz => gravar(textoAtual, irVoz)} />
+                aviso={editado ? avisoAlvo(textoAtual, e.chars_alvo, "") : ""} aoAprovar={irVoz => gravar(textoAtual, irVoz)}
+                atrasada={atrasada} soOQueMudou={soOQueMudou} inteiro={inteiro} aoRefazer={refazerOQueMudou} />
             </div>
           </div>
         )}

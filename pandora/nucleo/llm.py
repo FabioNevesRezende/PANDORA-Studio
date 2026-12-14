@@ -68,11 +68,9 @@ def _conferido(c: str | None, nome: str) -> str | None:
 
 
 def _exe() -> str:
-    """O Claude Code oficial: config, ~/.local/bin (instalador oficial) ou o PATH; nunca o de dentro do app desktop."""
-    oficial = Path.home() / ".local" / "bin" / ("claude.exe" if os.name == "nt" else "claude")
-    c = cfg().get("claude_exe") or (str(oficial) if oficial.exists() else None) or shutil.which("claude")
-    if c and "Claude-Data" in c and not cfg().get("claude_exe"):  # o do app desktop no PATH (sessão aberta pelo app)
-        c = None
+    """O Claude Code oficial: config, pastas padrão, PATH atualizado do Windows (ou o do sistema, no Linux) ou npm;
+    nunca o de dentro do app desktop (a descoberta mora em ia_aplicativos.claude_candidato, com o porte Linux)."""
+    c = ia_aplicativos.claude_candidato(cfg().get("claude_exe"))
     if not _conferido(c, "Claude Code"):
         raise ErroAusente(CLAUDE_SO_DO_APP if (os.name == "nt" and claude_do_app()) else
                           (CLAUDE_SO_DO_APP if os.name == "nt" else CLAUDE_AUSENTE_LINUX))
@@ -98,15 +96,9 @@ OPENCODE_PADRAO = "opencode/deepseek-v4.1-flash-free"  # DeepSeek grátis do pr�
 
 
 def _opencode_candidatos() -> list[Path]:
-    """Onde o OpenCode Desktop põe o motor: a pasta antiga (@opencodedesktop) e a das versões 2.x (ai.opencode.desktop,
-    auditoria 14/11), e um opencode.exe nativo no PATH. O atalho do npm (.cmd) fica de fora: o Windows não o abre direto."""
-    loc = Path(os.environ.get("LOCALAPPDATA", ""))
-    pastas = [loc / "Programs" / "@opencodedesktop" / "resources", loc / "Programs" / "ai.opencode.desktop",
-              loc / "Programs" / "ai.opencode.desktop" / "resources", loc / "ai.opencode.desktop", loc / "Programs" / "OpenCode",
-              loc / "OpenCode"]
-    achados = [p / n for p in pastas for n in ("opencode-cli.exe", "opencode.exe")]
-    nativo = shutil.which("opencode")
-    return achados + ([Path(nativo)] if nativo and (nativo.lower().endswith(".exe") or os.name != "nt") else [])
+    """Onde o OpenCode põe o motor CLI: as pastas do Desktop no Windows, o ~/.opencode/bin (instalador oficial de Linux)
+    e o PATH; nunca o app GUI. A lista completa mora em ia_aplicativos.opencode_candidatos (com o porte Linux)."""
+    return ia_aplicativos.opencode_candidatos()
 
 
 def _opencode_exe() -> str:
@@ -164,12 +156,12 @@ PRESETS = {
     "tudo_claude": {**{a: ["claude"] for a in ("escrita", "direcao", "busca", "visao", "mimico", "diretor")}, "motion": ["opus", "sonnet"]},
     # Codex e o Claude mais leve na frente; o Sonnet fica de reserva
     "economizar": {"escrita": ["codex", "sonnet"], "direcao": ["codex", "haiku"], "motion": ["sonnet", "opus"],
-                   "busca": ["sonnet", "agente"], "visao": ["haiku", "sonnet"], "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
+                   "busca": ["sonnet", "agente"], "visao": ["haiku", "sonnet", "codex"], "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
     # IA econômica (12/11): Codex (GPT), Antigravity (Gemini) e OpenCode escrevem e dirigem, com molde e exemplo no pedido
-    # (pandora/nucleo/economica.py). Ficam no Claude: a web de reserva (o Sonnet no fim da escrita), a conferência
-    # de foto e o juiz, no modelo mais leve, e o motion (nos presets, o Claude forte).
+    # (pandora/nucleo/economica.py). Ficam no Claude: a web de reserva (o Sonnet no fim da escrita), a conferência de foto e o
+    # juiz, no modelo mais leve (o Codex de reserva: quem só tem o GPT também olha imagens, 13/12), e o motion (o Claude forte).
     "economica": {"escrita": ["codex", "antigravity", "opencode", "sonnet"], "direcao": ["codex", "antigravity", "opencode", "haiku"],
-                  "motion": ["sonnet", "opus"], "busca": ["haiku", "sonnet"], "visao": ["haiku", "antigravity"],
+                  "motion": ["sonnet", "opus"], "busca": ["haiku", "sonnet"], "visao": ["haiku", "antigravity", "codex"],
                   "mimico": ["sonnet"], "diretor": ["haiku", "codex"]},
 }
 
@@ -274,7 +266,7 @@ def cadeia_da_area(area: str, projeto=None) -> list[str]:
     cad = list(dict.fromkeys(c["modelo_llm"] if m == "claude" else m for m in cad))
     if area == "motion":  # sem escolha da pessoa, só o Claude forte na frente; o Claude e as outras IAs dela ficam de reserva
         cad = cad if escolhida or _lista(c.get("ia_motion")) or velho == "agente" else [m for m in cad if m in MOTION_SO]
-        cad += [m for m in MOTION_SO + ("codex", "antigravity", "opencode") if m not in cad]
+        cad += [m for m in MOTION_SO + cadeia_validada.IAS_DE_TEXTO + ("agente",) if m not in cad]  # agente: o plugue grava (13/12)
     return cad
 
 
@@ -310,12 +302,12 @@ def pela_tarefa(cadeia: list[str], etapa: str, projeto=None) -> list[str]:
 
 
 def modelo_da_area(etapa: str, projeto=None, precisa: set = frozenset()) -> str:
-    cad = cadeia_validada.cadeia(area_da_etapa(etapa), projeto)  # a 1ª que faz o que `precisa`; nenhuma: a 1ª, e o erro diz o que falta
-    return next((m for m in cad if precisa <= capacidades(m)), cad[0])
+    cad = cadeia_validada.cadeia(area_da_etapa(etapa), projeto)  # quem faz o que `precisa`: cadeia_validada.primeira
+    return cadeia_validada.primeira(cad, precisa)
 
 
 def nome_ia(modelo: str) -> str:
-    return {"codex": "Codex", "antigravity": "Antigravity", "agente": "IA guia (Antigravity)", "opencode": "OpenCode", "openai": "OpenAI", "openrouter": "OpenRouter",
+    return {"codex": "Codex", "antigravity": "Antigravity", "agente": "IA guia (plugue)", "opencode": "OpenCode", "openai": "OpenAI", "openrouter": "OpenRouter",
             "local": "modelo local"}.get(modelo.split(":")[0], f"Claude {modelo.capitalize() if modelo in CLAUDES else roteiro_modelo.NOMES.get(modelo, modelo)}")
 
 
@@ -435,7 +427,7 @@ def perguntar(
     def chamar(i, m, prazo=timeout):
         if m == "agente":  # ninguém pega a tarefa: esperar 2 h calado parecia vídeo travado em 0% (11/12); falha na hora, com o que fazer
             from . import ia_guia
-            if time.time() - (ia_guia.estado().get("ultimo") or 0) > ia_guia.VIVA_S:
+            if not ia_guia.viva():
                 raise ErroAusente("nenhuma IA conectada pelo plugue do PANDORA: abra a sua IA e peça para ela pegar as tarefas, ou desligue \"A IA conectada escreve\"")
         try:
             from .economica import reforco  # IA que não é o Claude recebe molde e exemplo completo no pedido
@@ -655,6 +647,8 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
         erro = next((json.dumps(e.get("error") or e, ensure_ascii=False) for e in eventos if e.get("type") == "error"), "")
         if p.returncode != 0 or erro or not resp.strip():
             ultimo = str(erro or p.stderr or p.stdout or f"código {p.returncode}")[-600:].strip() or "resposta vazia"
+            if ultimo == "resposta vazia":
+                ultimo += ia_aplicativos.opencode_dica_vazia(exe, modelo)
             if c := trecho_de_cota(erro or p.stderr or "\n".join(x for x in p.stdout.splitlines() if not re.search(r'"type"\s*:\s*"text"', x))):
                 raise ErroCota(c)
             if _SEM_LOGIN.search(ultimo):
@@ -805,14 +799,14 @@ def _um(modelo, prompt, schema, sistema, ferramentas, pasta, tentativas, timeout
             projeto.custo(etapa, {"modelo": "ia_guia", "tarefa": tid})
         return dados
     api = _provedor(modelo)
-    if api:  # outra IA: só texto. Pesquisa na web e leitura de imagens são do Claude Code; a falta vira aviso visível
+    if api:  # provedor de API: só texto. Web e imagens ficam com os programas (Claude, Codex, Antigravity); a falta vira aviso
         if ferramentas:
             msg = f"{api[0]} não usa {', '.join(ferramentas)} pelo PANDORA em '{etapa}': resposta só com o conhecimento do modelo"
             log(f"  aviso: {msg}")
             if projeto is not None:
                 projeto.aviso("IA_SEM_FERRAMENTA", msg)
         if imagens or "Read" in (ferramentas or []):
-            raise ErroLLM(f"'{etapa}' precisa olhar imagens: escolha o Claude Code para a avaliação de materiais.")
+            raise ErroLLM(f"'{etapa}' precisa olhar imagens: escolha em Olhar imagens o Claude, o Codex ou o Antigravity.")
         ultimo = ""
         for n in range(1, tentativas + 1):
             t0 = time.time()

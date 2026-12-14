@@ -440,7 +440,12 @@ const CONFERIR = async (fotoB64, t) => {
     const d = (Math.abs(a[i] * aa - b[i] * ab) + Math.abs(a[i + 1] * aa - b[i + 1] * ab) + Math.abs(a[i + 2] * aa - b[i + 2] * ab) + 255 * Math.abs(aa - ab)) / 3;
     soma += d; blocos[Math.floor(y / S) * (480 / S) + Math.floor(x / S)] += d / (S * S);
   }
-  return { media: soma / (480 * 270), bloco: Math.max(...blocos) };  // um erro grande numa área pequena some na média
+  const media = soma / (480 * 270);
+  let bloco = 0, piorIdx = 0;
+  for (let i = 0; i < blocos.length; i++) if (blocos[i] > bloco) { bloco = blocos[i]; piorIdx = i; }
+  const cols = 480 / S, regiao = { x: (piorIdx % cols) * S, y: Math.floor(piorIdx / cols) * S };
+  const canvasB64 = (media > 4 || bloco > 12) ? cv.toDataURL("image/png").replace(/^data:image\/png;base64,/, "") : null;
+  return { media, bloco, regiao, canvasB64 };  // um erro grande numa área pequena some na média
 };
 let blocoFd = null;
 // vereditos do modo rápido por modelo de cena (cache/motor_html_rapido.json): reprovado não paga a conferência de novo
@@ -696,16 +701,30 @@ for (const c of job.cenas) {
       await pagina.evaluate((w, h, a) => window.__pandoraEmbrulhar(w, h, a), w, h, !!c.alpha);
       await pagina.evaluate(`window.__pandoraDesembrulhar = ${DESEMBRULHAR.toString()}; window.__pandoraConferir = ${CONFERIR.toString()}`);
       difRapido = { media: 0, bloco: 0 };
+      let piorDiag = null;
       for (let k = 0; k < tempos.length; k++) {
         // 15 s no máximo: se o Chrome mudar a API de desenho, a pintura nunca chega e antes se esperavam 300 s (C03 da Beta)
         const d = await Promise.race([pagina.evaluate((f, t) => window.__pandoraConferir(f, t), fotos[k], tempos[k]),
           new Promise((_, nao) => setTimeout(() => nao(new Error("conferência do modo rápido sem resposta em 15 s")), 15000))]);
+        if (d.canvasB64 && (!piorDiag || d.bloco > piorDiag.bloco)) piorDiag = { paginaB64: fotos[k], canvasB64: d.canvasB64, regiao: d.regiao, bloco: d.bloco };
         difRapido = { media: Math.max(difRapido.media, +d.media.toFixed(2)), bloco: Math.max(difRapido.bloco, +d.bloco.toFixed(1)) };
       }
       const aprovado = !(difRapido.media > 4 || difRapido.bloco > 12);
       anotar(chave, aprovado);
       if (!aprovado) {
-        motivoLento = `no modo rápido a cena saiu diferente da página (diferença ${difRapido.media} na média e ${difRapido.bloco} num bloco; limite 4 e 12)`;
+        if (piorDiag) {  // grava 1 par de PNGs (página × canvas) no diretório da cena para depurar divergência (ex.: ANGLE D3D11/RDNA1)
+          const pastaDiag = c.alpha ? c.destino : path.dirname(c.destino);
+          try {
+            fs.mkdirSync(pastaDiag, { recursive: true });
+            const pPag = path.join(pastaDiag, "diag_rapido_pagina.png");
+            if (!fs.existsSync(pPag)) {
+              fs.writeFileSync(pPag, Buffer.from(piorDiag.paginaB64, "base64"));
+              fs.writeFileSync(path.join(pastaDiag, "diag_rapido_canvas.png"), Buffer.from(piorDiag.canvasB64, "base64"));
+            }
+          } catch {}
+        }
+        const reg = piorDiag && piorDiag.regiao ? ` em (${piorDiag.regiao.x},${piorDiag.regiao.y})` : "";
+        motivoLento = `no modo rápido a cena saiu diferente da página (diferença ${difRapido.media} na média e ${difRapido.bloco} num bloco${reg}; limite 4 e 12)`;
         await pagina.evaluate(() => window.__pandoraDesembrulhar()); throw new Error("NAO_CONFERE");
       }
       const uniaoAlfa = await pagina.evaluate((n, fps, t0, escala, dur, a) => window.__pandoraGravar(n, fps, t0, escala, dur, a), n, FPS, t0, escala, info.dur, !!c.alpha);
@@ -737,6 +756,7 @@ for (const c of job.cenas) {
     else await enc.escrever(await pagina.screenshot({ type: "jpeg", quality: 92, optimizeForSpeed: true }));
   }
   if (enc) await enc.fechar();
+  fs.writeFileSync(c.alpha ? path.join(c.destino, ".ok") : `${c.destino}.ok`, "ok");  // marca cena íntegra para retomada
   console.log(JSON.stringify({ ok: c.destino, quadros: n, rapido, motivo_lento: rapido ? null : motivoLento, conferencia: difRapido, relogio, dur_template: info.dur, textos_trocados: info.textos, fora_da_tela: fora, texto_pequeno: pequenos, reserva }));
  } catch (e) {  // uma cena com defeito não derruba o lote: registra e segue (a produção confere cada arquivo depois)
   falhas++;

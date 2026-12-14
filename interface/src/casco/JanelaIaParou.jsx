@@ -30,6 +30,8 @@ export default function JanelaIaParou({ p, aoFechar }) {
   const instaladas = PROGRAMAS.filter(k => progs && progs[k] && (k === "claude" || PARA[k]));
   const outras = instaladas.filter(k => !falharam.includes(k));
   const reserva = k => k !== "claude" && progs && progs.claude ? " (o Claude fica de reserva)" : "";
+  // o vídeo 100% animado grava as cenas: trocar para uma IA que não grava arquivos falharia de novo (13/12)
+  const grava = p.falhou_em === "animado";
 
   const seguir = async (k, nome) => {
     setFazendo(k || "mesma");
@@ -66,6 +68,7 @@ export default function JanelaIaParou({ p, aoFechar }) {
         <p className="ia-parou-motivo"><AlertTriangle className="ico" aria-hidden="true" />{MOTIVO[p.erro_ia] || MOTIVO.erro}</p>
         <p className="texto-2">Parou em {ETAPA_NOME[p.falhou_em] || p.falhou_em || "uma etapa"}. O que já ficou pronto não se perde: ao continuar, o PANDORA refaz a etapa que parou e segue dali.</p>
         {p.erro && <p className="ia-parou-detalhe"><strong>O que a IA disse:</strong> {p.erro}</p>}
+        {grava ? <p className="texto-2">Esta etapa grava os arquivos das cenas: só o Claude Code ou a sua IA ligada pelo plugue do PANDORA fazem isso. <a href={hrefDe("/conexoes")}>Ligar a sua IA pelo plugue</a></p> : <>
         <h3 className="ia-parou-titulo">Usar outra IA como principal</h3>
         <p className="texto-2">Ela passa a ser a principal de tudo o que faz, no lugar do que estava escolhido em cada função. Dá para ajustar depois em “Escolher a IA de cada função”.</p>
         {progs === null ? <p className="texto-2">Procurando as IAs deste computador…</p>
@@ -81,6 +84,7 @@ export default function JanelaIaParou({ p, aoFechar }) {
           ) : <p className="texto-2">{instaladas.length
             ? "As outras IAs deste computador também falharam agora (veja acima o que cada uma disse). Espere a cota voltar ou conecte outra IA."
             : "Nenhuma outra IA de texto está instalada neste computador. Instale e conecte outra, ou espere a cota voltar."}</p>}
+        </>}
         {msg && <p className="ia-parou-msg" role="status">{msg}</p>}
         <p className="texto-2">
           <a href={hrefDe("/cerebro")}>Conectar outra IA</a> · <a href={hrefDe("/inteligencia")}>Escolher a IA de cada função</a>

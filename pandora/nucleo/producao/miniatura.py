@@ -347,6 +347,18 @@ def _mesma_proporcao(a, b) -> bool:
         return abs(x.width / x.height - y.width / y.height) < 0.01 * y.width / y.height
 
 
+def referencia_para_ia(ref: Path) -> Path:
+    """Cópia da referência em JPEG de até 1600 px para anexar ao pedido: a enviada pode ter até 15 MB e passar do limite de
+    imagem da IA. Só redimensiona uma imagem (milissegundos), como a prévia do mapa da obra."""
+    from PIL import Image
+    saida = ref.with_name("referencia_ia.jpg")
+    with Image.open(ref) as im:
+        menor = im.convert("RGB")
+    menor.thumbnail((1600, 1600))
+    menor.save(saida, "JPEG", quality=88)
+    return saida
+
+
 def referencia(p):
     pasta = p.pasta.joinpath("miniatura")
     return next(iter(sorted(pasta.glob("referencia.*"))), None) if pasta.exists() else None
@@ -481,10 +493,10 @@ def etapa_miniatura(p) -> str:
         "Em 'conferencia', responda true (sim) ou false (não), com honestidade, a cada pergunta sobre o seu texto.\n" + contexto)
     if proprio and propria:  # texto e imagem do usuário: nada para a IA decidir
         r = {"propostas": [{"texto": proprio, "prompt_ia": "", "ideia": "texto e imagem do usuário"}]}
-    elif ref:  # referência visual do usuário: só o Claude Code abre imagens; outra IA segue sem ela, com aviso
+    elif ref:  # referência visual do usuário, anexada (o Codex e o Antigravity também veem); IA que não vê segue sem ela, com aviso
         try:
-            r = perguntar(pedido + f"\n\nReferência visual do usuário em {ref.relative_to(p.pasta).as_posix()}: abra com Read e siga "
-                          "composição, paleta e clima, sem copiar.", S, ferramentas=["Read"], pasta=p.pasta, projeto=p, etapa="miniatura")
+            r = perguntar(pedido + "\n\nA imagem anexada é a referência visual do usuário: siga "
+                          "composição, paleta e clima, sem copiar.", S, imagens=[referencia_para_ia(ref)], projeto=p, etapa="miniatura")
         except Exception as e:
             p.aviso("MINIATURA_SEM_REFERENCIA", f"referência ignorada: {str(e)[:200]}")
             r = perguntar(pedido, S, projeto=p, etapa="miniatura")

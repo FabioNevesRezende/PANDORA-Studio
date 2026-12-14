@@ -176,10 +176,10 @@ def passe_de_voz(p, texto: str, alvo: int, perguntar, esquema: dict) -> tuple[st
     """Passe só de voz depois do roteiro pronto, para IA que não é o Claude: uma chamada com o texto e as regras de voz,
     preservando todos os fatos. Se o passe perder um fato ou sair do tamanho, fica o texto de antes (com aviso)."""
     from . import cerebro
-    from .cadeia_validada import cadeia
+    from .cadeia_validada import cadeia, primeira
     from .llm import programa
     from .roteiro_modelo import fixo
-    if programa(fixo("roteiro.voz", p) or cadeia("escrita", p)[0]) == "claude":
+    if programa(fixo("roteiro.voz", p) or primeira(cadeia("escrita", p))) == "claude":  # a que responde, não um Claude ausente
         return texto, None
     regras = "\n\n".join(f"=== {g['nome']} ===\n{g['texto']}" for gid in GUIAS_DE_VOZ if (g := cerebro.guia(gid)))
     antes = medida_de_voz(texto)
@@ -229,9 +229,9 @@ def reforco(etapa: str, modelo: str, projeto=None) -> str:
 
 def lote_da_direcao(projeto=None) -> int:
     """Takes por pedido de direção: 60 para o Claude, 30 para as outras IAs (erram menos com pedido curto)."""
-    from .cadeia_validada import cadeia
+    from .cadeia_validada import cadeia, primeira
     from .llm import programa
     try:  # a IA que vai responder de verdade (instalada, quem respondeu), não a primeira da lista
-        return LOTE_DIRECAO_CLAUDE if programa(cadeia("direcao", projeto)[0]) == "claude" else LOTE_DIRECAO
+        return LOTE_DIRECAO_CLAUDE if programa(primeira(cadeia("direcao", projeto))) == "claude" else LOTE_DIRECAO
     except Exception:  # projeto sem entrada de verdade (teste): o lote de sempre
         return LOTE_DIRECAO_CLAUDE

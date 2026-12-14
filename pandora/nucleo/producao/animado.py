@@ -22,7 +22,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from .. import llm
+from .. import cadeia_validada, llm
 from ..motion.motor_html import _falha, chrome, node
 from ..util import FPS, PROGRAMA, TravaGPU, gravar_json, info_video, ler_json, log, rodar_gpu, run_ffmpeg, sha, sha_arquivo
 
@@ -307,12 +307,23 @@ def _consertar(p, proj: Path, mid: str, arq: str, cap: list[dict], herdados, mod
     return graves, leves, r
 
 
+def escritor(p=None) -> str:
+    """A IA que grava as cenas: a 1ª instalada que grava arquivos, o Claude Code ou a IA ligada pelo plugue (13/12)."""
+    return llm.modelo_da_area(ETAPA_IA, p, llm.precisa_de(FERRAMENTAS, None))
+
+
+def tem_quem_escreva(p=None) -> bool:
+    """Há quem grave as cenas neste PC? A tela confere ao criar o projeto, antes do roteiro e da voz (13/12)."""
+    m = escritor(p)
+    return llm.precisa_de(FERRAMENTAS, None) <= llm.capacidades(m) and cadeia_validada.instalada(m)
+
+
 def escrever(p, proj: Path, linhas: list[dict], fim: float, mid: str) -> int:
     """A IA escreve as cenas, um trecho por vez; o que já foi escrito para esta narração é reaproveitado."""
     caps = capitulos(linhas)
     idioma = p.entrada.get("idioma") or "Português (Brasil)"
     feito =ler_json(proj / ".suite" / "escrito.json", {}) or {}
-    modelo = llm.modelo_da_area(ETAPA_IA, p, llm.precisa_de(FERRAMENTAS, None))  # 11/12: o motion aceita IA que não grava
+    modelo = escritor(p)
     total_planos, herdados = 0, set()
     for n, cap in enumerate(caps, 1):
         arq = f"c{n:02d}"

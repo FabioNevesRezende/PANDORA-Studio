@@ -235,11 +235,11 @@ def olhar(pasta: Path, duvidas: list[int], qc: bool = False) -> tuple[list[dict]
                       for n, c, q in alvo)
     try:
         r = perguntar(
-            "Você revisa um vídeo narrado antes da entrega. Abra cada quadro com a ferramenta Read e confira: a imagem representa a fala? "
+            "Você revisa um vídeo narrado antes da entrega. Os quadros vão anexados, na ordem da lista. Confira: a imagem representa a fala? "
             "o texto na tela é legível e sem erro? há quadro vazio, preto, cortado, distorcido ou com marca d'água?\n"
             "Responda um achado por cena com evidência concreta do que se vê e uma ação curta. Gravidade 'ok' quando nada a corrigir."
-            f"\n\nQUADROS EM DÚVIDA:\n{lista}{guias}", S, ferramentas=["Read"], pasta=pasta, projeto=p, etapa="midia.revisao", timeout=600)
-    except Exception as e:  # IA ausente ou sem leitura de imagem: vira pendência visível
+            f"\n\nQUADROS EM DÚVIDA:\n{lista}{guias}", S, imagens=[q for *_, q in alvo], projeto=p, etapa="midia.revisao", timeout=600)
+    except Exception as e:  # IA ausente ou que não vê imagem (anexadas, o Codex e o Antigravity também veem): vira pendência visível
         return [], usados, f"pendente: {str(e)[:200]}"
     tempos = {n: c["ini"] for n, c, _ in alvo}
     return [_achado(a["categoria"], a["gravidade"], a["evidencia"], a["acao"], a["cena"], tempos.get(a["cena"]), "IA (quadro)")

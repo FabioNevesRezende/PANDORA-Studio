@@ -241,6 +241,12 @@ class Projeto:
                 partes.append(e.get("hash_saida", ""))
         return sha("|".join(partes))
 
+    def em_dia(self, etapa: str) -> bool:
+        """A etapa terminou com a entrada de agora: nada mudou nela nem nas etapas de que ela depende desde então.
+        Etapa que este vídeo não tem (fora de ordem_de) ou manifesto sem "etapas": falso, sem erro."""
+        reg = self.m.get("etapas", {}).get(etapa) or {}
+        return reg.get("status") == "ok" and etapa in ordem_de(self.entrada) and reg.get("hash_entrada") == self.hash_ate(etapa)
+
     def rodar(self, etapa: str, funcao: Callable[["Projeto"], str], forcar: bool = False, paralela: bool = False) -> None:
         """Executa a etapa se necessário. `funcao` devolve um hash do resultado. paralela: roda numa thread ao lado do
         caminho principal (os avisos dela levam o nome dela, não o da etapa principal)."""
