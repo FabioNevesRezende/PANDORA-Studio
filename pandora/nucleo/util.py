@@ -22,7 +22,9 @@ os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 from .caminhos import DADOS, PROGRAMA  # noqa: E402,F401
 from . import ram_baixa  # noqa: E402  PC abaixo da RAM recomendada: o render grava com ressalva (11/12)
 from .frase_ram import frase_ram_se_nova, maiores_programas, ram_folgada  # noqa: E402  moram lá (teto de linhas deste arquivo)
-from .vigia import AVISO_ESPERA_S, andou_ffmpeg, vigiar_saida, ffmpeg_curto, prazo_video, run_ffmpeg, sem_decodificacao_da_placa  # noqa: E402,F401  idem
+from .vigia import AVISO_ESPERA_S, andou_ffmpeg, vigiar_saida, ffmpeg_curto, leitura_pela_placa, prazo_video, run_ffmpeg, sem_decodificacao_da_placa  # noqa: E402,F401
+from .sistema import (PLACAS_LINUX, abrir_pasta, codificador_linux, destrancar, fonte, placas_de, placas_linux,  # noqa: E402,F401
+                      trancar, vram_livre_linux)  # o que muda com o sistema operacional mora lá (teto de linhas deste arquivo)  idem
 from .espera_ram import RESSALVA, RamCurta, esperar_memoria_do_render  # noqa: E402,F401  idem
 from .espera_ram import (ESPERA_RAM_S, ESPERA_RENDER_MAX_S, ESPERA_RENDER_S, RAM_FOLGA_GB,  # noqa: E402,F401  idem
                          RAM_POR_SCRIPT, RAM_TRABALHADOR_GB, aliviar_ram, ram_a_liberar, ram_curta)
@@ -107,8 +109,13 @@ def registro_do_projeto(pasta: Path):
 
 
 def ffmpeg_exe() -> str:
+    """O FFmpeg que o PANDORA usa: o de dentro do pacote (imageio-ffmpeg, autocontido) ou, se o instalador gravou
+    "ffmpeg_exe" no config.json, o do sistema (no Linux, quando o de dentro não tem o codificador de hardware da placa)."""
     import imageio_ffmpeg
-
+    from .config import cfg
+    exe = cfg().get("ffmpeg_exe") if os.name != "nt" else None  # só o instalador de Linux grava esta chave
+    if exe and Path(exe).is_file():
+        return exe
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
@@ -229,6 +236,12 @@ def _placas_windows() -> tuple[str, ...]:
         return ()
 
 
+def placas() -> tuple[str, ...]:
+    """Nomes das placas de vídeo que o sistema enxerga (só leitura, sem carregar nada na placa):
+    Windows pelo PowerShell (acima); fora dele, pelo lspci ou pelo driver em /sys (sistema.py)."""
+    return _placas_windows() if os.name == "nt" else placas_linux()
+
+
 def escolher_placa(nomes) -> str | None:
     """NVIDIA ganha da AMD (notebook com Ryzen tem uma 'AMD Radeon Graphics' fraca junto da RTX); Intel sozinha = None."""
     baixo = " ".join(nomes).lower()
@@ -249,7 +262,7 @@ def placa() -> str | None:
     if not _PLACA:
         from .config import cfg
         c = cfg().get("placa")
-        _PLACA.append(c if c in PLACAS else escolher_placa(_placas_windows()))
+        _PLACA.append(c if c in PLACAS else escolher_placa(placas()))
     return _PLACA[0]
 
 
@@ -262,7 +275,7 @@ def hsa_override() -> str | None:
     if placa() != "amd":
         return None
     from .config import cfg
-    return cfg().get("hsa_override") or next((v for m, v in HSA_POR_MODELO.items() for n in _placas_windows() if m in n), None)
+    return cfg().get("hsa_override") or next((v for m, v in HSA_POR_MODELO.items() for n in placas() if m in n), None)
 
 
 def exigir_placa() -> str:
@@ -283,6 +296,9 @@ def codificador(codec: str = "h264") -> list[str]:
     p = exigir_placa()
     from .config import cfg
     perfil = cfg().get("perfil_gpu") or {}
+    if os.name != "nt":  # no Linux o gravador e a ordem dos argumentos mudam (sistema.codificador_linux)
+        return codificador_linux(p, codec, perfil.get("args") if perfil.get("placa") == p else None,
+                                 cfg().get("codificador_linux") == "cpu", pc_fraco.PROCESSADOR)
     return ["-c:v", PLACAS[p][codec], *(perfil.get("args") if perfil.get("placa") == p and perfil.get("args") else PLACAS[p]["args"])]
 
 
@@ -304,18 +320,13 @@ TRAVA_GPU = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "gpu_compar
 @contextlib.contextmanager
 def trava_arquivo(arq: Path):
     """Um por vez em `arq` (a trava é o arquivo `arq` + ".trava"), entre processos e entre threads.
-    O Windows solta a trava sozinho se o processo morrer: não existe trava órfã."""
-    try:
-        import msvcrt
-    except ImportError:  # shortcut: fora do Windows não há trava entre processos; o PANDORA é só Windows
-        yield
-        return
+    O sistema solta a trava sozinho se o processo morrer (no Windows e no Linux): não existe trava órfã."""
     arq.parent.mkdir(parents=True, exist_ok=True)
     with open(arq.with_name(arq.name + ".trava"), "a+b") as f:
         for n in range(200):  # até ~10 s; uma gravação leva milésimos
             try:
                 f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                trancar(f)
                 break
             except OSError:
                 if n == 199:
@@ -325,7 +336,7 @@ def trava_arquivo(arq: Path):
             yield
         finally:
             f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            destrancar(f)
 
 
 def dono_da_trava() -> dict:
@@ -511,7 +522,9 @@ _VRAM_TOTAL: list = []
 
 
 def vram_livre_mb() -> float | None:
-    """VRAM livre da placa inteira (todos os programas), pelo contador do Windows; None se não der para medir."""
+    """VRAM livre da placa inteira (todos os programas), pelo contador do sistema; None se não der para medir."""
+    if os.name != "nt":
+        return vram_livre_linux()  # Linux: nvidia-smi (NVIDIA) ou rocm-smi (AMD)
     def ps(cmd):
         return float(subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
                                     timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip())
@@ -888,9 +901,7 @@ def info_video(caminho: Path) -> dict:
     fim. Estourou: confere só o arquivo (-c copy, sem decodificar), com o motivo em "erros"."""
     duracao = duracao_midia(caminho)
     prazo = max(120.0, 2 * duracao) if duracao else 1800.0
-    from .pc_fraco import ligado  # modo PC fraco: sem o formato preso à placa, o FFmpeg decodifica sem ela se faltar
-    cmd = [ffmpeg_exe(), "-hide_banner", "-hwaccel", "d3d11va", *([] if ligado() else ["-hwaccel_output_format", "d3d11"]),
-           "-i", str(caminho), "-map", "0:v:0", "-f", "null", "-"]
+    cmd = [ffmpeg_exe(), "-hide_banner", *leitura_pela_placa(formato=True), "-i", str(caminho), "-map", "0:v:0", "-f", "null", "-"]
     quem = "o decodificador da placa"
     try:
         p = subprocess.run(cmd, capture_output=True, timeout=prazo)
@@ -1002,15 +1013,6 @@ def slug(texto: str, n: int = 40) -> str:
     t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     t = re.sub(r"[^a-zA-Z0-9]+", "-", t).strip("-").lower()
     return t[:n] or "projeto"
-
-
-def fonte(nomes: list[str]) -> str:
-    """Primeira fonte existente do Windows na lista."""
-    pasta = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-    for n in nomes:
-        if (pasta / n).exists():
-            return str(pasta / n)
-    return str(pasta / "arial.ttf")
 
 
 if sys.platform == "win32":

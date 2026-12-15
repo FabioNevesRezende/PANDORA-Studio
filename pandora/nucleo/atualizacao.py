@@ -32,7 +32,9 @@ from .execucao import rodando
 from .util import PROGRAMA, RAIZ, rodar_com_prazo
 
 ZIP_URL = "https://github.com/Suaviiiii/PANDORA-Studio/archive/refs/heads/main.zip"
-_PEDE_INSTALADOR = ("requirements.txt", "instalador", "INSTALAR_PANDORA.bat",
+# cada sistema só olha o seu instalador: mudança no de Linux não manda quem está no Windows instalar de novo
+_DO_SISTEMA = ("INSTALAR_PANDORA.bat",) if os.name == "nt" else ("instalador_linux", "INSTALAR_PANDORA_LINUX.sh")
+_PEDE_INSTALADOR = ("requirements.txt", "instalador", *_DO_SISTEMA,
                     "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
 _PRESERVAR_ZIP = frozenset({"projetos", "vozes", "cache", ".venv", "logs", "dados", "config.json",
                             ".git", "biblioteca", "reinado_dados", "runtime", "biblioteca_audio"})
@@ -187,7 +189,8 @@ def _itens_zip(zf: zipfile.ZipFile, pasta: Path) -> list[tuple[zipfile.ZipInfo, 
 def _msg_atualizado(pasta: Path, pede) -> str:
     msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
     if pede:
-        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
+        msg += (f" Antes de abrir, rode {'INSTALAR_PANDORA.bat' if os.name == 'nt' else 'INSTALAR_PANDORA_LINUX.sh'}: "
+                "a versão nova pede programas novos, e ele só baixa o que faltar.")
     return msg
 
 
@@ -351,7 +354,7 @@ def _buscar(pasta: Path) -> dict:
     if not ok:
         return nada("Não atualizei: algum arquivo do programa foi mudado nesta pasta, ou o git recusou. Nada foi apagado. "
                     "Se não entender, mostre esta mensagem à sua IA: " + " ".join(saida.split())[:400])
-    # o que o instalar.ps1 lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
+    # o que o instalador lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
     _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", *_PEDE_INSTALADOR)
     _CONFERIDA.clear()  # a próxima conferência lê de novo a versão desta pasta
     return {"mudou": True, "msg": _msg_atualizado(pasta, pede), "reinstalar": bool(pede)}

@@ -3,7 +3,18 @@
 """Configuração local. `config.json` (fora do git) sobrepõe os padrões abaixo."""
 from __future__ import annotations
 
+import os
+
 from .util import PROGRAMA, RAIZ, ler_json
+
+
+def python_gpu_padrao() -> str:
+    """Python do ambiente da placa dentro de runtime/. Cada sistema guarda o seu: venv do Windows
+    em Scripts/, venv do Linux em bin/ (o instalador de cada um cria o seu; a chave do config.json vence)."""
+    if os.name == "nt":
+        return str(RAIZ / "runtime" / "venv_gpu" / "Scripts" / "python.exe")
+    return str(RAIZ / "runtime" / "venv_gpu" / "bin" / "python")
+
 
 PADRAO = {
     "modelo_llm": "sonnet",          # roteiro, direção e juiz visual
@@ -16,7 +27,7 @@ PADRAO = {
     "vozlab_engine": None,           # só no modo "voicebox": None = motor padrão do perfil
     "edge_voz": "pt-BR-AntonioNeural",
     # o trabalho pesado vai para a placa de vídeo (na AMD, pelo PyTorch ROCm)
-    "python_gpu": str(RAIZ / "runtime" / "venv_gpu" / "Scripts" / "python.exe"),
+    "python_gpu": python_gpu_padrao(),
     # B18: o Whisper dos tempos das palavras (o único que este campo escolhe). A revisão da narração usa outro, menor,
     # dentro do motor de voz (Voz → Ajustes do motor, padrão "small"). Placa de 4 GB: 'openai/whisper-small' aqui também.
     "whisper_modelo": "openai/whisper-large-v3-turbo",

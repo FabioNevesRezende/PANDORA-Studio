@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from PIL import Image, ImageDraw, ImageFont
 import render_filtros_gpu  # noqa: E402  cena de foto pelos filtros do FFmpeg (só o modo PC fraco)
 from enquadramento_gpu import conter_caixa, foco_saliente, theta_foto, theta_vista  # noqa: E402,F401  moram lá desde 11/12 (teto de linhas deste arquivo)
-from leitura_ffmpeg_gpu import abrir, avisar, tamanho_video  # noqa: E402
+from leitura_ffmpeg_gpu import HWACCEL, abrir, avisar, tamanho_video  # noqa: E402
 
 
 def _espera_sem_giro() -> None:
@@ -41,9 +41,10 @@ def _espera_sem_giro() -> None:
     if not torch.version.hip:
         return
     os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
-    dll = glob.glob(os.path.join(os.path.dirname(os.path.dirname(torch.__file__)), "_rocm_sdk_core", "bin", "amdhip64*.dll"))
+    t = os.path.dirname(torch.__file__)  # a biblioteca do HIP: no Windows, no pacote do ROCm; no Linux, junto do torch (torch/lib)
+    dll = glob.glob(os.path.join(os.path.dirname(t), "_rocm_sdk_core", "bin", "amdhip64*.dll") if os.name == "nt" else os.path.join(t, "lib", "libamdhip64.so*"))
     if dll:
-        ctypes.WinDLL(dll[0]).hipSetDeviceFlags(ctypes.c_uint(4))  # hipDeviceScheduleBlockingSync
+        (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(dll[0]).hipSetDeviceFlags(ctypes.c_uint(4))  # hipDeviceScheduleBlockingSync
 
 
 _espera_sem_giro()
@@ -366,7 +367,7 @@ def conter(rgb: torch.Tensor) -> torch.Tensor:
 def quadros_video(ffmpeg: str, caminho: str, n: int, inicio: float = 0.3, inteiro: bool = False, caixa=None):
     """Decodifica na GPU (d3d11va) e entrega NV12 cru; conversão e escala na GPU."""
     w, h = tamanho_video(ffmpeg, caminho) or (W - W % 2, H - H % 2)
-    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-stream_loop", "-1",
+    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", *HWACCEL, "-stream_loop", "-1",
                       "-ss", f"{inicio:.3f}", "-i", caminho, "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n),
                       "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
     tam = w * h * 3 // 2
@@ -408,7 +409,7 @@ def caixa_saida_video(ffmpeg: str, caminho: str, caixa) -> list | None:
 def quadros_segmento(ffmpeg: str, caminho: str, ini: float, n: int):
     """Trecho de um vídeo a partir de `ini` (avatar), decodificado na GPU, no tamanho original; repete o último quadro se acabar."""
     w, h = tamanho_video(ffmpeg, caminho)
-    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-ss", f"{ini:.3f}", "-i", caminho,
+    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", *HWACCEL, "-ss", f"{ini:.3f}", "-i", caminho,
                       "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n), "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
     ultimo = None
     for _ in range(n):
@@ -851,7 +852,7 @@ def _quadros_empilhados(arq: str):
     na GPU (d3d11va) → quadros RGBA comuns (3+1, 0..1), os mesmos que o PNG daria."""
     import os
     w, h2 = tamanho_video(FFMPEG, arq)
-    p, erros = abrir([FFMPEG, "-hide_banner", "-loglevel", "error", "-hwaccel", "d3d11va", "-i", arq,
+    p, erros = abrir([FFMPEG, "-hide_banner", "-loglevel", "error", *HWACCEL, "-i", arq,
                       "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
     tam, h = w * h2 * 3 // 2, h2 // 2
     try:

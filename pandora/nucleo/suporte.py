@@ -134,7 +134,7 @@ def _videos() -> list[str]:
 
 
 def _versao_linhas() -> list[str]:
-    return [f"Versão do PANDORA: {_versao()}", f"Windows: {platform.system()} {platform.release()} ({platform.version()})"]
+    return [f"Versão do PANDORA: {_versao()}", f"{'Windows' if platform.system() == 'Windows' else 'Sistema'}: {platform.system()} {platform.release()} ({platform.version()})"]
 
 
 def _conferencia() -> list[str]:

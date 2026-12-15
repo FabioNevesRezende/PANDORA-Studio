@@ -336,6 +336,8 @@ def POST(partes, dados, h):
         if qual == "extensao":
             navegador_pc.mostrar_pasta(alvo)  # abre a pasta-mãe com a da extensão selecionada
         else:
-            os.startfile(str(alvo))  # noqa: S606  só abre o Explorador
+            from ..util import abrir_pasta
+            if not abrir_pasta(alvo):
+                raise ValueError("Nenhum gerenciador de arquivos encontrado (sem xdg-open).")
         return {"ok": True, "pasta": str(alvo)}
     return None

@@ -16,6 +16,7 @@ Nada aqui dá o vídeo como pronto sem o arquivo conferido.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -24,7 +25,8 @@ from pathlib import Path
 
 from .. import cadeia_validada, llm
 from ..motion.motor_html import _falha, chrome, node
-from ..util import FPS, PROGRAMA, TravaGPU, gravar_json, info_video, ler_json, log, rodar_gpu, run_ffmpeg, sha, sha_arquivo
+from ..util import (FPS, PROGRAMA, TravaGPU, gravar_json, info_video, ler_json, log, matar_arvore, rodar_gpu, run_ffmpeg, sha,
+                    sha_arquivo)
 
 MOTORES = PROGRAMA / "motores"
 PONTE = PROGRAMA / "motor_html" / "animado.mjs"
@@ -77,7 +79,10 @@ def _ponte(proj: Path, *args: str, timeout: int = 900) -> dict:
         try:
             out, err = pr.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:  # o navegador é filho do node: sem isto ele ficaria aberto, usando a placa
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pr.pid)], capture_output=True)
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pr.pid)], capture_output=True)
+            else:
+                matar_arvore(pr)  # fora do Windows não há taskkill
             pr.communicate()
             raise RuntimeError(f"página do motor ({args[0]}): não respondeu em {timeout} s")
     try:

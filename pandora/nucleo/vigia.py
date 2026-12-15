@@ -5,6 +5,7 @@ e a saída da IA de linha de comando lida linha a linha (calada além do limite 
 em util (util.run_ffmpeg, util.ffmpeg_curto...); os de util entram na hora da chamada, sem import circular."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import threading
@@ -28,6 +29,16 @@ def _hardware() -> tuple[set[str], set[str]]:
 
 
 DECODIFICACAO = ("-hwaccel", "-hwaccel_output_format", "-extra_hw_frames", "-hwaccel_device")  # opções que leem o vídeo pela placa
+
+
+def leitura_pela_placa(formato: bool = False) -> list[str]:
+    """Opções do FFmpeg para ler o vídeo pela placa: d3d11va no Windows; fora dele, nada ainda (o VAAPI do Linux só
+    entra depois de validado; sem acelerar, o FFmpeg lê no processador). `formato` deixa os quadros presos à placa,
+    menos no modo PC fraco: sem o formato preso, o FFmpeg decodifica sem a placa se ela faltar."""
+    if os.name != "nt":
+        return []
+    from .pc_fraco import ligado
+    return ["-hwaccel", "d3d11va", *(["-hwaccel_output_format", "d3d11"] if formato and not ligado() else [])]
 
 
 def sem_decodificacao_da_placa(args: list) -> list:
@@ -71,10 +82,15 @@ def run_ffmpeg(args: list[str], *, entrada: bytes | None = None, prazo: float = 
     for a causa (driver, limite de sessões NVENC), 1 vez no processador: até duas repetições, sempre com linha no registro."""
     from .util import CODIFICADORES_CPU, ErroGPU, ffmpeg_exe, log, rodar_com_prazo
     from .pc_fraco import PROCESSADOR, ligado, limites
+    if os.name != "nt":  # shortcut: fora do Windows tira toda leitura pela placa (não há d3d11va); rever quando o VAAPI ler
+        args = sem_decodificacao_da_placa(args)
     proibidos = [a for a in args if str(a) in CODIFICADORES_CPU]
     # regra do estúdio: vídeo só no codificador da placa (AMF ou NVENC); processador só com permissão da pessoa. A exceção é
-    # o modo PC fraco sem chip de vídeo: o gravador do processador, limitado (o último da escada, 11/12)
-    if proibidos and not (ligado() and all(a in (PROCESSADOR["h264"], PROCESSADOR["hevc"]) for a in proibidos)):
+    # o modo PC fraco sem chip de vídeo: o gravador do processador, limitado (o último da escada, 11/12). No Linux, a segunda
+    # exceção é a gravada pelo instalador ("codificador_linux": "cpu" = a placa não tem caminho de hardware nesta versão).
+    from .config import cfg
+    permitido_cpu = os.name != "nt" and cfg().get("codificador_linux") == "cpu"
+    if proibidos and not permitido_cpu and not (ligado() and all(a in (PROCESSADOR["h264"], PROCESSADOR["hevc"]) for a in proibidos)):
         raise ErroGPU(f"codificador de processador {proibidos} bloqueado: use o da placa (util.codificador) ou peça permissão ao dono")
 
     def _exec(lista):
@@ -132,6 +148,8 @@ def ffmpeg_curto(cmd: list, prazo: float = 120, check: bool = False) -> subproce
     registro, e volta código -1 (ou o erro, com check). Falha com a decodificação da placa: repete uma vez sem ela, com
     linha no registro (prazo estourado não repete: dobraria a espera)."""
     from .util import log
+    if os.name != "nt":  # o mesmo do run_ffmpeg: sem isto cada comando gastava uma tentativa que falha
+        cmd = sem_decodificacao_da_placa(cmd)
 
     def rodar(lista):
         try:

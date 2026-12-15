@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 from ..motion import motion_estilos
-from ..util import RAIZ, duracao_midia, ffmpeg_exe
+from ..util import RAIZ, duracao_midia, ffmpeg_exe, leitura_pela_placa
 
 PASTA = RAIZ / "cache" / "capas_motion"
 
@@ -39,7 +39,7 @@ def capa(e: dict) -> Path | None:
         PASTA.mkdir(parents=True, exist_ok=True)
         t = max(0.0, (duracao_midia(d) or 3.0) * 0.6)
         # um quadro só, decodificado na placa de vídeo (d3d11va); feito uma vez por modelo
-        subprocess.run([ffmpeg_exe(), "-v", "error", "-y", "-hwaccel", "d3d11va", "-ss", f"{t:.2f}", "-i", str(d), "-frames:v", "1",
+        subprocess.run([ffmpeg_exe(), "-v", "error", "-y", *leitura_pela_placa(), "-ss", f"{t:.2f}", "-i", str(d), "-frames:v", "1",
                         "-vf", "scale=640:-2", "-q:v", "3", str(arq)], capture_output=True, timeout=60)
     return arq if arq.exists() else None
 

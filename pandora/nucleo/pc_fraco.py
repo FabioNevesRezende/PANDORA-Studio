@@ -99,9 +99,9 @@ def _grava(cod: str, args: tuple) -> bool:
 
 
 def _args(g: dict, codec: str = "h264") -> list[str]:
-    from .util import PLACAS
+    from .util import placas_de
     if g.get("placa"):
-        return list(PLACAS[g["placa"]]["args"])
+        return list(placas_de()[g["placa"]]["args"])  # AMF/NVENC no Windows; VAAPI/AV1 e NVENC no Linux (porte)
     if g is PROCESSADOR:
         return ["-preset", "veryfast", "-threads", str(limites()[1])]
     return [*g.get("args", []), *(g.get("perfil", []) if codec == "h264" else [])]  # o perfil High é só do H.264

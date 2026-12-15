@@ -22,13 +22,14 @@ import time
 from pathlib import Path
 
 from .config import cfg
-from .util import (PLACAS, RAIZ, RUNTIME, TravaGPU, _placas_windows, ffmpeg_exe, gravar_json, hsa_override,
-                   ler_json, placa)
+from .util import (RAIZ, RUNTIME, TravaGPU, ffmpeg_exe, gravar_json, hsa_override,
+                   ler_json, placa, placas, placas_de)
 
 SEM_CODIFICADOR = 4  # código de saída: o codificador da placa não gravou; o instalador liga o modo PC fraco
 PRESETS_NVENC = ("p7", "p5", "p4")  # do melhor para o mais rápido (padrão da NVIDIA para qualidade: p5 + tune hq)
 FPS_MINIMO = 120  # 4x o tempo real em 1080p30: abaixo disso o codificador vira o gargalo do render
-PYS = {"placa": RUNTIME / "venv_gpu" / "Scripts" / "python.exe", "voz": RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"}
+_EXE = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+PYS = {"placa": RUNTIME.joinpath("venv_gpu", *_EXE), "voz": RUNTIME.joinpath("venv_omnivoice", *_EXE)}
 TESTE_TORCH = ("import torch,json;ok=torch.cuda.is_available();l,t=torch.cuda.mem_get_info() if ok else (0,0);"
                "print(json.dumps({'torch':torch.__version__,'cuda':torch.version.cuda,'hip':getattr(torch.version,'hip',None),"
                "'gpu':ok,'nome':torch.cuda.get_device_name(0) if ok else None,'livre_gb':round(l/2**30,1),'total_gb':round(t/2**30,1)}))")
@@ -69,7 +70,7 @@ def verificar() -> dict:
     from .pc_fraco import ligado
     p = placa()
     sem = "o modo PC fraco grava o vídeo sem ela, bem mais devagar" if not p and ligado() else "o PANDORA não roda o trabalho pesado"
-    itens: dict = {"placa": {"ok": bool(p), "valor": PLACAS[p]["nome"] if p else None, "windows": list(_placas_windows()),
+    itens: dict = {"placa": {"ok": bool(p), "valor": placas_de()[p]["nome"] if p else None, "windows": list(placas()),
                              "aviso": None if p else f"nenhuma AMD Radeon ou NVIDIA compatível: {sem}"}}
     if p == "nvidia":
         d = driver_nvidia()
@@ -91,7 +92,7 @@ def verificar() -> dict:
                             "aviso": None if r.get("dml") else
                             "sem DirectML (runtime/ort_dml): o vídeo sai sem a proteção das cabeças; rode o instalador de novo"}
     if p:
-        enc = PLACAS[p]["h264"]
+        enc = placas_de()[p]["h264"]
         _, s = _rodar([ffmpeg_exe(), "-hide_banner", "-encoders"], 30)
         itens["codificador"] = {"ok": enc in s, "valor": enc, "aviso": None if enc in s else f"o FFmpeg não tem {enc}"}
     pg = cfg().get("perfil_gpu") or {}
@@ -118,10 +119,11 @@ def _medir_preset(preset: str, segundos: int = 4) -> float | None:
 
 def _testar_3_quadros(p: str) -> dict:
     """Codifica 3 quadros no codificador da placa (sem trocar de codificador nem cair no processador)."""
+    pl = placas_de()[p]  # a tabela deste sistema: no Linux o VAAPI pede o dispositivo antes do -c:v ("pre")
     cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30",
-           "-frames:v", "3", "-c:v", PLACAS[p]["h264"], *PLACAS[p]["args"], "-f", "null", "-"]
+           "-frames:v", "3", *pl.get("pre", []), "-c:v", pl["h264"], *pl["args"], "-f", "null", "-"]
     c, s = _rodar(cmd, 60)
-    return {"ok": c == 0, "codificador": PLACAS[p]["h264"], "erro": None if c == 0 else s.strip()[-400:]}
+    return {"ok": c == 0, "codificador": pl["h264"], "erro": None if c == 0 else s.strip()[-400:]}
 
 
 def escolher_preset(medidas: dict[str, float | None]) -> str:
@@ -139,7 +141,7 @@ def otimizar() -> dict:
     if not p:
         raise SystemExit(v["itens"]["placa"]["aviso"])
     if p == "amd":  # caminho conhecido (medido na RX 7600): sem teste
-        perfil = {"placa": "amd", "args": PLACAS["amd"]["args"], "hsa_override": hsa_override(), "medido": "mapa da RX 7600 (06/11); nesta placa só o teste de 3 quadros"}
+        perfil = {"placa": "amd", "args": placas_de()["amd"]["args"], "hsa_override": hsa_override(), "medido": "mapa da RX 7600 (06/11); nesta placa só o teste de 3 quadros"}
         with TravaGPU("ajuste da placa: testar o AMF"):
             perfil["teste_3_quadros"] = _testar_3_quadros("amd")
     else:

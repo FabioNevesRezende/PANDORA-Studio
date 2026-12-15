@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import os
 import threading
 import time
 import urllib.parse
@@ -260,6 +261,22 @@ SITES_NAV = {"chatgpt": "https://chatgpt.com/", "flow": "https://flow.google.com
 
 
 def _navegador() -> str:
+    """O Chromium que abre o ChatGPT/Flow e guarda a sessão do perfil do PANDORA. No Linux, os mesmos
+    navegadores pelo PATH (o do config pode ser um caminho); a automação é Chromium (Playwright), por isso
+    o Firefox não serve aqui — o estúdio em si abre em qualquer navegador."""
+    if os.name != "nt":
+        import shutil
+        for n in (cfg().get("navegador_ia"), "brave", "brave-browser-stable", "brave-browser", "chromium-browser",
+                  "chromium", "google-chrome-stable", "google-chrome", "microsoft-edge"):
+            if not n:
+                continue
+            if os.path.dirname(n):
+                if Path(n).exists():
+                    return n
+            elif w := shutil.which(n):
+                return w
+        raise RuntimeError("Navegador para ChatGPT/Flow não encontrado: instale o Brave, o Chrome, o Chromium ou o Edge "
+                           "(ou configure 'navegador_ia' em config.json com o caminho do Chromium que você usa)")
     for n in (cfg().get("navegador_ia"), r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
               r"C:\Program Files\Google\Chrome\Application\chrome.exe",
               r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"):
@@ -273,18 +290,40 @@ def _navegador() -> str:
 
 
 def nome_navegador(exe: str) -> str:
-    return {"brave": "Brave", "chrome": "Chrome", "msedge": "Edge"}.get(Path(exe).stem.lower(), Path(exe).stem)
+    s = Path(exe).stem.lower()
+    nome = {"brave": "Brave", "brave-browser-stable": "Brave", "brave-browser": "Brave", "chrome": "Chrome",
+            "google-chrome-stable": "Chrome", "google-chrome": "Chrome", "msedge": "Edge", "microsoft-edge": "Edge",
+            "chromium": "Chromium", "chromium-browser": "Chromium"}
+    return nome.get(s, Path(exe).stem)
 
 
 def comando_login(navegador: str, perfil, provedor: str) -> list[str]:
     """O login abre o navegador como programa comum, sem automação nenhuma: o Google recusa conta em navegador automatizado
-    (achado 1.1 da Beta 2). Mesmo perfil das gerações, que depois reaproveitam a sessão."""
-    return [navegador, f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check", SITES_NAV[provedor]]
+    (achado 1.1 da Beta 2). Mesmo perfil das gerações, que depois reaproveitam a sessão.
+    No Linux, `--password-store=basic`: o Playwright (que reabre este perfil na automação) força a loja básica — se o login
+    gravasse os cookies com a loja do portal de segredos do KDE/GNOME, a automação não descriptografaria e a sessão sumiria
+    entre uma coisa e outra (medido no Fedora/KDE, 13/12). No Windows a bandeira é ignorada pelo Chromium: nada muda."""
+    return [navegador, f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check",
+            *(["--password-store=basic"] if os.name != "nt" else []), SITES_NAV[provedor]]
 
 
 def perfil_em_uso(perfil) -> bool:
     """Navegador aberto com o perfil do PANDORA (a janela de login ainda aberta, ou o Edge/Brave ainda rodando depois de
-    fechar): o navegador segura o arquivo lockfile do perfil, e ninguém mais consegue abri-lo."""
+    fechar): o navegador segura o arquivo trava do perfil, e ninguém mais consegue abri-lo.
+    No Windows a trava é lockfile (abrir para escrever falha). No Linux são os Singleton* do Chromium: o
+    SingletonLock é um atalho "máquina-PID" — se o PID não existe mais, é lixo de queda de luz e o perfil está livre."""
+    if os.name != "nt":
+        single = Path(perfil) / "SingletonLock"
+        if not single.is_symlink():
+            return False  # sem trava (o atalho existe até quando pendente: exists() seguiria o alvo, que não é arquivo)
+        try:  # o alvo é "máquina-PID" (medido no Brave); readlink() devolve Path: vira str antes do split
+            partes = str(single.readlink()).split("-")
+        except (OSError, ValueError):
+            partes = []
+        if not partes or not partes[-1].isdigit():
+            return True  # trava de formato estranho: assume ocupada, o navegador diz o que é se for aberta de novo
+        import psutil
+        return psutil.pid_exists(int(partes[-1]))  # PID morto = lixo de queda de luz: o perfil está livre
     trava = Path(perfil) / "lockfile"
     if not trava.exists():
         return False

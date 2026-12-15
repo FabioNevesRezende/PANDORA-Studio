@@ -8,6 +8,7 @@ align_corners=False; w x h é o tamanho do vídeo e ws x hs o da foto preparada;
 from __future__ import annotations
 
 import math
+import os
 from bisect import bisect_right
 from typing import Callable, Iterable, Sequence
 
@@ -227,7 +228,7 @@ def argumentos_video(ffmpeg: str, arquivo: str, inicio: float, arq_grafo: str, n
                      vinheta: str | None = None, w: int = 0, h: int = 0, threads: int = 2) -> list[str]:
     """Como `argumentos`, lendo o vídeo `arquivo` a partir de `inicio` s, repetido se for mais curto que a cena, com as mesmas
     opções de entrada do render de hoje (a decodificação pela placa cai sozinha para o processador se ela recusar)."""
-    entrada = ["-hwaccel", "d3d11va", "-stream_loop", "-1", "-ss", f"{inicio:.3f}", "-i", arquivo]
+    entrada = [*(["-hwaccel", "d3d11va"] if os.name == "nt" else []), "-stream_loop", "-1", "-ss", f"{inicio:.3f}", "-i", arquivo]
     return _linha(ffmpeg, entrada, arq_grafo, n, vinheta, w, h, fps, threads)
 
 

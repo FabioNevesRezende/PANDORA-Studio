@@ -88,6 +88,7 @@ As 10 vozes prontas (`pacotes/vozes-prontas.zip`) são amostras do conjunto de g
 | requests, pillow, numpy, psutil, soundfile, pyloudnorm, num2words, yt-dlp | Apache/MIT/BSD/HPND/Unlicense | pypi.org |
 | GSAP 3.14.2 e plugins (só na gratuita: a paga já traz) | GSAP Standard No Charge License (ver `licencas/GSAP.md`) | npmjs.com/package/gsap |
 | edge-tts e aiohttp (voz Edge TTS: fala com o serviço de voz da Microsoft, usado sem contrato; pode mudar ou sair do ar) | LGPL-3.0 (edge-tts) · Apache-2.0 (aiohttp) | pypi.org/project/edge-tts |
+| No Linux (em validação): Python 3.12 do python-build-standalone, no lugar do pacote do NuGet, e PyTorch com ROCm 7.0 ou CUDA 12.8/12.6; o resto é igual ao Windows | MPL-2.0 (scripts do python-build-standalone) · PSF-2.0 (Python) · BSD-3-Clause (PyTorch) | github.com/astral-sh/python-build-standalone · download.pytorch.org |
 
 ## Avisos
 

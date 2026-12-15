@@ -21,7 +21,10 @@ from ...util import MODELOS_HUB, PROGRAMA, RAIZ, RUNTIME, TRAVA_GPU, exigir_plac
 
 URL = "http://127.0.0.1:17495"
 MOTOR_DIR = PROGRAMA / "omnivoice_motor"
-PYTHON_PADRAO = RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"  # Python 3.12 + torch ROCm já testado na RX 7600
+if os.name == "nt":
+    PYTHON_PADRAO = RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"  # Python 3.12 + torch ROCm já testado na RX 7600
+else:  # Linux: o venv da voz mora em bin/ (o instalador de cada sistema cria o seu)
+    PYTHON_PADRAO = RUNTIME / "venv_omnivoice" / "bin" / "python"
 
 
 def python_motor() -> Path:
@@ -155,8 +158,11 @@ def _abrir_servico() -> None:
     registro.parent.mkdir(parents=True, exist_ok=True)
     with open(registro, "ab") as saida:  # sem console: a saída vai para o registro (sem isso o serviço trava ao subir)
         # caminho verdadeiro do Python (sem passar por atalho de pasta): o motor fica ligado por horas e serve todas as
-        # cópias do PANDORA; aberto por um atalho que depois some, ele não abria mais o trabalhador da placa (11/11)
-        subprocess.Popen([str(python_motor().resolve()), str(MOTOR_DIR / "omnivoice_service.py")], cwd=str(MOTOR_DIR), env=env,
+        # cópias do PANDORA; aberto por um atalho que depois some, ele não abria mais o trabalhador da placa (11/11).
+        # No Linux, NÃO resolva o symlink: o venv é detectado pelo caminho do atalho bin/python, e resolveria para o
+        # Python base (sem os pacotes do venv). No Windows o exe não é atalho: o resolve continua como está.
+        exe = python_motor()
+        subprocess.Popen([str(exe.resolve() if os.name == "nt" else Path(os.path.abspath(exe))), str(MOTOR_DIR / "omnivoice_service.py")], cwd=str(MOTOR_DIR), env=env,
                          stdin=subprocess.DEVNULL, stdout=saida, stderr=subprocess.STDOUT, close_fds=True,
                          creationflags=(0x00000008 | 0x08000000) if os.name == "nt" else 0)  # separado e sem janela
     log("  ligando o motor OmniVoice do PANDORA")

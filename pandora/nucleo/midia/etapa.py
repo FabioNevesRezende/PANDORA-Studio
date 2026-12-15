@@ -18,7 +18,7 @@ from ..estilos import estilo
 from ..llm import ErroLLM, perguntar
 from pathlib import Path
 from .usados import do_estudio, norm as norm_prompt, recentes, reciclada, registrar as registrar_usados, video_de
-from ..util import gravar_json, info_video, ler_json, log, sha
+from ..util import gravar_json, info_video, leitura_pela_placa, ler_json, log, sha
 from . import bancos, julgamento, geografia, geracao, reuso, teto_flow
 from .baixar import baixar_arquivo  # noqa: F401  mora lá desde 11/12 (teto de linhas deste arquivo)
 from .texto_seguido import quebrar_texto_seguido  # noqa: F401  idem
@@ -221,7 +221,7 @@ def _conferir_trecho(arq, esc: dict, cena: dict, pasta, p) -> None:
     if not (cfg()["juiz_visual"] and cfg().get("juiz_gpu", True)):
         return
     q = pasta / "quadro_do_trecho.jpg"
-    r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-hwaccel", "d3d11va",
+    r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", *leitura_pela_placa(),
                         "-ss", f"{(duracao_midia(arq) or 0) / 2:.2f}", "-i", str(arq), "-frames:v", "1", "-q:v", "2", str(q)],
                        capture_output=True, timeout=60)
     if r.returncode != 0 or not q.exists():

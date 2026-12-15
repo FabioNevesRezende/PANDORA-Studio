@@ -66,7 +66,8 @@ def _conferido(c: str | None, nome: str) -> str | None:
 
 
 def _exe() -> str:
-    """O Claude Code oficial: config, pastas padrão, PATH atualizado do Windows ou npm; nunca o de dentro do app desktop."""
+    """O Claude Code oficial: config, pastas padrão, PATH atualizado do Windows (ou o do sistema, no Linux) ou npm;
+    nunca o de dentro do app desktop (a descoberta mora em ia_aplicativos.claude_candidato, com o porte Linux)."""
     c = ia_aplicativos.claude_candidato(cfg().get("claude_exe"))
     if not _conferido(c, "Claude Code"):
         raise ErroAusente(CLAUDE_SO_DO_APP if claude_do_app() else
@@ -93,7 +94,8 @@ OPENCODE_PADRAO = "opencode/deepseek-v4.1-flash-free"  # DeepSeek grátis do pr�
 
 
 def _opencode_candidatos() -> list[Path]:
-    """Onde o OpenCode Desktop põe o motor CLI (opencode-cli.exe); nunca o app GUI OpenCode.exe."""
+    """Onde o OpenCode põe o motor CLI: as pastas do Desktop no Windows, o ~/.opencode/bin (instalador oficial de Linux)
+    e o PATH; nunca o app GUI. A lista completa mora em ia_aplicativos.opencode_candidatos (com o porte Linux)."""
     return ia_aplicativos.opencode_candidatos()
 
 

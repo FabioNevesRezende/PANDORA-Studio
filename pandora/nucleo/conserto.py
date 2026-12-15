@@ -92,15 +92,21 @@ def faltando() -> list[str]:
     """O que o instalador põe e não está aqui. Sem placa dentro do mínimo ele instala o modo PC fraco (sem a voz local)."""
     from .pc_fraco import ligado
     from .requisitos import placa_ok
-    partes = {"o Python do PANDORA": "runtime/python312/python.exe", "o Node (motor das animações)": "runtime/node/node.exe",
-              "o navegador sem janela (motor das animações)": "runtime/ms-playwright",
-              "os pacotes do motor das animações": "motor_html/node_modules",
-              "a biblioteca de animação dos estilos": "motion_pacotes/_vendor/gsap.min.js"}
+    if os.name == "nt":
+        partes = {"o Python do PANDORA": "runtime/python312/python.exe", "o Node (motor das animações)": "runtime/node/node.exe"}
+        py_gpu, py_voz = "runtime/venv_gpu/Scripts/python.exe", "runtime/venv_omnivoice/Scripts/python.exe"
+    else:  # Linux: os executáveis moram em bin/ e o Node pode ser o do sistema (o instalador usa o 22 do sistema)
+        partes = {"o Python do PANDORA": "runtime/python312/bin/python3"}
+        partes["o Node (motor das animações)"] = "runtime/node/bin/node"
+        py_gpu, py_voz = "runtime/venv_gpu/bin/python", "runtime/venv_omnivoice/bin/python"
+    partes.update({"o navegador sem janela (motor das animações)": "runtime/ms-playwright",
+                   "os pacotes do motor das animações": "motor_html/node_modules",
+                   "a biblioteca de animação dos estilos": "motion_pacotes/_vendor/gsap.min.js"})
     if placa_ok() or ligado():  # no modo PC fraco o mesmo ambiente calcula no processador
-        partes["o ambiente da placa de vídeo"] = "runtime/venv_gpu/Scripts/python.exe"
+        partes["o ambiente da placa de vídeo"] = py_gpu
     if placa_ok():
-        partes["o ambiente da voz"] = "runtime/venv_omnivoice/Scripts/python.exe"
-    falta = [nome for nome, rel in partes.items() if not _existe(rel)]
+        partes["o ambiente da voz"] = py_voz
+    falta = [nome for nome, rel in partes.items() if not (_existe(rel) or (os.name != "nt" and rel.endswith("node") and shutil.which("node")))]
     try:
         from .util import ffmpeg_exe
         ok = Path(ffmpeg_exe()).is_file()
@@ -198,6 +204,9 @@ def _instalar_claude() -> dict:
 def _reparar_instalacao() -> dict:
     """INSTALAR_PANDORA.bat numa janela visível que espera ESTE servidor fechar: o instalador não troca programa em uso. Quem
     chama (rotas_conserto) fecha o servidor logo depois de responder."""
+    if os.name != "nt":
+        return {"ok": False, "msg": "O reparo pelo INSTALAR_PANDORA.bat é do Windows. Nesta instalação de Linux, rode "
+                                    "INSTALAR_PANDORA_LINUX.sh de novo na pasta do PANDORA (ele atualiza sem mexer nos seus dados)."}
     bat = PROGRAMA / "INSTALAR_PANDORA.bat"
     if not bat.is_file():
         return {"ok": False, "msg": "Não achei o INSTALAR_PANDORA.bat na pasta do PANDORA. Baixe a pasta de novo no GitHub."}

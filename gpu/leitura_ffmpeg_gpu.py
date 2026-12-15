@@ -10,6 +10,10 @@ import re
 import subprocess
 import tempfile
 
+# leitura do vídeo pela placa: d3d11va no Windows; fora dele, nada ainda (o VAAPI do Linux só entra depois de validado
+# na distribuição; sem acelerar, o FFmpeg lê no processador: os vídeos da cena são curtos)
+HWACCEL = ["-hwaccel", "d3d11va"] if os.name == "nt" else []
+
 
 def tamanho_video(ffmpeg: str, caminho: str) -> tuple[int, int] | None:
     """Largura e altura do vídeo, arredondadas para par (o NV12 pede); None se o FFmpeg não achou a imagem."""

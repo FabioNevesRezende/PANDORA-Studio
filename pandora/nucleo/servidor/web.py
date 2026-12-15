@@ -1827,7 +1827,10 @@ def _post_editar_cena(h, partes, dados, f):
 
 def _post_abrir_temp(h, partes, dados):
     pasta = h._projeto(partes[2])
-    os.startfile(str(pasta_temp_imagens(pasta.name)))
+    from ..util import abrir_pasta
+    if not abrir_pasta(pasta_temp_imagens(pasta.name)):
+        h._erro("Nenhum gerenciador de arquivos encontrado (sem xdg-open).", 500)
+        return
     h._json({"ok": True})
 
 
@@ -1861,7 +1864,10 @@ def _post_ritmo(h, partes, dados):  # prévia: normaliza e devolve avisos de com
 
 def _post_abrir_pasta(h, partes, dados):
     pasta = h._projeto(dados.get("nome", "")) / "saida"
-    os.startfile(str(pasta)) if pasta.exists() else None
+    from ..util import abrir_pasta
+    if pasta.exists() and not abrir_pasta(pasta):
+        h._erro("Nenhum gerenciador de arquivos encontrado (sem xdg-open).", 500)
+        return
     h._json({"ok": pasta.exists()})
 
 
@@ -1906,14 +1912,17 @@ _ROTAS_POST = [
 
 
 def pasta_downloads() -> Path:
-    """Pasta Downloads real do Windows (pode ter sido movida para outro disco)."""
+    """Pasta Downloads real do usuário (pode ter sido movida): no Windows, pelo registro; no Linux, pelo xdg-user-dirs."""
     if cfg().get("pasta_downloads"):
         return Path(cfg()["pasta_downloads"])
+    if os.name != "nt":
+        from ..sistema import pasta_downloads_linux
+        return pasta_downloads_linux()
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") as k:
             return Path(winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
-    except OSError:
+    except (ImportError, OSError):
         return Path.home() / "Downloads"
 
 
@@ -1962,12 +1971,29 @@ def tamanho_da_janela(largura_tela: int, altura_tela: int) -> tuple[int, int]:
     return max(800, min(1500, largura_tela - 40)), max(600, min(1080, altura_tela - 80))
 
 
+def _candidatos_janela() -> list[str]:
+    """Chromiums que abrem modo aplicativo. No Windows, o do config e os caminhos de instalação de sempre;
+    no Linux, os mesmos navegadores pelo PATH (o do config pode ser um caminho)."""
+    if os.name != "nt":
+        achados = []
+        for n in (cfg().get("janela_navegador"), "brave", "chromium-browser", "chromium",
+                  "google-chrome-stable", "google-chrome", "microsoft-edge"):
+            if not n:
+                continue
+            if os.path.dirname(n):  # caminho do config ("janela_navegador")
+                if Path(n).is_file():
+                    achados.append(n)
+            elif shutil.which(n):
+                achados.append(shutil.which(n))
+        return achados
+    return [cfg().get("janela_navegador"), os.path.join(os.environ.get("LOCALAPPDATA", ""),
+            r"BraveSoftware\Brave-Browser\Application\brave.exe"), *NAVEGADORES_APP]
+
+
 def abrir_janela(url: str) -> None:
     """Janela própria do PANDORA: modo aplicativo do Chromium (sem barra de endereço nem abas), com perfil separado
     para não se misturar com o navegador do dia a dia. Sem nenhum Chromium instalado, abre no navegador padrão."""
-    candidatos = [cfg().get("janela_navegador"), os.path.join(os.environ.get("LOCALAPPDATA", ""),
-                  r"BraveSoftware\Brave-Browser\Application\brave.exe"), *NAVEGADORES_APP]
-    exe = next((c for c in candidatos if c and Path(c).is_file()), None)
+    exe = next((c for c in _candidatos_janela() if c and Path(c).is_file()), None)
     if not exe:
         webbrowser.open(url)
         return
