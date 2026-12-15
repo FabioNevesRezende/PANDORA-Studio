@@ -193,8 +193,9 @@ def idioma_da_voz(entrada: dict | None) -> str:
     """O idioma em que a narração do projeto sai (o da voz; senão, o do projeto). Sem projeto, automático ou idioma que o
     programa não sabe nomear: português, como a lista sempre foi."""
     from .idioma_tela import codigo
+    from .voz.idioma_fala import do_roteiro  # o idioma da fala: a tabela da tela só conhece 8 e mostrava vozes de português para o resto
     e = entrada or {}
-    cod = str((e.get("voz_cfg") or {}).get("idioma") or codigo(e)).lower().split("-")[0]
+    cod = str((e.get("voz_cfg") or {}).get("idioma") or do_roteiro(e) or codigo(e)).lower().split("-")[0]
     return "pt" if cod in ("", "auto", "xx") else cod
 
 

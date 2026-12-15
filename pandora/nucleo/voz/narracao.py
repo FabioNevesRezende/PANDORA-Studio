@@ -650,6 +650,9 @@ def _voz_vozlab(e, fala, bruto) -> dict:
         perfil = garantir_padrao()
     if precisa_perfil and not perfil:
         raise RuntimeError("VOZLAB_SEM_PERFIL: nenhuma voz escolhida. Escolha uma voz na tela de Voz e produza de novo.")
+    # projeto em outro idioma que não passou pela etapa Voz: a fala segue o idioma do projeto (e entra na chave das partes)
+    if not vc.get("idioma") and (e.get("idioma_voz") or "pt") != "pt":
+        vc = {**vc, "idioma": e["idioma_voz"]}
     with TravaGPU(f"narração {motor_vozlab}"):  # o OmniVoice também ocupa a GPU
         gerar = ((lambda t, d: _omnivoice_gerar(t, d, perfil, vc)) if usa_omni
                  else (lambda t, d: _vozlab_gerar(t, d, perfil)))
@@ -735,7 +738,8 @@ def etapa_voz(p) -> str:
     texto = roteiro["texto"]
     e = p.entrada
     from ..idioma_tela import codigo
-    idioma = (e.get("voz_cfg") or {}).get("idioma") or codigo(e)
+    from .idioma_fala import do_roteiro, exigir_idioma  # sem voz configurada vale o idioma do roteiro: o da tela só conhece 8 e o resto saía em português
+    idioma = (e.get("voz_cfg") or {}).get("idioma") or do_roteiro(e, texto) or codigo(e)
     fala = texto_para_voz(texto, idioma, roteiro.get("leituras"))
     bruto = p.caminho("audio", "narracao_bruta.wav")
     final = p.caminho("audio", "narracao.wav")
@@ -744,6 +748,7 @@ def etapa_voz(p) -> str:
         run_ffmpeg(["-i", e["audio_importado"], "-c:a", "pcm_s16le", str(bruto)])  # só decodifica
         info = {"provedor": "importado", "arquivo": e["audio_importado"]}
     else:
+        exigir_idioma(e, texto, idioma)  # roteiro em outra língua com o projeto em português: para antes de gastar a narração
         motor = e.get("voz") or cfg().get("voz_motor") or "vozlab"  # o projeto escolhe; sem escolha, o padrão das Configurações
         from ..pc_fraco import ligado as _pc_fraco_ligado
         sem_gemini = motor == "gemini_tts" and not cfg().get("gemini_chave")
@@ -776,7 +781,7 @@ def etapa_voz(p) -> str:
     gravar_json(p.caminho("audio", "historico.json"), hist[-30:])
     gravar_json(p.caminho("audio", "voz.json"), info)
     from ..producao.roteiro import registrar_ritmo_voz
-    if ((e.get("voz_cfg") or {}).get("idioma") or "pt") == "pt" and info.get("provedor") not in ("elevenlabs", "google_tts", "gemini_tts", "epidemic_sound"):  # a voz da conta não é a da biblioteca  # versão em outro idioma não mexe na medida do português
+    if idioma == "pt" and info.get("provedor") not in ("elevenlabs", "google_tts", "gemini_tts", "epidemic_sound"):  # a voz da conta não é a da biblioteca  # versão em outro idioma não mexe na medida do português
         registrar_ritmo_voz(e, len(texto), info["duracao"])  # calibra os "minutos" do roteiro pela velocidade real da voz
     from ..pc_fraco import ligado
     log(f"  narração: {info['duracao']:.1f}s via {info['provedor']} | {m['lufs_antes']} → {m['lufs_depois']} LUFS | "

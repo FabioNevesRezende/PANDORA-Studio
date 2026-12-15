@@ -4,6 +4,28 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.1.1
+- Idioma do vídeo: o campo agora é uma lista de verdade, com 25 opções e "Outro idioma (digitar)". Antes era uma
+  caixa de texto que já vinha com "Português (Brasil)" e por isso só mostrava essa sugestão: parecia que o PANDORA só
+  fazia vídeo em português. O roteiro, a voz e a legenda saem no idioma escolhido.
+- A voz fala o idioma escolhido em toda a lista. Antes, fora de 8 idiomas (português, inglês, espanhol, francês,
+  polonês, japonês, chinês e coreano), a voz local, a do Edge TTS e a do Gemini liam o texto como português quando o
+  projeto ia direto para a produção, sem passar pela etapa Voz. No Edge TTS a voz escolhida é a do país do idioma
+  (alemão da Alemanha, holandês da Holanda), e o norueguês passou a ter voz. A transcrição que marca os tempos da
+  legenda também ouve no idioma escolhido.
+- Roteiro em outra língua com o projeto em Português (Brasil): o PANDORA para antes de narrar e manda escolher o
+  idioma na etapa Ideia. Antes ele narrava o vídeo inteiro lendo como português e só então dizia que 98% das palavras
+  do roteiro não foram ouvidas.
+- Narração pronta em outra língua: se você envia o seu áudio, o roteiro não está em português e o projeto ficou em
+  Português (Brasil), a transcrição descobre o idioma do áudio sozinha e o projeto avisa para escolher o idioma.
+- Idioma que o PANDORA não reconhece não é mais aceito calado: em "Outro idioma" vale o código de duas letras (por
+  exemplo, "ca" para catalão), e a tela avisa quando o que foi digitado não serve.
+- Etapa Voz: as vozes do idioma do projeto voltam a aparecer primeiro na lista, e a lista do Epidemic mostra as vozes
+  do idioma escolhido (fora daqueles 8 idiomas, mostrava as de português).
+- O que ainda não tem: árabe, hebraico, hindi, persa, tailandês e vietnamita ficaram fora da lista, porque a legenda
+  ainda não escreve as letras deles. Os textos fixos da tela (como "Número 7" nas listas) só existem em alguns
+  idiomas; nos outros, saem em inglês.
+
 ## 1.1.0
 - O fechamento em 3 dias voltou, agora explicado na tela (isto desfaz a nota da 1.0.11). Um vídeo pronto há 3 dias sem
   o seu OK fecha sozinho: tudo o que está na pasta do projeto fora da pasta saida é apagado de vez, sem Lixeira (a

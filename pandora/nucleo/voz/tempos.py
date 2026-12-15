@@ -257,7 +257,7 @@ def _muda(wav) -> bool | None:
     return bool(a.size == 0 or float(abs(a).max()) < 0.0032)
 
 
-def sem_tempos(taxa: float, ouvidas: list[dict], wav) -> str:
+def sem_tempos(taxa: float, ouvidas: list[dict], wav, outra_lingua: bool = False) -> str:
     """O aviso quando a maior parte do roteiro ficou sem tempo: diz o que aconteceu de fato e onde clicar na tela (nunca
     um comando). Só os casos em que outra voz pode resolver trazem "não corresponde ao roteiro": é o sinal para a
     produção em blocos narrar o bloco de novo uma vez (blocos._voz_e_tempos). Transcrição que não ouve nada num áudio
@@ -271,6 +271,10 @@ def sem_tempos(taxa: float, ouvidas: list[dict], wav) -> str:
         return ("A transcrição não reconheceu nenhuma palavra na narração. Ouça a narração na etapa Voz: se estiver muda "
                 f"ou estranha, clique em Narrar de novo. Se a fala estiver certa, quem falhou foi {quem}: copie o "
                 "relatório em Ajustes › Suporte (Copiar relatório) e mande na comunidade.")
+    if outra_lingua:  # sem "não corresponde ao roteiro": narrar de novo com o projeto em português daria no mesmo
+        return ("O roteiro não parece estar em português, mas o Idioma do vídeo deste projeto está em Português (Brasil), e "
+                f"{taxa:.0%} das palavras do roteiro não foram ouvidas na narração. Abra a etapa Ideia, escolha o idioma do "
+                "roteiro em Idioma do vídeo e depois, na etapa Voz, narre de novo (ou envie a sua narração de novo).")
     amostra = " ".join(str(w.get("t") or "").strip() for w in ouvidas[:15]).strip()
     return (f"A narração não corresponde ao roteiro: {taxa:.0%} das palavras do roteiro não foram ouvidas. A transcrição "
             f'ouviu: "{amostra[:140]}". Isso acontece quando a voz fala outro texto ou outro idioma. Abra a etapa Voz, '
@@ -343,7 +347,13 @@ def etapa_tempos(p) -> str:
     texto = ler_json(p.caminho("roteiro.json"))["texto"]
     voz = ler_json(p.caminho("audio", "voz.json"))
     from ..idioma_tela import codigo  # sem idioma da voz: o do projeto; idioma que o PANDORA não conhece, o Whisper detecta
-    idioma = (p.entrada.get("voz_cfg") or {}).get("idioma") or {"xx": "auto"}.get(c := codigo(p.entrada), c)
+    from .idioma_fala import da_lista, do_roteiro, sem_idioma
+    idioma = (p.entrada.get("voz_cfg") or {}).get("idioma") or da_lista(p.entrada) or {"xx": "auto"}.get(c := codigo(p.entrada), c)
+    outra_lingua = idioma == "pt" and sem_idioma(p.entrada, texto)  # roteiro em outra língua num projeto que ficou em português
+    if outra_lingua and p.entrada.get("audio_importado"):  # narração pronta: a transcrição descobre o idioma que a pessoa gravou
+        idioma = "auto"
+        p.aviso("IDIOMA_NAO_ESCOLHIDO", "O roteiro não parece estar em português e o Idioma do vídeo está em Português (Brasil): a transcrição "
+                "descobre sozinha o idioma da sua narração. Escolha o idioma na etapa Ideia para o resto do vídeo seguir o mesmo idioma.")
     try:
         rec = reconhecer(p.caminho("audio", "narracao.wav"), p.caminho("tempos", "whisper.json"), idioma)
     except Exception as e:  # noqa: BLE001  modo PC fraco sem nenhuma transcrição: os tempos pelas pausas, com aviso
@@ -359,6 +369,9 @@ def etapa_tempos(p) -> str:
                               voz, idioma)
     from ..pc_fraco import ligado
     feito = ler_json(p.caminho("tempos", "whisper.json"), {}) or {}
+    pedido = idioma  # a segunda escuta pede o mesmo que a primeira: no automático, descobre o idioma de novo
+    if idioma == "auto":  # o idioma que a transcrição ouviu vale para alinhar: japonês e chinês sem espaço, números por extenso
+        idioma = do_roteiro({"idioma": feito.get("idioma"), "idioma_escolhido": True}) or "auto"
     if not ligado() and (feito.get("gpu") == "processador" or feito.get("rebaixado")):  # o trabalhador trocou o modelo ou caiu para o processador
         p.aviso("LEGENDA_NO_PROCESSADOR", "A memória da placa de vídeo não deu para o Whisper: os tempos da legenda foram feitos com o modelo pequeno "
                 "e, se preciso, no processador (mais devagar e um pouco menos preciso).")
@@ -370,7 +383,7 @@ def etapa_tempos(p) -> str:
         pal = alinhar(texto, rec, voz["duracao"], idioma)
         if _taxa(pal) > 0.15:  # o Whisper às vezes pula metade de uma janela de 28 s (10/11): ouve de novo
             log(f"  {_taxa(pal):.0%} das palavras sem tempo reconhecido; ouvindo de novo em janelas de {JANELA_CURTA_S:g} s")
-            curto = reconhecer(p.caminho("audio", "narracao.wav"), p.caminho("tempos", "whisper_janela_curta.json"), idioma, JANELA_CURTA_S)
+            curto = reconhecer(p.caminho("audio", "narracao.wav"), p.caminho("tempos", "whisper_janela_curta.json"), pedido, JANELA_CURTA_S)
             pal2 = alinhar(texto, curto, voz["duracao"], idioma)
             rec = rec or curto  # para o aviso: o que a segunda escuta ouviu, se a primeira não ouviu nada
             if _taxa(pal2) < _taxa(pal):
@@ -380,7 +393,7 @@ def etapa_tempos(p) -> str:
     taxa = estimadas / max(1, len(pal))
     if taxa > 0.5:
         gravar_json(p.caminho("tempos", "tempos_rejeitados.json"), {"palavras": pal, "taxa_estimada": taxa})
-        raise RuntimeError(sem_tempos(taxa, rec, p.caminho("audio", "narracao.wav")))
+        raise RuntimeError(sem_tempos(taxa, rec, p.caminho("audio", "narracao.wav"), outra_lingua))
     if taxa > 0.15:
         p.aviso("TEMPOS_FRACOS", f"{taxa:.0%} das palavras tiveram tempo estimado; a narração pode ter "
                 "pulado ou trocado trechos do roteiro. Ouça antes de publicar.")

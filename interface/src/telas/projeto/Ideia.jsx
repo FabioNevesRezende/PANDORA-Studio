@@ -51,7 +51,10 @@ export default function Ideia({ params, config, fila }) {
     if (k === "titulo" && !val) { mudar("titulo", e.titulo || ""); avisar("O tema não pode ficar vazio.", "erro"); return; }
     setOcupado(k);
     try { await configurar(id, { [k]: val }); avisar("Salvo no projeto."); await recarregar(); }
-    catch (er) { avisar(er.message, "erro"); }
+    catch (er) {
+      if (k === "idioma") mudar("idioma", antes);  // idioma recusado: a tela volta a mostrar o que ficou gravado no projeto
+      avisar(er.message, "erro");
+    }
     finally { setOcupado(""); }
   }
 

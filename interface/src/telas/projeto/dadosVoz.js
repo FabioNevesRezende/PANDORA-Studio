@@ -3,6 +3,7 @@
 import { api, enviarArquivo } from "../../api.js";
 import { U, configurar } from "../../projeto.js";
 import { roteiroLiberado } from "./comum.js";
+import { IDIOMAS } from "../vozes/comum.js";
 
 // a voz escolhida: as escolhas da tela (voz_painel) valem antes da configuração da produção (voz_cfg)
 export const vozAtual = e => (e.voz_painel && e.voz_painel.voz_id) || (e.voz_cfg && e.voz_cfg.voz_id) || null;
@@ -54,7 +55,8 @@ export const CONTA = { elevenlabs: ["voz_eleven", "ElevenLabs"], epidemic: ["voz
 // busca sem acento por nome, descrição, idioma e gênero; sem busca, a escolhida, as favoritas e o idioma do projeto vêm primeiro
 export function ordenarVozes(e, vozes, favs, busca, todas) {
   const q = semAcento(busca), escolhida = e.voz === "edge" ? null : vozAtual(e);
-  const lingua = /portugu/i.test(e.idioma || "Português") ? "pt" : semAcento(e.idioma).slice(0, 2);
+  // o nome da lista do projeto ("Inglês") vira o código das vozes ("en"); idioma digitado: as duas primeiras letras
+  const lingua = /portugu/i.test(e.idioma || "Português") ? "pt" : (IDIOMAS.find(([, n]) => n === e.idioma) || [semAcento(e.idioma).slice(0, 2)])[0];
   const daLingua = v => semAcento(v.language).startsWith(lingua) || (/portugu/.test(semAcento(v.description)) && lingua === "pt");
   const palavras = q.split(/\s+/).filter(Boolean);
   const acha = v => { const t = semAcento(`${v.name} ${v.alias || ""} ${v.description || ""} ${v.language || ""}`); return palavras.every(w => t.includes(w)); };

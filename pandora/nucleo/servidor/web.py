@@ -335,6 +335,11 @@ def _campos(d: dict, base: dict | None = None) -> dict:
         from ..idioma_tela import IDIOMA_PADRAO
         # shortcut: o padrão enviado sem mexer conta como não escolhido; quem escolhe português de propósito perde para o áudio
         out["idioma_escolhido"] = out["idioma"].lower() not in ("", IDIOMA_PADRAO.lower())
+        from ..voz.idioma_fala import do_roteiro
+        # nome que a voz não reconhece (sairia lido como português, sem aviso) ou código de 3 letras (a transcrição recusa)
+        if out["idioma_escolhido"] and len(do_roteiro(out) or "") != 2:
+            raise ValueError(f'O PANDORA não reconhece o idioma "{out["idioma"]}". Escolha um idioma da lista ou digite o código '
+                             'dele, com duas letras (por exemplo, "ca" para catalão).')
     if "tipo_video" in d:  # Tipo de vídeo (06/11): a 1ª escolha da criação; os padrões da classe vêm de _padrao_do_tipo
         if d["tipo_video"] not in (None, "", *TIPOS_VIDEO):
             raise ValueError("Tipo de vídeo inválido.")
