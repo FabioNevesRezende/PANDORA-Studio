@@ -157,21 +157,19 @@ def rotulos(idioma: str) -> dict:
     return {k: v[idioma] for k, v in todos.items() if isinstance(v, dict) and v.get(idioma) and v[idioma] != k}
 
 
-FILAS_HTML = 2  # padrão mínimo; `filas_padrao()` escala pela CPU e RAM livre do PC
+FILAS_HTML = 2  # gravações ao mesmo tempo: o render.mjs só grava PANDORA_VAGAS_HTML (padrão 2) de uma vez
 _COR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def filas_padrao() -> int:
-    """Quantos Chrome rodam ao mesmo tempo: `filas_html` na config, ou entre 2 e 4 limitado pelos núcleos e pela RAM livre."""
+    """Quantas gravações ao mesmo tempo: `filas_html` na config (ou 2), nunca acima das vagas do render.mjs e menos com
+    pouca RAM livre. A fila acima das vagas só esperava calada pela vaga, e o prazo de 30 min sem sinal a derrubava (15/12)."""
     from ..config import cfg
-    from .. import pc_fraco, ram_baixa
-    conf = int(cfg().get("filas_html") or 0)
-    if conf > 0:
-        return max(1, min(6, conf))
-    por_cpu = max(FILAS_HTML, min(4, pc_fraco._fisicos() // 2))
+    from .. import ram_baixa
+    vagas = max(1, int(os.environ.get("PANDORA_VAGAS_HTML") or FILAS_HTML))
     livre = ram_baixa.livre_gb()
     por_ram = max(1, int(livre // 2)) if livre else FILAS_HTML
-    return max(1, min(por_cpu, por_ram))
+    return max(1, min(int(cfg().get("filas_html") or FILAS_HTML), vagas, por_ram))
 
 
 def _cena_pronta(c: dict) -> bool:

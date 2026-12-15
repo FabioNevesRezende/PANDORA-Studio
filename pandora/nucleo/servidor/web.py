@@ -104,7 +104,7 @@ def _resumo_seguro(pasta: Path) -> dict:
     except Exception as e:
         from ..util import sem_chaves
         return {"nome": pasta.name, "titulo": pasta.name, "estilo": None, "minutos": None, "criado": "", "estado": "falhou",
-                "etapa_atual": None, "falhou_em": None, "sem_sinal_min": None, "progresso": 0, "video": False, "video_arquivo": None, "modo": None, "arquivado": False, "fechado": None,
+                "etapa_atual": None, "passo_atual": "", "falhou_em": None, "sem_sinal_min": None, "progresso": 0, "video": False, "video_arquivo": None, "modo": None, "arquivado": False, "fechado": None,
                 "pasta": None, "atualizado": "", "ultima_ok": None, "falta": None, "erro": sem_chaves(str(e))[:300], "erro_ia": None, "erro_inicio": None,
                 "pendente_em": None, "pendente_erro": "", "pendente_titulo": "", "chars": None, "voz": None, "estilo_motion": None,
                 "motion_pct": None}

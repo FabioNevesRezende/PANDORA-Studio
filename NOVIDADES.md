@@ -4,6 +4,14 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.11
+- Nada mais é apagado sozinho: a limpeza automática que entrou na 1.0.7 não apagava só o render. Ela fechava todo
+  projeto pronto havia mais de 3 dias e apagava de vez a voz, a mídia baixada e os blocos, deixando só a pasta saida
+  (vídeo final, capa, legendas e roteiro). A limpeza saiu da versão gratuita: um projeto só é fechado quando você clica
+  em "Aprovado e fechar projeto". O que já foi apagado não volta; o vídeo final desses projetos continua na pasta saida.
+- Motion dos estilos: o PANDORA volta a gravar no máximo duas cenas ao mesmo tempo, o que o gravador aguenta. Com mais,
+  as gravações a mais ficavam paradas esperando a vez e, em vídeos longos, podiam ser derrubadas como travadas.
+
 ## 1.0.10
 - Atualizador do Git no Windows: corrigido o erro de permissão da pasta quando o PANDORA foi clonado pelo Codex ou por
   outro usuário do Windows, sem precisar mexer na configuração global do Git.
@@ -41,8 +49,8 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - Voz gratuita na nuvem (Edge TTS): agora liberada na versão gratuita, sem precisar de placa de vídeo nem chave
   de API. Aparece em Conexões (para escolher a voz e o padrão) e na tela Voz do projeto. Depois de atualizar,
   rode INSTALAR_PANDORA.bat uma vez para instalar o pacote leve da voz.
-- Espaço em disco: projetos prontos há mais de 3 dias agora limpam sozinhos os arquivos temporários pesados de
-  render e montagem, mantendo o vídeo final, o roteiro e o áudio guardados.
+- Espaço em disco: projetos prontos há mais de 3 dias passaram a ser fechados sozinhos, ficando só a pasta saida
+  (vídeo final, capa, legendas e roteiro); a voz, a mídia e os blocos eram apagados. Retirado na 1.0.11.
 
 ## 1.0.6
 - Sem depender do Claude: quem usa só o Codex, o Antigravity ou o OpenCode produz no Automático, com a IA que
