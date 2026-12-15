@@ -4,6 +4,14 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.10
+- Atualizador do Git no Windows: corrigido o erro de permissão da pasta quando o PANDORA foi clonado pelo Codex ou por
+  outro usuário do Windows, sem precisar mexer na configuração global do Git.
+- Dois temas na interface: agora você pode alternar com 1 clique no rodapé da barra lateral entre o Tema Clássico
+  (roxo original) e o novo Tema BlackSMK (preto neutro minimalista), mantendo sua escolha salva.
+- Epidemic Sound oficial (opcional): quem tem assinatura da Epidemic Sound pode colar a chave oficial da conta em
+  Conexões para usar voz, músicas e efeitos sonoros da Epidemic direto nos vídeos. Sem chave, tudo continua como antes.
+
 ## 1.0.9
 - Etapa Voz e normalização de áudio: a reamostragem e o ajuste de volume em vídeos longos (10+ minutos) agora rodam em
   blocos leves de precisão simples em vez de uma única operação gigante em precisão dupla, eliminando travamentos e

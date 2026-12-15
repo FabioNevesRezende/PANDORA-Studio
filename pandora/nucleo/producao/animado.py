@@ -406,7 +406,8 @@ def som(p, proj: Path) -> tuple[Path, Path | None]:
             audio = com_musica
         ev = _ponte(proj, "eventos").get("eventos") or {}
         gravar_json(proj / "audio" / "events.json", ev)
-        lista = efeitos_de(ev)
+        from .. import epidemic
+        lista = epidemic.trocar_efeitos(efeitos_de(ev), p.aviso)
         if lista:
             gravar_json(proj / "audio" / "efeitos.json", lista)
             mix = proj / "audio" / "mix.wav"

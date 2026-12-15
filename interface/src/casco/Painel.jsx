@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { Castle, Copy, Eye, House, Layers, LifeBuoy, ListTodo, Mic, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sparkles,SlidersHorizontal, Video, Wrench, Zap } from "lucide-react";
+import { Castle, Copy, Eye, House, Layers, LifeBuoy, ListTodo, Mic, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sparkles, SlidersHorizontal, Sun, Video, Wrench, Zap } from "lucide-react";
 import { api } from "../api.js";
 import { estaFora, foraRespondeu, useFora } from "../dados.js";
 import PainelListas from "./PainelListas.jsx";
@@ -12,6 +12,8 @@ import { hrefDe } from "../rota.js";
 import { lerNavegador } from "../telas/fila/dados.js";
 
 const CHAVE = "pandora.painel";
+const CHAVE_TEMA = "pandora.tema";
+const lerTema = () => { try { return localStorage.getItem(CHAVE_TEMA) === "escuro" ? "escuro" : "classico"; } catch { return "classico"; } };
 const CURVA = [0.2, 0.7, 0.2, 1];
 const MOV = { foco: { x: 3 } };
 const HOVER = { whileHover: "foco", whileFocus: "foco" };
@@ -125,6 +127,14 @@ export default function Painel({ fila, config, rota, movimento }) {
     return () => clearInterval(t);
   }, [gratis]);
   const [atualizacao, setAtualizacao] = useState("");
+  const [tema, setTema] = useState(lerTema);
+  const alternarTema = () => {
+    const proximo = tema === "escuro" ? "classico" : "escuro";
+    setTema(proximo);
+    if (proximo === "escuro") document.documentElement.dataset.tema = "escuro";
+    else delete document.documentElement.dataset.tema;
+    try { localStorage.setItem(CHAVE_TEMA, proximo); } catch {}
+  };
   const buscando = atualizacao === "Buscando no GitHub…";
   const buscarAtualizacao = () => {
     setJeito("inteiro");  // a resposta só aparece com a barra aberta; sem guardar: ao recarregar volta o jeito escolhido
@@ -279,6 +289,11 @@ export default function Painel({ fila, config, rota, movimento }) {
             {atualizacao || VERSAO_CURTA[versao.estado] || versao.msg}
           </p>
         )}
+        <motion.button {...HOVER} type="button" className="menu-item" onClick={alternarTema}
+          title={tema === "escuro" ? "Tema BlackSMK ativo — clique para voltar ao Tema Clássico" : "Tema Clássico ativo — clique para ativar o Tema BlackSMK"}>
+          <Mov>{tema === "escuro" ? <Sun className="ico" /> : <Moon className="ico" />}</Mov>
+          {tema === "escuro" ? "Tema: BlackSMK" : "Tema: Clássico"}
+        </motion.button>
         <motion.a {...HOVER} href={hrefDe("/ajustes")} {...item("/ajustes")} title="Ajustes" data-fn="barra_ajustes">
           <Mov><SlidersHorizontal className="ico" /></Mov>Ajustes
         </motion.a>

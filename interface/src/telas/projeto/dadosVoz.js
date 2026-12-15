@@ -8,15 +8,16 @@ import { roteiroLiberado } from "./comum.js";
 export const vozAtual = e => (e.voz_painel && e.voz_painel.voz_id) || (e.voz_cfg && e.voz_cfg.voz_id) || null;
 // quem narra: o projeto escolhe; sem escolha vale o padrão de Conexões (voz_motor)
 export const motorDe = (e, padrao) => e.voz || padrao || "vozlab";
-export const MOTORES = [["vozlab", "Local · placa de vídeo"], ["gemini_tts", "Gemini · grátis"], ["fish", "Fish Audio · API"], ["elevenlabs", "ElevenLabs · API"], ["google_tts", "Google · API"]];
-export const AVISO_MOTOR = { vozlab: "O OmniVoice da placa vai narrar.", fish: "A Fish Audio vai narrar.", elevenlabs: "A ElevenLabs vai narrar.", google_tts: "A voz do Google vai narrar.", gemini_tts: "A voz do Gemini vai narrar." };
+export const MOTORES = [["vozlab", "Local · placa de vídeo"], ["gemini_tts", "Gemini · grátis"], ["epidemic", "Epidemic · API"], ["fish", "Fish Audio · API"], ["elevenlabs", "ElevenLabs · API"], ["google_tts", "Google · API"]];
+export const AVISO_MOTOR = { vozlab: "O OmniVoice da placa vai narrar.", fish: "A Fish Audio vai narrar.", elevenlabs: "A ElevenLabs vai narrar.", epidemic: "A Epidemic Sound vai narrar.", google_tts: "A voz do Google vai narrar.", gemini_tts: "A voz do Gemini vai narrar." };
 export const notaMotor = m => m === "fish"
   ? "A Fish Audio narra na nuvem com a voz escolhida abaixo (a mesma amostra da biblioteca). Sem chave, sem crédito ou fora do prazo vira pendência; nunca troca de voz sozinho."
   : m === "elevenlabs" ? "A ElevenLabs narra com uma voz da sua conta. Sem chave ou sem crédito vira pendência; nunca troca de voz sozinho."
+  : m === "epidemic" ? "A Epidemic Sound narra com a sua voz ou uma do catálogo. Sem chave ou no limite de uso vira pendência; nunca troca de voz sozinho."
   : m === "google_tts" ? "O Google narra com uma das vozes dele em português do Brasil. Sem chave, sem cobrança ativa ou no limite de uso vira pendência; nunca troca de voz sozinho."
   : m === "gemini_tts" ? "O Gemini narra com uma das vozes prontas do Google, pela chave grátis do Google AI Studio, sem a placa de vídeo. Sem chave ou com a cota do dia no fim vira pendência; nunca troca de voz sozinho."
   : "O OmniVoice narra na sua placa de vídeo, sem internet, com a voz escolhida abaixo. Se a sua placa não roda o motor de voz, escolha uma voz por API acima (a do Gemini é grátis).";
-export const PROVEDOR = { vozlab_omnivoice: "OmniVoice na placa", fish_audio: "Fish Audio (API)", elevenlabs: "ElevenLabs (API)", google_tts: "Google (API)", gemini_tts: "Gemini (API)", edge_tts: "Edge TTS", importado: "áudio importado" };
+export const PROVEDOR = { vozlab_omnivoice: "OmniVoice na placa", fish_audio: "Fish Audio (API)", elevenlabs: "ElevenLabs (API)", google_tts: "Google (API)", epidemic_sound: "Epidemic Sound (API)", gemini_tts: "Gemini (API)", edge_tts: "Edge TTS", importado: "áudio importado" };
 export const blocosDe = texto => String(texto || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
 export const inicial = n => ((String(n || "").match(/[\p{L}\p{N}]/u) || ["?"])[0]).toUpperCase();
 export const amostraDe = id => `/api/vozlab/profiles/${U(id)}/sample-audio`;
@@ -24,6 +25,7 @@ export const amostraDe = id => `/api/vozlab/profiles/${U(id)}/sample-audio`;
 export const NUVEM = {
   fish: ["à Fish Audio", "o custo depende do modelo escolhido em Conexões; o modelo grátis não cobra"],
   elevenlabs: ["à ElevenLabs", "cobrança na sua conta"],
+  epidemic: ["à Epidemic Sound", "usa a sua assinatura, com limite de locuções"],
   google_tts: ["ao Google", "cobrança na sua conta"],
   gemini_tts: ["ao Google (Gemini)", "grátis; no plano grátis o Google usa o texto"],
 };
@@ -43,10 +45,11 @@ export async function carregarVozes() {
   };
 }
 export const carregarEleven = () => api("/api/voz/elevenlabs/vozes");
+export const carregarEpidemic = () => api("/api/voz/epidemic/vozes");
 export const carregarGoogle = () => api("/api/voz/google/vozes");
 export const carregarGemini = () => api("/api/voz/gemini/vozes");
-// vozes da conta (ElevenLabs) ou do serviço (Google, Gemini): o projeto guarda {id, nome} em voz_eleven, voz_google ou voz_gemini
-export const CONTA = { elevenlabs: ["voz_eleven", "ElevenLabs"], google_tts: ["voz_google", "Google"], gemini_tts: ["voz_gemini", "Gemini"] };
+// vozes da conta (ElevenLabs, Epidemic) ou do serviço (Google, Gemini): o projeto guarda {id, nome}
+export const CONTA = { elevenlabs: ["voz_eleven", "ElevenLabs"], epidemic: ["voz_epidemic", "Epidemic"], google_tts: ["voz_google", "Google"], gemini_tts: ["voz_gemini", "Gemini"] };
 
 // busca sem acento por nome, descrição, idioma e gênero; sem busca, a escolhida, as favoritas e o idioma do projeto vêm primeiro
 export function ordenarVozes(e, vozes, favs, busca, todas) {
@@ -67,9 +70,9 @@ export function situacao(p, bib, padrao) {
   const e = p.entrada || {}, motor = motorDe(e, padrao), rt = (p.roteiro && p.roteiro.texto) || "";
   const aprov = roteiroLiberado(p), rodando = p.estado === "rodando", edge = e.voz === "edge", conta = CONTA[motor];
   const atual = vozAtual(e), v = ((bib && bib.vozes) || []).find(x => x.id === atual), vc = conta ? e[conta[0]] || {} : {};
-  const nome = edge ? "a voz da nuvem (Edge TTS)" : conta ? (vc.id ? `${vc.nome || vc.id} (${conta[1]})` : "")
+  const nome = edge ? "a voz da nuvem (Edge TTS)" : conta ? (vc.id ? `${vc.nome || vc.id} (${conta[1]})` : motor === "epidemic" ? "a sua voz (Epidemic)" : "")
     : (v ? v.name : (e.voz_painel || {}).voz_nome || atual || "") + (motor === "fish" && atual ? " (Fish Audio)" : "");
-  const escolhida = !!(edge || (conta ? vc.id : atual));
+  const escolhida = !!(edge || motor === "epidemic" || (conta ? vc.id : atual));
   const pode = escolhida && !!rt && aprov && !rodando, podeImportar = !!rt && aprov && !rodando;
   const motivo = rodando ? "Espere a etapa atual terminar" : !rt ? "Ainda não há roteiro" : !aprov ? "Aprove o roteiro primeiro" : !escolhida ? "Escolha uma voz acima" : "";
   const cfg = e.voz_cfg || {};
@@ -86,6 +89,7 @@ export function usarVoz(id, e, v) {
   return configurar(id, { voz: e.voz === "fish" ? "fish" : "vozlab", voz_cfg: cfg, voz_painel: painel, voz_perfil: v.id });
 }
 export const usarEleven = (id, vozId, nome) => configurar(id, { voz: "elevenlabs", voz_eleven: { id: vozId, nome } });
+export const usarEpidemic = (id, vozId, nome) => configurar(id, { voz: "epidemic", voz_epidemic: { id: vozId, nome } });
 export const usarGoogle = (id, vozId, nome) => configurar(id, { voz: "google_tts", voz_google: { id: vozId, nome } });
 export const usarGemini = (id, vozId) => configurar(id, { voz: "gemini_tts", voz_gemini: { id: vozId, nome: vozId } });
 export const usarNuvem = id => configurar(id, { voz: "edge" });
@@ -95,7 +99,7 @@ export const mudarMotor = (id, m) => configurar(id, { voz: m });
 // antes de narrar grava a voz como a produção espera; zera o áudio importado
 function configVoz(id, e, padrao) {
   const m = motorDe(e, padrao);
-  if (["edge", "elevenlabs", "google_tts", "gemini_tts"].includes(m)) return configurar(id, { voz: m, audio_importado: null, cortar_silencios: e.cortar_silencios !== false, alinhamento: "roteiro" });
+  if (["edge", "elevenlabs", "google_tts", "gemini_tts", "epidemic"].includes(m)) return configurar(id, { voz: m, audio_importado: null, cortar_silencios: e.cortar_silencios !== false, alinhamento: "roteiro" });
   return configurar(id, { voz: m === "fish" ? "fish" : "vozlab", voz_cfg: e.voz_cfg || { modo: "clone", origem: (e.voz_painel || {}).origem || "biblioteca", voz_id: vozAtual(e) },
     ...(e.voz_painel ? { voz_painel: e.voz_painel } : {}), audio_importado: null, cortar_silencios: e.cortar_silencios !== false,
     alinhamento: "roteiro", voz_fonte: "omni", voz_perfil: vozAtual(e) });

@@ -51,7 +51,7 @@ CAMPOS = {
                 "tom", "estrutura", "referencias", "cta", "instrucoes", "instrucao_modo", "skills",
                 "skills_versao", "molde", "modelos", "guias", "loop_seg", "referencia_uso"),
     # voz_google: trocar a voz do Google refaz a narração (voz_eleven fica de fora: entrar agora renarraria, e cobraria, os projetos antigos)
-    "voz": ("voz", "voz_perfil", "voz_cfg", "voz_google", "audio_importado", "cortar_silencios"),
+    "voz": ("voz", "voz_perfil", "voz_cfg", "voz_google", "voz_epidemic", "audio_importado", "cortar_silencios"),
     "tempos": ("alinhamento",),
     "direcao": ("mix_midia", "tem_estoque", "ritmo", "motion_direcao", "camera", "personagens", "busca", "direcao_ref", "busca_perfil"),
     # shortcut: trocar só a câmera ou os estilos não refaz as cenas desta etapa (caras); refazer pela etapa, quando quiser

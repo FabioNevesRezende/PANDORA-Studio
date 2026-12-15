@@ -647,8 +647,36 @@ def _voz_gemini(e, fala, bruto) -> dict:  # nuvem, chave grátis do AI Studio: c
                              voz=repr(("gemini_tts", voz)))
 
 
+EPIDEMIC_LIMITE = 1000  # caracteres por pedido (em parágrafos inteiros): a parte que falhar é refeita sozinha
+
+
+def _epidemic_gerar(texto: str, destino, voz: dict, idioma: str) -> dict:
+    from .. import epidemic
+    t0 = time.time()
+    mp3 = destino.with_suffix(".epidemic.mp3")
+    try:
+        r = epidemic.gerar_voz(texto, mp3, voz.get("id"), idioma)
+    except epidemic.ErroEpidemic as x:
+        raise VozIndisponivel(f"EPIDEMIC: {x}")
+    run_ffmpeg(["-i", str(mp3), "-c:a", "pcm_s16le", str(destino)])
+    seg = round(time.time() - t0, 1)
+    nome = voz.get("nome") or "sua voz"
+    log(f"  Epidemic Sound ({nome}): {len(texto)} caracteres em {seg} s")
+    return {"provedor": "epidemic_sound", "voz_id": r["voz_id"], "voz_nome": nome, "geracao_s": seg}
+
+
+def _voz_epidemic(e, fala, bruto) -> dict:  # nuvem: sem a trava da placa
+    from .. import epidemic
+    if motivo := epidemic.liberada():
+        raise RuntimeError(motivo)
+    ve = e.get("voz_epidemic") or {}
+    idioma = (e.get("voz_cfg") or {}).get("idioma") or "pt"
+    return narrar_em_partes(fala, bruto, lambda t, d: _epidemic_gerar(t, d, ve, idioma), EPIDEMIC_LIMITE,
+                             voz=repr(("epidemic", ve.get("id"), idioma)))
+
+
 _MOTORES = {"vozlab": _voz_vozlab, "fish": _voz_fish, "elevenlabs": _voz_elevenlabs, "google_tts": _voz_google, "edge": _voz_edge,
-            "gemini_tts": _voz_gemini}
+            "gemini_tts": _voz_gemini, "epidemic": _voz_epidemic}
 
 
 def etapa_voz(p) -> str:
@@ -683,7 +711,7 @@ def etapa_voz(p) -> str:
     gravar_json(p.caminho("audio", "historico.json"), hist[-30:])
     gravar_json(p.caminho("audio", "voz.json"), info)
     from ..producao.roteiro import registrar_ritmo_voz
-    if ((e.get("voz_cfg") or {}).get("idioma") or "pt") == "pt" and info.get("provedor") not in ("elevenlabs", "google_tts", "gemini_tts"):  # a voz da conta não é a da biblioteca  # versão em outro idioma não mexe na medida do português
+    if ((e.get("voz_cfg") or {}).get("idioma") or "pt") == "pt" and info.get("provedor") not in ("elevenlabs", "google_tts", "gemini_tts", "epidemic_sound"):  # a voz da conta não é a da biblioteca  # versão em outro idioma não mexe na medida do português
         registrar_ritmo_voz(e, len(texto), info["duracao"])  # calibra os "minutos" do roteiro pela velocidade real da voz
     from ..pc_fraco import ligado
     log(f"  narração: {info['duracao']:.1f}s via {info['provedor']} | {m['lufs_antes']} → {m['lufs_depois']} LUFS | "

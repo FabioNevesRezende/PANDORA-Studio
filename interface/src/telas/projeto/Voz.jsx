@@ -9,10 +9,10 @@ import { useAvisar } from "../../casco/avisos.jsx";
 import { hrefDe } from "../../rota.js";
 import { U, useProjeto } from "../../projeto.js";
 import { fmt, seg } from "./comum.js";
-import { AVISO_MOTOR, NUVEM, avisoNavegador, carregarEleven, carregarGemini, carregarGoogle, carregarVozes, importarAudio, mudarMotor, narrar, previa, situacao, usarEleven, usarGemini, usarGoogle, usarNuvem, usarVoz } from "./dadosVoz.js";
+import { AVISO_MOTOR, NUVEM, avisoNavegador, carregarEleven, carregarEpidemic, carregarGemini, carregarGoogle, carregarVozes, importarAudio, mudarMotor, narrar, previa, situacao, usarEleven, usarEpidemic, usarGemini, usarGoogle, usarNuvem, usarVoz } from "./dadosVoz.js";
 import { emBlocos } from "./dadosRoteiro.js";
 import VozQuem from "./VozQuem.jsx";
-import { ListaBiblioteca, ListaEleven, ListaGemini, ListaGoogle } from "./VozLista.jsx";
+import { ListaBiblioteca, ListaEleven, ListaEpidemic, ListaGemini, ListaGoogle } from "./VozLista.jsx";
 import AvisoGemini from "../conexoes/AvisoGemini.jsx";
 import AvisoGoogle from "../conexoes/AvisoGoogle.jsx";
 import VozNarrar from "./VozNarrar.jsx";
@@ -29,6 +29,7 @@ export default function Voz({ params, fila, config, ir }) {
   const padrao = ((config && config.dados) || {}).voz_motor || "vozlab";
   const [bib, setBib] = useState(null);
   const [eleven, setEleven] = useState(null);
+  const [epidemic, setEpidemic] = useState(null);
   const [google, setGoogle] = useState(null);
   const [gemini, setGemini] = useState(null);
   const [vendo, setVendo] = useState("");
@@ -51,6 +52,13 @@ export default function Voz({ params, fila, config, ir }) {
     carregarEleven().then(r => { if (vivo) setEleven(r || {}); }).catch(er => { if (vivo) setEleven({ erro: er.message || String(er) }); });
     return () => { vivo = false; };
   }, [temP, mostraEleven, eleven]);
+  const mostraEpidemic = motorTela === "epidemic";
+  useEffect(() => {
+    if (!temP || !mostraEpidemic || epidemic) return undefined;
+    let vivo = true;
+    carregarEpidemic().then(r => { if (vivo) setEpidemic(r || {}); }).catch(er => { if (vivo) setEpidemic({ erro: er.message || String(er) }); });
+    return () => { vivo = false; };
+  }, [temP, mostraEpidemic, epidemic]);
   const mostraGoogle = motorTela === "google_tts";
   useEffect(() => {
     if (!temP || !mostraGoogle || google) return undefined;
@@ -91,11 +99,13 @@ export default function Voz({ params, fila, config, ir }) {
   const e = s.e;
   const usarBib = v => executar("voz:" + v.id, async () => { await usarVoz(id, e, v); avisar(`${v.name} vai narrar.`); setVendo(""); await recarregar(); });
   const usarEl = v => executar("el:" + v.id, async () => { await usarEleven(id, v.id, v.nome); avisar(`${v.nome} (ElevenLabs) vai narrar.`); setVendo(""); await recarregar(); });
+  const usarEp = v => executar("ep:" + v.id, async () => { await usarEpidemic(id, v.id, v.nome); avisar(`${v.nome} (Epidemic) vai narrar.`); setVendo(""); await recarregar(); });
   const usarGo = v => executar("go:" + v.id, async () => { await usarGoogle(id, v.id, v.nome); avisar(`${v.nome} (Google) vai narrar.`); setVendo(""); await recarregar(); });
   const usarGe = v => executar("ge:" + v.id, async () => { await usarGemini(id, v.id); avisar(`${v.nome} (Gemini) vai narrar.`); setVendo(""); await recarregar(); });
   const escolherMotor = m => {
-    // ElevenLabs ou Google sem voz escolhida: mostra a lista antes de gravar; o projeto só muda quando uma voz é escolhida
+    // ElevenLabs, Epidemic, Google ou Gemini sem voz escolhida: mostra a lista antes de gravar
     if (m === "elevenlabs" && !(e.voz_eleven || {}).id) { setVendo("elevenlabs"); setEleven(null); return; }
+    if (m === "epidemic" && !(e.voz_epidemic || {}).id) { setVendo("epidemic"); setEpidemic(null); return; }
     if (m === "google_tts" && !(e.voz_google || {}).id) { setVendo("google_tts"); setGoogle(null); return; }
     if (m === "gemini_tts" && !(e.voz_gemini || {}).id) { setVendo("gemini_tts"); setGemini(null); return; }
     executar("motor", async () => { await mudarMotor(id, m); setVendo(""); avisar(AVISO_MOTOR[m]); await recarregar(); });
@@ -163,6 +173,7 @@ export default function Voz({ params, fila, config, ir }) {
             podeImportar={s.podeImportar} motivo={s.motivo} aoImportar={() => setImportar(true)}>
             {mostraEleven
               ? <ListaEleven e={e} eleven={eleven} aoRecarregar={() => setEleven(null)} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarEl} />
+              : mostraEpidemic ? <ListaEpidemic e={e} epidemic={epidemic} aoRecarregar={() => setEpidemic(null)} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarEp} />
               : mostraGoogle ? <><AvisoGoogle /><ListaGoogle e={e} google={google} aoRecarregar={() => setGoogle(null)} ocupado={ocupado} aoUsar={usarGo} /></>
               : mostraGemini ? <><AvisoGemini /><ListaGemini e={e} gemini={gemini} aoRecarregar={() => setGemini(null)} ocupado={ocupado} aoUsar={usarGe} /></>
               : <ListaBiblioteca e={e} bib={bib} busca={busca} aoBusca={setBusca} aoRecarregar={lerVozes} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarBib} />}

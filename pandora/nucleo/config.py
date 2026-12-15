@@ -46,6 +46,8 @@ PADRAO = {
     "eleven_chave": "",              # voz na nuvem (ElevenLabs, API oficial): a chave da conta do usuário
     "eleven_modelo": "eleven_multilingual_v2",
     "google_tts_chave": "",          # voz na nuvem (Google Cloud Text-to-Speech, API oficial): a chave de API da conta do usuário
+    "epidemic_chave": "",            # Epidemic Sound (voz, música e efeitos): a chave de API da conta do usuário
+    "epidemic_som": "auto",          # auto = com chave, música e efeitos da Epidemic; desligado = como antes
     "video_ia": "desligado",         # "externo" = vídeo gerado na conta do usuário pela fila (gasta créditos dele: Veo 3.1 Lite, 10 por vídeo em 12/11)
     "imagem_ia": "auto",             # auto = Flow → ChatGPT → Pollinations (o gerador local saiu em 04/12)
     "pasta_musicas": "",             # músicas locais com licença sua; vazio = sem trilha

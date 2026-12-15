@@ -38,7 +38,10 @@ _TRAVA = threading.Lock()
 
 def _git(pasta: Path, *args) -> tuple[bool, str]:
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")  # o repositório é público: sem isto, um pedido de senha travaria o git
-    r = rodar_com_prazo(["git", "-C", str(pasta), *args], text=True, encoding="utf-8", errors="replace", timeout=180, env=env)
+    # pastas clonadas por Codex Sandbox / outro usuário disparam "dubious ownership" no Git do Windows: libera só esta pasta
+    seguro = pasta.resolve().as_posix()
+    r = rodar_com_prazo(["git", "-c", f"safe.directory={seguro}", "-C", str(pasta), *args],
+                        text=True, encoding="utf-8", errors="replace", timeout=180, env=env)
     return r.returncode == 0, (r.stdout if r.returncode == 0 else r.stderr or r.stdout or "").strip()
 
 

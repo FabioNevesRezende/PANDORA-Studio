@@ -30,13 +30,14 @@ CONFIG_EDITAVEL = {"pixabay_chave": str, "pexels_chave": str, "openai_chave": st
                    "fish_chave": str, "fish_modelo": ("s1", "s2-pro", "s2.1-pro", "s2.1-pro-free", "drama-3"), "fish_ate": str,
                    "eleven_chave": str, "eleven_modelo": ("eleven_multilingual_v2", "eleven_v3", "eleven_flash_v2_5", "eleven_turbo_v2_5"),
                    "google_tts_chave": str,  # voz do Google (04/12/2026): chave de API da conta Google Cloud
-                   "voz_motor": ("vozlab", "fish", "elevenlabs", "google_tts", "edge", "gemini_tts"),
+                   "epidemic_chave": str, "epidemic_som": ("auto", "desligado"),
+                   "voz_motor": ("vozlab", "fish", "elevenlabs", "google_tts", "edge", "gemini_tts", "epidemic"),
                    "whisper_modelo": str,  # placa de 4 GB precisa trocar para o modelo pequeno pela tela
                    "perfil_maquina_em": str,  # quando o "Pegar leve neste PC" foi aplicado (rotas_perfil.py)
                    # bancos que a busca já usava e só dava para configurar editando o config.json (checagem das APIs, 01/12)
                    "unsplash_chave": str, "europeana_chave": str, "mapillary_chave": str, "openverse_id": str, "openverse_segredo": str, "wikimedia_contato": str}
 CHAVES = ("pixabay_chave", "pexels_chave", "openai_chave", "groq_chave", "ai33_chave", "heygen_chave", "openrouter_chave", "gemini_chave",
-          "fish_chave", "eleven_chave", "google_tts_chave", "unsplash_chave", "europeana_chave", "mapillary_chave", "openverse_segredo")  # segredos: nunca voltam para a tela
+          "fish_chave", "eleven_chave", "google_tts_chave", "epidemic_chave", "unsplash_chave", "europeana_chave", "mapillary_chave", "openverse_segredo")  # segredos: nunca voltam para a tela
 
 def salvar(d: dict) -> None:
     """Grava só as chaves permitidas em config.json. Chave vazia não apaga a existente; valor fora da tabela é ValueError."""

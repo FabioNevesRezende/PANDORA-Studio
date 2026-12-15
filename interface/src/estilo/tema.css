@@ -1,0 +1,24 @@
+/* PANDORA · tema.css: Tema Escuro neutro (ativado apenas quando html[data-tema="escuro"]). O Tema Clássico não é tocado. */
+html[data-tema="escuro"], html[data-tema="escuro"] body.tema-shorts {
+  --fundo:#0a0a0a; --texto:#fafafa; --texto-2:#a1a1a1; --texto-3:#737373;
+  --lilas:#e5e5e5; --verde:#10b981; --coral:#fb5e6e; --ambar:#e8b15a;
+  --destaque:#fafafa; --destaque-grad:linear-gradient(#fafafa,#fafafa); --destaque-texto:#0a0a0a; --destaque-brilho:transparent;
+  --roxo-ativo:#1f1f1f; --borda-ativa:rgba(255,255,255,.22);
+  --vidro-moldura:#0a0a0a; --vidro:#171717; --vidro-escuro:#1c1c1c;
+  --borda-moldura:rgba(255,255,255,.07); --borda:rgba(255,255,255,.07); --borda-forte:rgba(255,255,255,.11);
+  --brilho-topo:0 0 0 0 transparent;
+  --r-pequeno:10px; --r-medio:14px; --r-grande:16px; --r-moldura:18px;
+  --sombra-moldura:0 0 0 0 transparent; --sombra-cartao:0 0 0 0 transparent; --sombra-flutuante:0 16px 40px rgba(0,0,0,.5);
+}
+html[data-tema="escuro"] body { font-family:"Geist","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif !important; background:#0a0a0a !important; letter-spacing:-.005em; }
+html[data-tema="escuro"] *, html[data-tema="escuro"] *::before, html[data-tema="escuro"] *::after { text-shadow:none !important; }
+html[data-tema="escuro"] .moldura { background:#0f0f0f !important; }
+html[data-tema="escuro"] .painel { background:#0a0a0a !important; border-color:transparent !important; box-shadow:none !important; }
+html[data-tema="escuro"] .menu-item.ativo { background:#1f1f1f !important; border-color:transparent !important; box-shadow:none !important; }
+html[data-tema="escuro"] .menu-item.ativo .ico, html[data-tema="escuro"] .menu-item.turbo .ico { color:#fafafa !important; }
+html[data-tema="escuro"] .status-placa { background:#171717 !important; border-color:transparent !important; }
+html[data-tema="escuro"] .marca-p { background:none !important; -webkit-background-clip:border-box !important; color:#fafafa !important; filter:none !important; }
+html[data-tema="escuro"] .ponto { box-shadow:none !important; }
+html[data-tema="escuro"] .titulo-cursivo, html[data-tema="escuro"] .au-titulo { font-family:"Geist","Inter","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif !important; font-weight:600 !important; font-size:28px !important; line-height:1.25 !important; letter-spacing:-.02em !important; }
+html[data-tema="escuro"] .cartao, html[data-tema="escuro"] .banner { background:#171717 !important; border-color:rgba(255,255,255,.05) !important; box-shadow:none !important; }
+html[data-tema="escuro"] .conversa-gaveta { background:#141414 !important; }

@@ -109,7 +109,10 @@ def avisos(entrada: dict, memoria: bool = True) -> list[str]:
         out.append(ram)
     if entrada.get("modo") in ("cortes", "recorte"):  # o vídeo é o seu: sem música da biblioteca nem busca de material
         return out
+    from .. import epidemic
     pasta = sem_musica(entrada)
+    if pasta == epidemic.PASTA_MUSICA:  # a Epidemic baixa a faixa na hora da montagem
+        pasta = None
     if pasta:
         from .montagem import clima_da_busca
         if clima_da_busca(entrada, pasta):  # a produção baixa a faixa (a fonte e a licença estão em musica_online.py)

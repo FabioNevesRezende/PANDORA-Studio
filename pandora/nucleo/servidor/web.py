@@ -371,10 +371,11 @@ def _campos(d: dict, base: dict | None = None) -> dict:
     if "voz_perfil" in d:
         out["voz_perfil"] = str(d["voz_perfil"] or "")[:64] or None
     if "voz" in d:
-        out["voz"] = d["voz"] if d["voz"] in ("edge", "fish", "elevenlabs", "google_tts", "gemini_tts") else "vozlab"
-        from ..voz import gemini, narracao  # prazo, chave, modelo e pacote (o Edge fica fora da Beta e da gratuita) conferidos já
+        out["voz"] = d["voz"] if d["voz"] in ("edge", "fish", "elevenlabs", "google_tts", "gemini_tts", "epidemic") else "vozlab"
+        from .. import epidemic
+        from ..voz import gemini, narracao  # prazo, chave, modelo e pacote conferidos já
         liberada = {"fish": narracao.fish_liberada, "elevenlabs": narracao.eleven_liberada, "google_tts": narracao.google_liberada,
-                    "edge": narracao.edge_liberada, "gemini_tts": gemini.liberada}.get(out["voz"])  # na escolha: nunca trocar escondido
+                    "edge": narracao.edge_liberada, "gemini_tts": gemini.liberada, "epidemic": epidemic.liberada}.get(out["voz"])  # na escolha: nunca trocar escondido
         if liberada and (motivo := liberada()):
             raise ValueError(motivo.split(": ", 1)[-1])
     if "voz_eleven" in d:  # a voz da conta da ElevenLabs escolhida no projeto
@@ -382,6 +383,11 @@ def _campos(d: dict, base: dict | None = None) -> dict:
         if not re.fullmatch(r"[A-Za-z0-9]{1,64}", str(ve.get("id") or "")):
             raise ValueError("Voz da ElevenLabs inválida.")
         out["voz_eleven"] = {"id": ve["id"], "nome": str(ve.get("nome") or "")[:80]}
+    if "voz_epidemic" in d:  # a voz da Epidemic escolhida no projeto
+        vp = dict(d["voz_epidemic"] or {})
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(vp.get("id") or "")):
+            raise ValueError("Voz da Epidemic inválida.")
+        out["voz_epidemic"] = {"id": vp["id"], "nome": str(vp.get("nome") or "")[:80]}
     if "voz_google" in d:  # a voz do Google escolhida no projeto (nome oficial, ex.: pt-BR-Chirp3-HD-Achernar)
         from ..voz.narracao import GOOGLE_VOZ
         vg = dict(d["voz_google"] or {})
@@ -996,6 +1002,9 @@ def _testar_servico(nome: str) -> dict:
             if motivo := eleven_liberada():
                 return {"ok": False, "msg": motivo.split(": ", 1)[-1]}
             return {"ok": True, "msg": f"chave aceita · {len(eleven_vozes())} voz(es) na conta · {c['eleven_modelo']}"}
+        if nome == "epidemic":  # lista as vozes: não narra nem baixa nada
+            from .. import epidemic
+            return epidemic.testar()
         if nome == "google_tts":  # lista as vozes em português: não narra nada (não gasta cota)
             from ..voz.narracao import google_vozes
             try:
@@ -1028,6 +1037,8 @@ def _config_publica() -> dict:
     from ..voz.narracao import vozlab_ok
     c = cfg()
     out = {k: (bool(c.get(k)) if k in CHAVES else c.get(k)) for k in CONFIG_EDITAVEL}
+    from .. import epidemic
+    out["epidemic_chave"] = bool(epidemic.chave())
     out["pasta_downloads_efetiva"] = str(pasta_downloads())
     out["status"] = {"claude": _claude_ok(), "vozlab": vozlab_ok(),
                      "pixabay": bool(c.get("pixabay_chave")), "pexels": bool(c.get("pexels_chave")),
