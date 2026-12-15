@@ -5,6 +5,9 @@ memória (separados de util.py, que tem teto de linhas; util reexporta maiores_p
 from __future__ import annotations
 
 
+_SISTEMA_RAM = {"memcompression", "memory compression", "system", "registry", "idle", "system idle process"}
+
+
 def maiores_programas(n: int = 3) -> str:
     """Os n programas que mais ocupam a RAM agora ('nome X GB, ...'); vazio se a leitura falhar."""
     try:
@@ -12,8 +15,9 @@ def maiores_programas(n: int = 3) -> str:
         lidos = []
         for pr in psutil.process_iter(["name", "memory_info"]):
             mem = pr.info.get("memory_info")
-            if mem:  # sem permissão de leitura volta None: fica de fora
-                lidos.append((mem.rss, pr.info.get("name") or "?"))
+            nome = pr.info.get("name") or "?"
+            if mem and nome.lower() not in _SISTEMA_RAM:  # sem permissão ou processo do kernel Windows: fica de fora
+                lidos.append((mem.rss, nome))
         lidos.sort(reverse=True)
         return ", ".join(f"{nome} {rss / 2**30:.1f} GB" for rss, nome in lidos[:n])
     except Exception:

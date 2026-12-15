@@ -126,7 +126,7 @@ export function FilaPlaca({ f, g, projetos, depois, falhou }) {
         <>
           <td><span className="fl-celula"><span className="selo">{ehShort(p) ? "Short" : "Longo"}</span><span className="reticencias">{etapaNome(p.etapa_atual) || "produzindo"}</span></span></td>
           <td title={p.titulo}>{p.titulo}</td>
-          <td><span className="fl-etapa"><span>{v}% feito</span><Barra p={v} /></span></td>
+          <td><span className="fl-etapa"><span className="reticencias" title={p.passo_atual || ""}>{v}% feito{p.passo_atual ? ` · ${p.passo_atual}` : ""}</span><Barra p={v} /></span></td>
           <td title="Estimativa ainda não disponível">—</td>
           <td><div className="fl-acoes-fila">
             <a className="bt bt-pequeno bt-fantasma" href={hrefDe("/p/" + U(p.nome))}>Abrir</a>

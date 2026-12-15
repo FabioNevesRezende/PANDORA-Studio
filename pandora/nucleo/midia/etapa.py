@@ -1034,6 +1034,13 @@ def _etapa_midia(p) -> str:
         r = _processar({**c, **viz}, p, est, usados, **({"segunda": True} if segunda else {}))
         if r is None:  # 2ª chance sem material real: a cena fica como estava
             return None
+        ant = anterior.get(c["n"])
+        if (c.get("conferencia_voltas") and ant and ant.get("tipo") == "estoque" and r.get("reserva_passos")
+                and r.get("tipo") != "estoque" and (bancos._RITMO_WIKI["busca"].bloqueios + bancos._RITMO_WIKI["busca"].pulados) > 0
+                and not any(k in str(c.get("revisor_visual") or "").lower() for k in ("marca", "errad", "pessoa", "texto"))
+                and ant.get("arquivo") and (p.pasta / ant["arquivo"]).is_file()):
+            log(f"  cena {c['n']:03d}: bancos em limite na troca; mantendo material real anterior em vez da reserva")
+            return {**ant, "assinatura": sha(repr(c)), "fala_sha": julgamento._marca_da_fala(c)}
         if julgamento.ARTE and c.get("obra") == "contexto":
             from ..producao.mapa_obra import contexto_nomeado
             if not contexto_nomeado(c, r, (p.entrada.get("obra") or {}).get("pintor")):  # a fonte não cita o que a fala nomeia: o quadro, em vez de imagem genérica

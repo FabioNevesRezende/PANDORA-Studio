@@ -19,7 +19,7 @@ const ETAPA_NOME = { plano_personagem: "personagem", cenas_claude: "cenas", rend
   montagem: "montagem", miniatura: "miniatura", fonte: "vídeo", transcricao: "transcrição", momentos: "cortes", render_cortes: "cortes", animado: "animação" };
 const fmt = n => Number(n || 0).toLocaleString("pt-BR");
 const ehShort = p => !!p && (p.formato === "9:16" || ["cortes", "recorte"].includes(p.modo));
-const frase = p => p.estado === "rodando" ? (ETAPA_NOME[p.etapa_atual] || "produzindo") + " em andamento"
+const frase = p => p.estado === "rodando" ? (p.passo_atual || (ETAPA_NOME[p.etapa_atual] || "produzindo") + " em andamento")
   : p.estado === "falhou" ? "parou em " + (ETAPA_NOME[p.falhou_em] || "uma etapa")
   : p.estado === "pronto" ? "pronto" : p.falta ? (ETAPA_NOME[p.falta] || "próxima etapa") + " esperando você" : "rascunho";
 

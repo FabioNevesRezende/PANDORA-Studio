@@ -26,11 +26,16 @@ RAM_FOLGA_GB = 0.5  # sobra abaixo do limite: a medida do sistema oscila e o PC 
 
 def ram_a_liberar(precisa_gb: float = RAM_TRABALHADOR_GB) -> float:
     """Quantos GB faltam soltar para o trabalhador caber (0 se cabe): a RAM em uso mais o que ele pede não pode passar
-    do limite do PC (config limite_ram_pct, 80%: o resto é a folga que evita o PC travar)."""
+    do limite do PC (config limite_ram_pct, 80%; em PCs <= 16 GB no padrão 80% garante 1,5 GB livre pro Windows para não
+    travar o render com 7+ GB livres)."""
     import psutil
     from .config import cfg
     vm = psutil.virtual_memory()
-    a_mais = (vm.total - vm.available) + (precisa_gb + RAM_FOLGA_GB) * 2**30 - vm.total * int(cfg().get("limite_ram_pct", 80)) / 100
+    pct = int(cfg().get("limite_ram_pct", 80))
+    teto = vm.total * pct / 100
+    if vm.total <= 17 * 2**30 and pct == 80:
+        teto = max(teto, vm.total - 1.5 * 2**30)
+    a_mais = (vm.total - vm.available) + (precisa_gb + RAM_FOLGA_GB) * 2**30 - teto
     return max(0.0, a_mais / 2**30)
 
 
@@ -118,9 +123,10 @@ def esperar_memoria_do_render(desde: float) -> None:
                           "do navegador que não estiver usando e retome o projeto" + (f" (quem mais ocupa: {quem})." if quem else "."))
         if esperou >= (avisos + 1) * ESPERA_RENDER_S:
             avisos += 1
-            quem = maiores_programas()
-            log(f"  RAM no limite: o render espera a memória há {esperou / 60:.0f} min; livre "
-                f"{psutil.virtual_memory().available / 2**30:.1f} GB, precisa {precisa:.1f} GB"
+            quem, falta = maiores_programas(), max(0.1, ram_a_liberar(precisa))
+            livre = psutil.virtual_memory().available / 2**30
+            log(f"  RAM no limite: o render espera a memória há {esperou / 60:.0f} min; livre {livre:.1f} GB, "
+                f"faltam liberar ~{falta:.1f} GB (limite_ram_pct em Ajustes)"
                 + (f"; quem mais ocupa: {quem}" if quem else "") + ". Feche programas se puder")
         time.sleep(5)
         if int(time.time() - desde) % 60 < 5:  # os programas de fora voltam a crescer: alivia de novo a cada minuto

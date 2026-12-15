@@ -18,16 +18,21 @@ import http.client
 import os
 import re
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from .execucao import rodando
 from .util import PROGRAMA, RAIZ, rodar_com_prazo
 
-ZIP = ("Esta pasta veio de um ZIP, sem o git. Para atualizar, baixe o ZIP novo no GitHub e copie o conteúdo da pasta de "
-       "dentro dele por cima desta, aceitando substituir. Projetos, vozes e configuração não são tocados.")
+ZIP_URL = "https://github.com/Suaviiiii/PANDORA-Studio/archive/refs/heads/main.zip"
+_PEDE_INSTALADOR = ("requirements.txt", "instalador", "INSTALAR_PANDORA.bat", "INSTALAR_PANDORA_LINUX.sh",
+                    "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
+_PRESERVAR_ZIP = frozenset({"projetos", "vozes", "cache", ".venv", "logs", "dados", "config.json",
+                            ".git", "biblioteca", "reinado_dados"})
 _TRAVA = threading.Lock()
 
 
@@ -140,10 +145,87 @@ def novidades(pasta: Path = PROGRAMA, vistas: Path = VISTAS) -> dict:
     return {"atual": atual, "notas": notas, "abrir": abrir}
 
 
+def _baixar_zip(destino: Path) -> None:
+    ped = urllib.request.Request(ZIP_URL, headers={"User-Agent": "PANDORA"})
+    with urllib.request.urlopen(ped, timeout=180) as r, destino.open("wb") as f:
+        while bloco := r.read(65536):
+            f.write(bloco)
+
+
+def _itens_zip(zf: zipfile.ZipFile, pasta: Path) -> list[tuple[zipfile.ZipInfo, str, Path]]:
+    base = pasta.resolve()
+    itens, tem_versao = [], False
+    for info in zf.infolist():
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError("link simbólico no ZIP")
+        partes = [p for p in info.filename.replace("\\", "/").split("/") if p and p != "."]
+        if len(partes) <= 1:
+            continue
+        rel_p = partes[1:]
+        if any(p == ".." or ":" in p for p in rel_p):
+            raise ValueError("caminho inválido no ZIP")
+        if rel_p[0] in _PRESERVAR_ZIP or info.is_dir():
+            continue
+        alvo = (base / Path(*rel_p)).resolve()
+        if not alvo.is_relative_to(base):
+            raise ValueError("caminho fora da pasta")
+        rel = "/".join(rel_p)
+        if rel == "VERSAO.txt":
+            tem_versao = True
+        itens.append((info, rel, alvo))
+    if not tem_versao:
+        raise ValueError("ZIP sem VERSAO.txt")
+    return itens
+
+
+def _buscar_zip(pasta: Path) -> dict:
+    nada = lambda msg: {"mudou": False, "msg": msg}  # noqa: E731
+    try:
+        pub = _ler_publicada()
+    except (OSError, ValueError, IndexError, http.client.HTTPException):
+        return nada("Não consegui falar com o GitHub (sem internet ou o GitHub fora do ar). Nada foi mudado.")
+    n_pub, n_local = numero_da_versao(pub), numero_da_versao(_ler_versao(pasta))
+    if n_pub and n_local and n_pub <= n_local:
+        return nada("Não há mudanças: você já está na versão mais nova.")
+    vivos = rodando()
+    if vivos:
+        return nada(f"Há uma versão nova, mas há produção rodando ({', '.join(vivos)}). Espere terminar e clique de novo.")
+    from .execucao import TRAVA_INICIAR
+    with tempfile.TemporaryDirectory(prefix="pandora_att_") as tmp:
+        arq = Path(tmp) / "pandora.zip"
+        try:
+            _baixar_zip(arq)
+        except (OSError, ValueError, http.client.HTTPException):
+            return nada("Não consegui baixar a atualização do GitHub. Nada foi mudado; tente de novo em alguns minutos.")
+        try:
+            with zipfile.ZipFile(arq) as zf:
+                itens = _itens_zip(zf, pasta)
+                pede = False
+                with TRAVA_INICIAR:
+                    vivos = rodando()
+                    if vivos:
+                        return nada(f"Há uma versão nova, mas há produção rodando ({', '.join(vivos)}). Espere terminar e clique de novo.")
+                    for info, rel, alvo in itens:
+                        dados = zf.read(info)
+                        if not pede and any(rel == p or rel.startswith(p + "/") for p in _PEDE_INSTALADOR):
+                            pede = not alvo.is_file() or alvo.read_bytes() != dados
+                        alvo.parent.mkdir(parents=True, exist_ok=True)
+                        alvo.write_bytes(dados)
+        except (zipfile.BadZipFile, ValueError):
+            return nada("O arquivo baixado do GitHub veio incompleto ou inválido. Nada foi mudado; tente de novo.")
+        except PermissionError:
+            return nada("Não consegui trocar um arquivo em uso. Feche o PANDORA e rode ATUALIZAR_PANDORA.bat.")
+    _CONFERIDA.clear()
+    msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
+    if pede:
+        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
+    return {"mudou": True, "msg": msg, "reinstalar": bool(pede)}
+
+
 def _buscar(pasta: Path) -> dict:
     nada = lambda msg: {"mudou": False, "msg": msg}  # noqa: E731
     if not (pasta / ".git").exists():
-        return nada(ZIP)
+        return _buscar_zip(pasta)
     ok, saida = _git(pasta, "fetch", "--quiet")
     if not ok:
         return nada("Não consegui falar com o GitHub (sem internet ou o GitHub fora do ar). Nada foi mudado. "
@@ -164,9 +246,7 @@ def _buscar(pasta: Path) -> dict:
         return nada("Não atualizei: algum arquivo do programa foi mudado nesta pasta, ou o git recusou. Nada foi apagado. "
                     "Se não entender, mostre esta mensagem à sua IA: " + " ".join(saida.split())[:400])
     # o que o instalador lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
-    _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", "requirements.txt", "instalador",
-                   "INSTALAR_PANDORA.bat", "INSTALAR_PANDORA_LINUX.sh",
-                   "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
+    _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", *_PEDE_INSTALADOR)
     _CONFERIDA.clear()  # a próxima conferência lê de novo a versão desta pasta
     msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
     if pede:

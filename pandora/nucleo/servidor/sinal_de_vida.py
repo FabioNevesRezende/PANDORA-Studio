@@ -5,8 +5,71 @@ valendo em web (web.ultimo_sinal, web.CPU_VISTA)."""
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
+
+_RE_PARTE = re.compile(r"\b(\d+)\s*/\s*(\d+)\b")
+_RE_LOG = re.compile(r"^\[\d{2}:\d{2}:\d{2}\]\s*")
+_PASSOS_ROTEIRO = (
+    ("pesquisando", 0.15),
+    ("planejando", 0.28),
+    ("sem planejamento", 0.28),
+    ("Pandora Nerd: procurando", 0.82),
+    ("Pandora Nerd: deixando", 0.90),
+    ("tamanho ", 0.90),
+    ("passe de voz", 0.92),
+    ("ideias:", 0.95),
+)
+
+
+def andamento_etapa(pasta: Path, etapa: str | None) -> tuple[float, str]:
+    """Fração estimada (0..0.95) e último passo legível da etapa atual lidos do fim de execucao.log."""
+    if not etapa:
+        return 0.0, ""
+    log = pasta / "execucao.log"
+    if not log.is_file():
+        return 0.0, ""
+    try:
+        tam = log.stat().st_size
+        with log.open("rb") as f:
+            if tam > 8192:
+                f.seek(tam - 8192)
+            bloco = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return 0.0, ""
+    linhas = [_RE_LOG.sub("", x).strip() for x in bloco.splitlines() if x.strip()]
+    inicio = -1
+    for i, ln in enumerate(linhas):
+        if ln.startswith("▶ ") and etapa in ln:
+            inicio = i
+    recorte = linhas[inicio + 1:] if inicio >= 0 else linhas[-20:]
+    if not recorte:
+        return 0.0, ""
+    passo, frac = "", 0.0
+    for ln in recorte:
+        if ln.startswith(("=====", "Projeto:", "processador:", "aviso:", "AVISO ", "✔ ", "✖ ", "⏸ ")):
+            continue
+        passo = ln[:90]
+        if etapa == "roteiro":
+            m = _RE_PARTE.search(ln) if "escrevendo parte" in ln.lower() else None
+            if m and int(m.group(2)) > 0:
+                k, n = min(int(m.group(1)), int(m.group(2))), int(m.group(2))
+                frac = max(frac, round(0.30 + 0.45 * (k / n), 3))
+            else:
+                low = ln.lower()
+                for chave, valor in _PASSOS_ROTEIRO:
+                    if chave.lower() in low:
+                        frac = max(frac, valor)
+                        break
+        else:
+            m = _RE_PARTE.search(ln)
+            if m and int(m.group(2)) > 0:
+                k, n = min(int(m.group(1)), int(m.group(2))), int(m.group(2))
+                frac = max(frac, round(min(0.95, max(0.05, k / n)), 3))
+    if passo and frac == 0.0:
+        frac = 0.08
+    return min(0.95, frac), passo
 
 CPU_VISTA: dict[int, list] = {}  # pid da produção -> [processador somado da árvore, quando subiu por último]
 

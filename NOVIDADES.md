@@ -4,6 +4,38 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.9
+- Etapa Voz e normalização de áudio: a reamostragem e o ajuste de volume em vídeos longos (10+ minutos) agora rodam em
+  blocos leves de precisão simples em vez de uma única operação gigante em precisão dupla, eliminando travamentos e
+  estouros de memória mesmo usando voz na nuvem (Gemini ou Edge TTS).
+- Voz Edge TTS em roteiros longos: agora narra em partes com retomada automática, evitando quedas em textos grandes.
+- Juiz de mídia na placa de vídeo: eliminado vazamento de memória ao preparar os rótulos de texto antes da conferência.
+
+## 1.0.8
+- Atualização automática para quem baixou por ZIP: o botão Buscar atualização e o arquivo ATUALIZAR_PANDORA.bat agora
+  funcionam sozinhos mesmo sem git na pasta, baixando a versão nova do GitHub e preservando projetos, vozes e
+  configuração.
+
+## 1.0.7
+- Render das cenas: corrigido o erro que interrompia a gravação logo na cena 1 após a atualização 1.0.6.
+- Fila e barra de progresso: enquanto o roteiro ou outra etapa está rodando, a barra não fica mais parada em
+  0% feito — ela acompanha o andamento e mostra ao lado o que está sendo feito no momento (como escrevendo
+  cada parte ou revisando o roteiro).
+- Extensão do navegador: corrigido o falso aviso de verificação de robô no Google Flow causado pelo rodapé do
+  próprio site, e o aviso agora mostra qual trecho ou desafio disparou a pausa.
+- Memória RAM em PCs de 16 GB: o render não fica mais travado esperando memória quando já há cerca de 7 GB
+  livres, não aponta mais a memória comprimida do Windows como programa para fechar e informa exatamente quantos
+  GB faltam liberar.
+- Conferência de mídia: quando a busca nova sofre limite dos bancos de imagem, a cena mantém o material real
+  anterior em vez de cair para tela de texto.
+- Instalador no Windows: a conferência de arquivos não depende mais do comando externo de hash do PowerShell,
+  evitando falhas de instalação em PCs com módulos do PowerShell bloqueados.
+- Voz gratuita na nuvem (Edge TTS): agora liberada na versão gratuita, sem precisar de placa de vídeo nem chave
+  de API. Aparece em Conexões (para escolher a voz e o padrão) e na tela Voz do projeto. Depois de atualizar,
+  rode INSTALAR_PANDORA.bat uma vez para instalar o pacote leve da voz.
+- Espaço em disco: projetos prontos há mais de 3 dias agora limpam sozinhos os arquivos temporários pesados de
+  render e montagem, mantendo o vídeo final, o roteiro e o áudio guardados.
+
 ## 1.0.6
 - Sem depender do Claude: quem usa só o Codex, o Antigravity ou o OpenCode produz no Automático, com a IA que
   tem no PC. O Codex e o Antigravity também conferem os quadros do vídeo e seguem a imagem de referência da

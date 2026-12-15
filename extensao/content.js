@@ -21,7 +21,8 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const ROBO =
-    /(?:verif|confirm)(?:ique|icar|ication|y|e|ar|m)?[^.\n]{0,40}(?:humano|human|robô|robot)|não sou um robô|i'?m not a robot|are you a robot|você é um robô|captcha/i;
+    /(?:verif|confirm)(?:ique|icar|ication|y|e|ar|m)?[^.\n]{0,40}(?:humano|human|robô|robot)|não sou um robô|i'?m not a robot|are you a robot|você é um robô|(?:resolva|complete|solve)\s+(?:o\s+|the\s+)?captcha/i;
+  const RODAPE_CAPTCHA = /(?:protegid[oa]|protected)\s+(?:pel[oa]|by)\s+re?captcha/gi;
   const SUSPEITA =
     /atividade (?:incomum|suspeita|estranha)|tráfego incomum|unusual activity|unusual traffic|suspicious activity|comportamento automatizado|automated (?:behavior|activity|queries|requests)/i;
   const LIMITE =
@@ -40,10 +41,11 @@
   new MutationObserver((ms) => {
     for (const m of ms) {
       for (const n of m.addedNodes) {
-        if (n.nodeType !== 1 || n.tagName === "SCRIPT" || n.tagName === "STYLE") continue;
-        if (n.isContentEditable || (n.closest && n.closest("[contenteditable]:not([contenteditable='false']), textarea"))) continue;
-        if (!dentroDoDock(n)) {
-          textoRecente = (textoRecente + " " + (n.textContent || "").slice(0, 500)).slice(-4000);
+        if (n.nodeType !== 1 || /^(SCRIPT|STYLE|NOSCRIPT|LINK|META|SVG)$/.test(n.tagName)) continue;
+        if (n.isContentEditable || (n.closest && n.closest("[contenteditable]:not([contenteditable='false']), textarea, footer, [role='contentinfo'], .grecaptcha-badge"))) continue;
+        if (!dentroDoDock(n) && visivel(n)) {
+          const txt = (n.innerText || "").trim();
+          if (txt) textoRecente = (textoRecente + " " + txt.slice(0, 500)).slice(-4000);
         }
       }
     }
@@ -472,13 +474,19 @@
    * ------------------------------------------------------------------ */
 
   function checarBloqueio() {
-    const iframeRobo = [...document.querySelectorAll("iframe")].some(
-      (f) => /captcha|challenge/i.test(f.src || "") && f.getBoundingClientRect().width > 50
-    );
-    if (iframeRobo || ROBO.test(textoRecente)) {
+    const iframeRobo = [...document.querySelectorAll("iframe")].find((f) => {
+      if (!/captcha|challenge|turnstile/i.test(f.src || "") || !visivel(f)) return false;
+      const r = f.getBoundingClientRect();
+      // ignora o badge pequeno do reCAPTCHA v3 no canto (normal em sites do Google)
+      return r.width > 120 && r.height > 60 && !f.closest(".grecaptcha-badge");
+    });
+    const limpo = textoRecente.replace(RODAPE_CAPTCHA, " ");
+    const mRobo = limpo.match(ROBO);
+    if (iframeRobo || mRobo) {
+      const pista = iframeRobo ? "desafio visível na página" : `trecho: "${mRobo[0].trim().slice(0, 60)}"`;
       return {
         halt: "captcha",
-        error: "Verificação de robô na tela. Resolva no site e clique Iniciar para continuar."
+        error: `Verificação de robô na tela (${pista}). Resolva no site e clique Iniciar para continuar.`
       };
     }
     if (SUSPEITA.test(textoRecente)) {

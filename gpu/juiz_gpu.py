@@ -81,9 +81,9 @@ def main():
     # 13/11, 4.088 candidatas de 42 cenas eram 230 imagens diferentes e a nota levou 148 s
     medidas: dict[str, torch.Tensor] = {}
     logos: dict[str, bool] = {}  # vídeo de origem -> tem logo parado (o acervo de um lugar vai a várias cenas: conta uma vez)
-    ee = torch.nn.functional.normalize(modelo.get_text_features(**proc(text=[r for _, r in _ROTULOS], padding="max_length",
-                                       max_length=64, truncation=True, return_tensors="pt").to("cuda")), dim=-1)
     with torch.inference_mode():
+        ee = torch.nn.functional.normalize(modelo.get_text_features(**proc(text=[r for _, r in _ROTULOS], padding="max_length",
+                                           max_length=64, truncation=True, return_tensors="pt").to("cuda")), dim=-1)
         for it in itens:
             t = proc(text=[s.lower() for s in it["textos"]], padding="max_length", max_length=64, truncation=True,
                      return_tensors="pt").to("cuda")
