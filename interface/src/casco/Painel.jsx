@@ -290,9 +290,9 @@ export default function Painel({ fila, config, rota, movimento }) {
           </p>
         )}
         <motion.button {...HOVER} type="button" className="menu-item" onClick={alternarTema}
-          title={tema === "escuro" ? "Tema Escuro ativo — clique para voltar ao Tema Clássico" : "Tema Clássico ativo — clique para ativar o Tema Escuro"}>
+          title={tema === "escuro" ? "Tema BlackSMK ativo — clique para voltar ao Tema Clássico" : "Tema Clássico ativo — clique para ativar o Tema BlackSMK"}>
           <Mov>{tema === "escuro" ? <Sun className="ico" /> : <Moon className="ico" />}</Mov>
-          {tema === "escuro" ? "Tema: Escuro" : "Tema: Clássico"}
+          {tema === "escuro" ? "Tema: BlackSMK" : "Tema: Clássico"}
         </motion.button>
         <motion.a {...HOVER} href={hrefDe("/ajustes")} {...item("/ajustes")} title="Ajustes" data-fn="barra_ajustes">
           <Mov><SlidersHorizontal className="ico" /></Mov>Ajustes

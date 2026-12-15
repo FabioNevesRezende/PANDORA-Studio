@@ -8,7 +8,7 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - Atualizador do Git no Windows: corrigido o erro de permissão da pasta quando o PANDORA foi clonado pelo Codex ou por
   outro usuário do Windows, sem precisar mexer na configuração global do Git.
 - Dois temas na interface: agora você pode alternar com 1 clique no rodapé da barra lateral entre o Tema Clássico
-  (roxo original) e o novo Tema Escuro (preto neutro minimalista), mantendo sua escolha salva.
+  (roxo original) e o novo Tema BlackSMK (preto neutro minimalista), mantendo sua escolha salva.
 - Epidemic Sound oficial (opcional): quem tem assinatura da Epidemic Sound pode colar a chave oficial da conta em
   Conexões para usar voz, músicas e efeitos sonoros da Epidemic direto nos vídeos. Sem chave, tudo continua como antes.
 
