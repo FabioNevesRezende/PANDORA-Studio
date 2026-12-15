@@ -4,6 +4,13 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.0.9
+- Etapa Voz e normalização de áudio: a reamostragem e o ajuste de volume em vídeos longos (10+ minutos) agora rodam em
+  blocos leves de precisão simples em vez de uma única operação gigante em precisão dupla, eliminando travamentos e
+  estouros de memória mesmo usando voz na nuvem (Gemini ou Edge TTS).
+- Voz Edge TTS em roteiros longos: agora narra em partes com retomada automática, evitando quedas em textos grandes.
+- Juiz de mídia na placa de vídeo: eliminado vazamento de memória ao preparar os rótulos de texto antes da conferência.
+
 ## 1.0.8
 - Atualização automática para quem baixou por ZIP: o botão Buscar atualização e o arquivo ATUALIZAR_PANDORA.bat agora
   funcionam sozinhos mesmo sem git na pasta, baixando a versão nova do GitHub e preservando projetos, vozes e

@@ -635,7 +635,7 @@ def _voz_google(e, fala, bruto) -> dict:  # nuvem: sem a trava da placa; chave, 
 
 
 def _voz_edge(e, fala, bruto) -> dict:
-    return _edge_gerar(fala, bruto)
+    return narrar_em_partes(fala, bruto, _edge_gerar, 4000, voz=repr(("edge", cfg()["edge_voz"])))
 
 
 def _voz_gemini(e, fala, bruto) -> dict:  # nuvem, chave grátis do AI Studio: chave ou cota viram pendência

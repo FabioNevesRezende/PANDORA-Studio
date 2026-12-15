@@ -25,25 +25,53 @@ import torch.nn.functional as F
 DEV, SR = render_gpu.DEV, 48000  # "cpu" só no modo PC fraco; fora dele, sem placa o render_gpu já parou com ERRO_GPU
 
 
+def _reamostrar_bloco(t: torch.Tensor, sr: int) -> torch.Tensor:
+    """Reamostra para SR em blocos FFT (float32, sobreposição nas bordas): evita FFT gigante de 30M pontos/double."""
+    n, n_novo = t.shape[-1], int(round(t.shape[-1] * SR / sr))
+    g = math.gcd(sr, SR)
+    L, M = sr // g, SR // g
+    # bloco ~2-5 s (potência de 2 × L/M): < 8 MB de pico na GPU/CPU mesmo em narração de 1 hora
+    k2 = 1 << max(4, math.ceil(math.log2(max(1, 131072 // max(L, M)))))
+    n_in, n_out = L * k2, M * k2
+    ov_k = min(k2 // 4, max(1, 2048 // max(L, 1)))
+    ov_in, ov_out = L * ov_k, M * ov_k
+    passo_in, passo_out = n_in - 2 * ov_in, n_out - 2 * ov_out
+    k_spec = n_out // 2 + 1
+    escala = M / L
+    # janela suave só na borda externa do overlap (o miolo mantido fica 100% plano): elimina ringing de borda (< -90 dB)
+    taper = max(16, ov_in // 2)
+    rampa = 0.5 * (1.0 - torch.cos(torch.linspace(0.0, math.pi, taper, device=t.device, dtype=t.dtype)))
+    partes = []
+    pos = 0
+    while pos < n:
+        ini, fim = pos - ov_in, pos - ov_in + n_in
+        esq, dir_ = max(0, -ini), max(0, fim - n)
+        seg = t[:, max(0, ini):min(n, fim)]
+        if esq or dir_:
+            seg = F.pad(seg, (esq, dir_))
+        else:
+            seg = seg.clone()
+        seg[:, :taper] *= rampa
+        seg[:, -taper:] *= rampa.flip(0)
+        espec = torch.fft.rfft(seg, dim=-1)
+        espec = espec[:, :k_spec] if espec.shape[-1] >= k_spec else F.pad(espec, (0, k_spec - espec.shape[-1]))
+        y = torch.fft.irfft(espec, n=n_out, dim=-1) * escala
+        partes.append(y[:, ov_out:ov_out + passo_out])
+        pos += passo_in
+    return torch.cat(partes, dim=-1)[:, :n_novo]
+
+
 def ler(caminho, mono=False):
-    """Lê WAV 16 bits de qualquer taxa; reamostra para 48 kHz na GPU (FFT)."""
+    """Lê WAV 16 bits de qualquer taxa; reamostra para 48 kHz em blocos float32 (baixo uso de VRAM/RAM)."""
     with wave.open(caminho, "rb") as w:
         sr, ch = w.getframerate(), w.getnchannels()
         x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
-    t = torch.from_numpy(x.astype(np.float32) / 32768).to(DEV).view(-1, ch).T  # (ch, n)
-    if mono and ch > 1:
-        t = t.mean(0, keepdim=True)
-    if sr != SR:
-        n, n_novo = t.shape[-1], int(round(t.shape[-1] * SR / sr))
-        # completa com silêncio até L·2^k (saída M·2^k): tamanho que a FFT da placa já sabe calcular. No tamanho exato da
-        # música ela compilava o cálculo a cada vídeo (41,8 s na música de um vídeo, 8,3 s na narração; agora 4,4 s e 1,8 s)
-        g = math.gcd(sr, SR)
-        L, M = sr // g, SR // g
-        k2 = 1 << max(0, math.ceil(math.log2(-(-n // L))))
-        espec = torch.fft.rfft(F.pad(t.double(), (0, L * k2 - n)), dim=-1)
-        k = M * k2 // 2 + 1
-        espec = espec[:, :k] if espec.shape[-1] >= k else F.pad(espec, (0, k - espec.shape[-1]))
-        t = (torch.fft.irfft(espec, n=M * k2, dim=-1)[:, :n_novo] * (M / L)).float()
+    with torch.inference_mode():
+        t = torch.from_numpy(x.astype(np.float32) / 32768).to(DEV).view(-1, ch).T  # (ch, n)
+        if mono and ch > 1:
+            t = t.mean(0, keepdim=True)
+        if sr != SR:
+            t = _reamostrar_bloco(t, sr)
     return t
 
 
@@ -57,15 +85,14 @@ def gravar(caminho, x):
 
 
 def biquad_resp(b, a, n):
-    """Resposta em frequência de um biquad avaliada na grade da rFFT."""
-    w = torch.linspace(0, torch.pi, n // 2 + 1, device=DEV, dtype=torch.float64)
+    """Resposta em frequência de um biquad avaliada na grade da rFFT (calculada em float64 na CPU e convertida p/ complex64)."""
+    w = torch.linspace(0, torch.pi, n // 2 + 1, dtype=torch.float64)
     z = torch.exp(-1j * w)
-    return (b[0] + b[1] * z + b[2] * z ** 2) / (a[0] + a[1] * z + a[2] * z ** 2)
+    return ((b[0] + b[1] * z + b[2] * z ** 2) / (a[0] + a[1] * z + a[2] * z ** 2)).to(device=DEV, dtype=torch.complex64)
 
 
 def _tamanho_fft(n: int) -> int:
-    """Menor tamanho >= n só com fatores 2, 3 e 5: a FFT da placa calcula direto. Depois do corte de pausas o tamanho é
-    qualquer (com fator primo grande) e a cuFFT em double falhava (CUFFT_INTERNAL_ERROR) em narração longa numa placa de 4 GB."""
+    """Menor tamanho >= n só com fatores 2, 3 e 5: a FFT da placa calcula direto."""
     melhor = 1 << max(0, (n - 1).bit_length())
     p5 = 1
     while p5 < melhor:
@@ -80,24 +107,49 @@ def _tamanho_fft(n: int) -> int:
     return melhor
 
 
+_H_BS1770 = {}
+
+
+def _filtro_bs1770(nf: int) -> torch.Tensor:
+    if nf not in _H_BS1770:
+        # coeficientes BS.1770 a 48 kHz (pré-filtro de prateleira + passa-altas RLB)
+        _H_BS1770[nf] = (
+            biquad_resp([1.53512485958697, -2.69169618940638, 1.19839281085285], [1.0, -1.69065929318241, 0.73248077421585], nf) *
+            biquad_resp([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621], nf)
+        )
+    return _H_BS1770[nf]
+
+
 def lufs(x: torch.Tensor) -> float:
     n = x.shape[-1]
-    nf = _tamanho_fft(n)  # completa com silêncio; o resultado é cortado em n, então não entra na medida
-    # coeficientes BS.1770 a 48 kHz (pré-filtro de prateleira + passa-altas RLB)
-    h = biquad_resp([1.53512485958697, -2.69169618940638, 1.19839281085285], [1.0, -1.69065929318241, 0.73248077421585], nf) * \
-        biquad_resp([1.0, -2.0, 1.0], [1.0, -1.99004745483398, 0.99007225036621], nf)
-    y = torch.fft.irfft(torch.fft.rfft(x.double(), n=nf) * h, n=nf)[..., :n].float()
     bloco, passo = int(0.4 * SR), int(0.1 * SR)
     if n < bloco:
         return -70.0
-    ms = F.avg_pool1d((y ** 2)[None], bloco, passo)[0].sum(0)  # soma dos canais
-    l = -0.691 + 10 * torch.log10(ms + 1e-12)
-    ms = ms[l > -70]
-    if len(ms) == 0:
-        return -70.0
-    rel = -0.691 + 10 * torch.log10(ms.mean()) - 10
-    l2 = -0.691 + 10 * torch.log10(ms + 1e-12)
-    return float(-0.691 + 10 * torch.log10(ms[l2 > rel].mean()))
+    # overlap-save em blocos fixos de 262.144 amostras (~5,5 s) em float32: zero estouro de VRAM/RAM ou FP64 lento
+    nf, ov = 262_144, 4096
+    h = _filtro_bs1770(nf)
+    util = nf - 2 * ov
+    with torch.inference_mode():
+        partes = []
+        pos = 0
+        while pos < n:
+            ini, fim = pos - ov, pos - ov + nf
+            esq, dir_ = max(0, -ini), max(0, fim - n)
+            seg = x[:, max(0, ini):min(n, fim)]
+            if esq or dir_:
+                seg = F.pad(seg, (esq, dir_))
+            y = torch.fft.irfft(torch.fft.rfft(seg, n=nf) * h, n=nf)[..., ov:ov + min(util, n - pos)]
+            partes.append(y)
+            pos += util
+        y_all = torch.cat(partes, dim=-1)
+        ms = F.avg_pool1d((y_all ** 2)[None], bloco, passo)[0].sum(0)  # soma dos canais
+        l = -0.691 + 10 * torch.log10(ms + 1e-12)
+        ms = ms[l > -70]
+        if len(ms) == 0:
+            return -70.0
+        rel = -0.691 + 10 * torch.log10(ms.mean()) - 10
+        l2 = -0.691 + 10 * torch.log10(ms + 1e-12)
+        return float(-0.691 + 10 * torch.log10(ms[l2 > rel].mean()))
 
 
 def limitar(x: torch.Tensor, teto_db: float = -1.5) -> torch.Tensor:
