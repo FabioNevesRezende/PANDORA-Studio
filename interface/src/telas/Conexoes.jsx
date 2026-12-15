@@ -205,7 +205,7 @@ export default function Conexoes({ config: casco }) {
           <div className="cx-fn" data-fn="cx_pollinations">{linha("pollinations", 0)}</div>
           <div className="cx-fn" data-fn="cx_heygen">{linha("heygen", 1)}</div>
           <span className="rotulo grupo-rotulo">Vozes por API</span>
-          <div className="cx-fn" data-fn="cx_vozes_api">{linha("fish", 2)}{linha("elevenlabs", 3)}</div>
+          <div className="cx-fn" data-fn="cx_vozes_api">{linha("epidemic", 2)}{linha("fish", 3)}{linha("elevenlabs", 4)}</div>
           <div className="cx-fn" data-fn="cx_voz_google">{linha("google_tts", 4)}</div>
           <div className="cx-fn" data-fn="cx_ai33">{linha("ai33", 5)}</div>
           {!estaFora("voz_nuvem") && <div className="cx-fn" data-fn="cx_edge_voz">{linha("edge", 6)}</div>}

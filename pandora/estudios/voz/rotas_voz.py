@@ -55,6 +55,12 @@ def GET(partes, dados, h):
     if partes[2:] == ["favoritos"]:
         from ...nucleo.voz.omnivoice import vozes
         return {"ids": list(vozes.favoritos().get("ids") or []), "online": True}
+    if partes[2:] == ["epidemic", "vozes"]:
+        from ...nucleo import epidemic
+        try:
+            return {"vozes": epidemic.vozes()}
+        except epidemic.ErroEpidemic as e:
+            raise ValueError(str(e))
     if partes[2:] == ["elevenlabs", "vozes"]:  # vozes da conta (a chave fica no servidor)
         from ...nucleo.voz.narracao import eleven_vozes
         return {"vozes": eleven_vozes()}

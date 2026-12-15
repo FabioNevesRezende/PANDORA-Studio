@@ -16,6 +16,7 @@ import random
 import shutil
 from pathlib import Path
 
+from .. import epidemic
 from ..config import cfg
 from ..util import FPS, RAIZ, RESPIRO_S, dimensoes, gravar_json, ler_json, log, rodar_gpu, run_ffmpeg, sha_arquivo
 from . import conferencia_video
@@ -25,8 +26,10 @@ BIBLIOTECA = RAIZ / "biblioteca_audio"  # musica/<clima>/ e efeitos/<tipo>/, for
 
 
 def pasta_musicas() -> Path:
-    """Pasta de músicas configurada; sem configuração, a biblioteca do próprio PANDORA."""
-    return Path(cfg()["pasta_musicas"]) if cfg().get("pasta_musicas") else BIBLIOTECA / "musica"
+    """Pasta de músicas configurada; sem configuração, a da Epidemic Sound (quando ligada) ou a biblioteca do PANDORA."""
+    if cfg().get("pasta_musicas"):
+        return Path(cfg()["pasta_musicas"])
+    return epidemic.PASTA_MUSICA if epidemic.som_ligado() else BIBLIOTECA / "musica"
 
 
 def credito(faixa: Path) -> str:
@@ -66,7 +69,7 @@ def clima_da_busca(entrada: dict, c: Path) -> str:
     mc = entrada.get("musica_cfg") or {}
     clima = mc.get("clima") if mc.get("clima") in CLIMAS else ""
     auto = CLIMA_DO_ESTILO.get(entrada.get("estilo"), CLIMA_PADRAO) if not clima else ""  # só vale se a pasta já tem esse clima
-    if auto and ((c / auto).is_dir() or (auto == CLIMA_PADRAO and c == BIBLIOTECA / "musica")):  # sem a pasta, baixa uma faixa
+    if auto and ((c / auto).is_dir() or c == epidemic.PASTA_MUSICA or (auto == CLIMA_PADRAO and c == BIBLIOTECA / "musica")):  # sem a pasta, baixa uma faixa
         clima = auto
     return clima
 
@@ -79,13 +82,14 @@ def escolher_musica(p, online: bool = True) -> Path | None:
     if c.is_file():
         return c
     clima = clima_da_busca(p.entrada, c)
+    da_epidemic = c == epidemic.PASTA_MUSICA
     if clima and online:  # B: faixa nova da internet se o clima está curto ou o usuário pediu; sem rede, segue com a biblioteca
         pasta_c = c / clima
-        curto = sum(f.suffix.lower() in EXT_MUSICA for f in pasta_c.glob("*")) < 3 if pasta_c.is_dir() else True
+        curto = sum(f.suffix.lower() in EXT_MUSICA for f in pasta_c.glob("*")) < epidemic.MUSICAS_POR_CLIMA if pasta_c.is_dir() else True
         if mc.get("buscar_nova") or curto:
             try:
                 from .musica_online import baixar_faixa_nova
-                nova = baixar_faixa_nova(clima, c)
+                nova = (epidemic.baixar_musica if da_epidemic else baixar_faixa_nova)(clima, c)
                 if nova:
                     return nova
             except Exception as e:  # nunca falha a produção por causa da rede
@@ -201,6 +205,7 @@ def etapa_montagem(p) -> str:
             if not wav.exists():
                 run_ffmpeg(["-i", str(p.pasta / "efeitos" / e["arquivo"]), "-vn", "-c:a", "pcm_s16le", str(wav)])
             eventos.append({"t": e["t"], "arquivo": str(wav), "ganho_db": e.get("ganho_db", -12)})
+    eventos = epidemic.trocar_efeitos(eventos, p.aviso)
     if eventos:
         lista_ef = p.caminho("montagem", "efeitos.json")
         gravar_json(lista_ef, eventos)
@@ -212,7 +217,7 @@ def etapa_montagem(p) -> str:
         gravar_json(arq_passos, passos)
         rodar_gpu("audio_gpu.py", "lote", arq_passos)
         if eventos:
-            log(f"  efeitos sonoros: {len(eventos)} na GPU")
+            log(f"  efeitos sonoros: {len(eventos)} na GPU" + (" (Epidemic Sound)" if epidemic.som_ligado() else ""))
 
     final = p.caminho("saida", "video_final.mp4")
     acab = {"fade": True, "fade_s": 0.8, **(p.entrada.get("acabamento") or {})}

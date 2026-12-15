@@ -28,6 +28,8 @@ export const GRUPOS = [
     {id: "antigravity", nome: "Antigravity", q: "o Antigravity do PC · com a conta e o modelo dele (o esforço vem no nome)", testes: ["antigravity"],
      extra: [["antigravity_modelo", "Modelo (só os do plano da sua conta)", "o do programa"]]}]],
   ["Vozes por API", [
+    {id: "epidemic", nome: "Epidemic Sound", q: "voz (a sua ou do catálogo), música e efeitos · usa a sua assinatura", chave: "epidemic_chave", testes: ["epidemic"], url: "https://www.epidemicsound.com/account/api-keys",
+     extra: [["epidemic_som", "Música e efeitos da Epidemic (auto = ligados; desligado = como antes)", "auto", ["auto", "desligado"]]]},
     {id: "fish", nome: "Fish Audio", q: "narração na nuvem com a voz da biblioteca · cobrado na sua conta (s2.1-pro-free é grátis)", chave: "fish_chave", testes: ["fish"], url: "https://fish.audio/app/api-keys/",
      extra: [["fish_modelo", "Modelo (s1, s2-pro, s2.1-pro, s2.1-pro-free, drama-3)", "s2.1-pro-free"], ["fish_ate", "Liberada até (AAAA-MM-DD; vazio = sem prazo)", "2026-11-29"]]},
     {id: "elevenlabs", nome: "ElevenLabs", q: "narração na nuvem com as vozes da sua conta · cobrado na sua conta", chave: "eleven_chave", testes: ["elevenlabs"], url: "https://elevenlabs.io/app/settings/api-keys",
@@ -60,7 +62,7 @@ export const OPS = {
   imagem_ia: [["auto", "Automático: Flow → ChatGPT → Pollinations"], ["pollinations", "Pollinations (grátis)"], ["flow", "Google Flow (sua conta)"],
               ["chatgpt", "ChatGPT (sua conta)"], ["openai", "OpenAI (sua chave)"], ["gemini", "Gemini (sua chave)"],
               ["externo", "Extensão do navegador (sua conta nos sites)"], ["desligado", "Desligado"]],
-  voz_motor: [["vozlab", "Local: OmniVoice na placa"], ["fish", "Fish Audio (API)"], ["elevenlabs", "ElevenLabs (API)"], ["google_tts", "Google Text-to-Speech (API)"], ["gemini_tts", "Gemini (grátis, chave do Google AI Studio)"], ["edge", "Edge TTS (nuvem)", "voz_nuvem"]],
+  voz_motor: [["vozlab", "Local: OmniVoice na placa"], ["fish", "Fish Audio (API)"], ["elevenlabs", "ElevenLabs (API)"], ["epidemic", "Epidemic Sound (API)"], ["google_tts", "Google Text-to-Speech (API)"], ["gemini_tts", "Gemini (grátis, chave do Google AI Studio)"], ["edge", "Edge TTS (nuvem)", "voz_nuvem"]],
   youtube: [["off", "Desligado"], ["cc", "Creative Commons primeiro; outros canais só na reserva (até 7 s, sem o áudio)"], ["fair_use", "Uso justo: até 7 s, sem o áudio, transformado"]],
   juiz_visual: [["true", "Claude olha as imagens"], ["false", "Desligado"]],
 };

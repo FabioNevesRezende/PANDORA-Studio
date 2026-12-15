@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "./estilo/base-v2.css";
 import "./estilo/conversa.css";
 import "./estilo/extra.css";
+import "./estilo/tema.css";
 import App from "./App.jsx";
 
 createRoot(document.getElementById("raiz")).render(
