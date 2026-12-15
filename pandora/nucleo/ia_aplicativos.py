@@ -67,7 +67,7 @@ def antigravity_aplicativo() -> bool:
 def agy_candidato(configurado: str | None) -> str | None:
     """O agy da config, do PATH ou da pasta do instalador oficial, sem conferir se abre; None se não há nenhum."""
     padrao = Path(os.environ.get("LOCALAPPDATA", "")) / "agy" / "bin" / "agy.exe"
-    return configurado or shutil.which("agy") or (str(padrao) if padrao.is_file() else None)
+    return configurado or which_atualizado("agy") or (str(padrao) if padrao.is_file() else None)
 
 
 def aviso_sem_agy() -> str:
@@ -100,7 +100,7 @@ def path_do_registro() -> str:
     return os.pathsep.join(partes)
 
 
-def _which_atualizado(nome: str) -> str | None:
+def which_atualizado(nome: str) -> str | None:
     """Procura no PATH do processo e, se não achar, no PATH atualizado do Registro do Windows."""
     c = shutil.which(nome)
     if c:
@@ -117,7 +117,7 @@ def claude_candidato(configurado: str | None) -> str | None:
     appdata = Path(os.environ.get("APPDATA", ""))
     fixos = [home / ".local" / "bin" / "claude.exe", home / ".claude" / "local" / "claude.exe",
              appdata / "npm" / "claude.exe", appdata / "npm" / "claude.cmd"]
-    c = next((str(p) for p in fixos if p.is_file()), None) or _which_atualizado("claude")
+    c = next((str(p) for p in fixos if p.is_file()), None) or which_atualizado("claude")
     return None if c and "Claude-Data" in c else c
 
 
@@ -139,7 +139,7 @@ def opencode_candidatos() -> list[Path]:
               loc / "Programs" / "ai.opencode.desktop", loc / "ai.opencode.desktop" / "resources",
               loc / "ai.opencode.desktop", loc / "Programs" / "OpenCode" / "resources", loc / "OpenCode" / "resources"]
     achados = [p / "opencode-cli.exe" for p in pastas]
-    nativo = _which_atualizado("opencode")
+    nativo = which_atualizado("opencode")
     if nativo and nativo.lower().endswith(".exe") and not _eh_gui_opencode(Path(nativo)):
         achados.append(Path(nativo))
     return achados

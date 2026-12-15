@@ -12,6 +12,7 @@ from itertools import zip_longest
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturoAtrasado
 import requests
 from ..config import cfg
+from . import guarda_busca as guarda
 from ..util import RAIZ, gravar_json, ler_json, log, sha
 
 
@@ -93,6 +94,7 @@ class Ritmo:
 
 WIKI_BUSCA_S, WIKI_BUSCA_COM_CONTATO_S = 6.0, 0.3  # 10 buscas por minuto sem identificação; 200 com contato no cabeçalho
 _RITMO_WIKI = {"busca": Ritmo(1, WIKI_BUSCA_S), "imagem": Ritmo(2)}
+_RITMO_PIXABAY = Ritmo(2, 0.65)  # o Pixabay aceita cerca de 100 pedidos por minuto; passar disso derruba o banco por 1 h
 WIKI_CACHE, WIKI_CACHE_S = RAIZ / "cache" / "wikimedia", 30 * 86400  # a mesma busca (o mesmo lugar) vale por 30 dias, entre vídeos
 _MINIS: dict[str, str] = {}  # miniatura já baixada nesta mídia: endereço -> arquivo (o acervo e a 2ª chance não pedem de novo)
 _SEGUNDA = [False]           # 2ª chance em andamento: a busca por cena espera a vez na Wikimedia em vez de pular
@@ -113,7 +115,9 @@ def _ua_wiki() -> dict:
 # IP público. O banco não muda o DNS dele a nosso favor, então o domínio fixo fecha também a troca de IP entre conferir e
 # conectar (auditoria 14/11). A busca automática não passa por aqui: os endereços dela vêm da API do próprio banco.
 DOMINIOS_BANCO = {"pixabay": ("pixabay.com",), "pexels": ("pexels.com",), "wikimedia": ("wikimedia.org",),
-                  "nasa": ("nasa.gov",), "archive": ("archive.org",), "youtube": ("ytimg.com",)}
+                  "nasa": ("nasa.gov",), "archive": ("archive.org",), "youtube": ("ytimg.com",), "unsplash": ("unsplash.com",)}
+# fora de propósito: Openverse e Europeana (os arquivos ficam nos servidores de cada museu ou acervo; liberar o domínio seria
+# liberar a internet) e Mapillary (o domínio das miniaturas não está confirmado)
 LIMITE_MANUAL = 1500 << 20  # 1,5 GB: maior que qualquer vídeo de banco, menor que encher o disco
 
 
@@ -359,7 +363,7 @@ OPENVERSE_INTERVALO_CHAVE_S = 0.7
 _OV_TOKEN = {"valor": None, "vence": 0.0, "confirmada": False}
 
 
-def _openverse_token() -> str | None:
+def openverse_token() -> str | None:
     """Token do Openverse (openverse_id e openverse_segredo no config.json): pedido uma vez e renovado 2 min antes de
     vencer (vale 12 h). Sem a chave, ou se o pedido falhar, a busca segue sem token, como antes."""
     c = cfg()
@@ -390,7 +394,7 @@ def _openverse(q: str, n=4) -> list[dict]:
     if _ov_fora():
         return []
     with _FILA_OPENVERSE:
-        token = _openverse_token()
+        token = openverse_token()
         intervalo = OPENVERSE_INTERVALO_CHAVE_S if token and _OV_TOKEN["confirmada"] else OPENVERSE_INTERVALO_S
         time.sleep(max(0.0, _OPENVERSE["ultimo"] + intervalo - time.time()))
         if _ov_fora():  # desligou enquanto este pedido esperava a vez
@@ -473,7 +477,7 @@ def _pixabay(q: str, video: bool, n=4, orient: str | None = None) -> list[dict]:
     params = {"key": chave, "q": q, "per_page": max(3, n), "safesearch": "true"}
     if not video:
         params.update(image_type="photo", orientation="vertical" if orient == "portrait" else "horizontal")
-    r = requests.get(url, params=params, headers=julgamento.UA, timeout=30)
+    r = _RITMO_PIXABAY.pedir(lambda: requests.get(url, params=params, headers=julgamento.UA, timeout=30))
     r.raise_for_status()
     out = []
     for h in r.json().get("hits", [])[:n]:
@@ -505,7 +509,7 @@ def _unsplash(q: str, n=4, orient: str | None = None) -> list[dict]:
                      params={"query": q, "per_page": n, "orientation": "portrait" if (orient or ("portrait" if RETRATO else "landscape")) == "portrait" else "landscape"})
     r.raise_for_status()
     return [{"provedor": "unsplash", "meio": "foto", "id": str(f["id"]), "miniatura": f["urls"]["small"],
-             "arquivo_url": f["urls"]["regular"].replace("w=1080", "w=1920"), "pagina": f["links"]["html"],
+             "arquivo_url": f["urls"]["full"], "pagina": f["links"]["html"],
              "autor": (f.get("user") or {}).get("name"), "licenca": "Unsplash License",
              "sobre": f.get("description") or f.get("alt_description")} for f in r.json().get("results", [])[:n]]
 
@@ -543,6 +547,19 @@ def _europeana(q: str, n=4) -> list[dict]:
 
 ESPACO = re.compile(r"\b(nasa|space|spacecraft|shuttle|rocket|launch|satellite|orbit|astronaut|planet|moon|lunar|mars|jupiter|saturn|venus|"
                     r"mercury|galaxy|nebula|comet|asteroid|meteor|telescope|eclipse|aurora|solar|cosmos|universe|stars?|iss)\b", re.I)
+
+
+_NASA_ESCADA = (("~large.jpg", "~medium.jpg", "~orig.jpg"), ("~medium.mp4", "~orig.mp4"))  # nem todo item tem todos os tamanhos
+
+
+def nasa_proximo(url: str) -> str | None:
+    """O tamanho seguinte da NASA para o endereço que deu 404 (listar os arquivos do item custaria um pedido por candidata)."""
+    if "images-assets.nasa.gov" in url:
+        for escada in _NASA_ESCADA:
+            for atual, proximo in zip(escada, escada[1:]):
+                if url.endswith(atual):
+                    return url[:-len(atual)] + proximo
+    return None
 
 
 def _nasa(q: str, video: bool, n=4) -> list[dict]:
@@ -592,12 +609,11 @@ def _archive_docs(q: str, video: bool):
 def _largura_da_foto(url: str) -> int:
     """Largura real da foto pelos primeiros 64 KB: o acervo quase nunca grava a largura das fotos (13/12)."""
     from PIL import ImageFile
-    with _FILA_ARCHIVE:
-        r = requests.get(url, headers={**julgamento.UA, "Range": "bytes=0-65535"}, timeout=30)
-    if not r.ok:
-        return 0
-    leitor = ImageFile.Parser()
-    leitor.feed(r.content)
+    with _FILA_ARCHIVE, requests.get(url, headers={**julgamento.UA, "Range": "bytes=0-65535"}, timeout=30, stream=True) as r:
+        if not r.ok:
+            return 0
+        leitor = ImageFile.Parser()
+        leitor.feed(next(r.iter_content(1 << 16), b""))  # servidor que ignora o Range não faz baixar o arquivo inteiro
     return leitor.image.size[0] if leitor.image else 0
 
 
@@ -660,11 +676,11 @@ FONTES: set | None = None
 EXIGIR_LICENCA = False
 
 
-def _ligada(nome: str) -> bool:
+def ligada(nome: str) -> bool:
     return FONTES is None or nome in FONTES
 
 
-_BANCOS: dict[tuple, dict] = {}  # disjuntor por banco: (nome, posição na busca) -> {"falhas": seguidas, "fora_ate": relógio}
+_BANCOS: dict[str, dict] = {}  # disjuntor por banco: nome -> {"falhas": seguidas, "fora_ate": relógio, "onde": ponto da busca que falhou}
 _TRAVA_BANCOS = threading.Lock()
 BANCO_FALHAS, BANCO_PAUSA_S = 2, 300
 LIMITE_PAUSA_S = 3600  # limite por hora da chave (Unsplash: 50 pedidos por hora): 1 h de fora, não 5 min (auditoria 11/12)
@@ -672,36 +688,45 @@ COM_CHAVE = frozenset({"pexels", "pixabay", "unsplash", "europeana"})  # o 403 d
 QUEDAS: dict[str, int] = {}  # bancos que caíram nesta mídia (sem o limite da chave): a 2ª chance busca neles de novo
 
 
-def banco_fora(chave: tuple) -> bool:
-    return time.time() < _BANCOS.get(chave, {}).get("fora_ate", 0.0)
+def banco_fora(nome: str) -> bool:
+    return time.time() < _BANCOS.get(nome, {}).get("fora_ate", 0.0)
 
 
-def _banco_falhou(chave: tuple, e: Exception, p) -> None:
+def banco_respondeu(nome: str, onde: int = 0) -> None:
+    """Voltou a responder: a próxima queda avisa de novo. Só vale a resposta do ponto que falhou (o Pexels de vídeo e o de
+    foto são dois pedidos do mesmo banco) e a que chega depois da pausa não a cancela."""
+    with _TRAVA_BANCOS:
+        if _BANCOS.get(nome, {}).get("onde") == onde and not banco_fora(nome):
+            _BANCOS.pop(nome)
+
+
+def banco_falhou(nome: str, e: Exception, p, onde: int = 0) -> None:
     """Banco que falha: UM aviso por queda (na 1ª falha) e, com 2 falhas seguidas, ele fica de fora por 5 min. Antes
     cada busca insistia no banco fora do ar (prazo de 30 s por chamada: 50 a 150 min perdidos num vídeo de 400 planos)
     e gravava um aviso por chamada (até 2.400). Só o Openverse tinha desligamento (13/11)."""
     resp = getattr(e, "response", None)
     cod = getattr(resp, "status_code", None)
-    limite = (cod == 429 and chave[0] not in ("wikimedia", "openverse")) or (cod == 403 and chave[0] in COM_CHAVE)
+    limite = (cod == 429 and nome not in ("wikimedia", "openverse")) or (cod == 403 and nome in COM_CHAVE)
     ra = str((getattr(resp, "headers", None) or {}).get("Retry-After") or "") if limite else ""
     pausa = (min(LIMITE_PAUSA_S, max(60, int(ra))) if ra.isdigit() else LIMITE_PAUSA_S) if limite else BANCO_PAUSA_S
     with _TRAVA_BANCOS:
-        est = _BANCOS.setdefault(chave, {"falhas": 0, "fora_ate": 0.0, "avisado": False})
+        est = _BANCOS.setdefault(nome, {"falhas": 0, "fora_ate": 0.0, "avisado": False})
         est["falhas"] += 1
+        est["onde"] = onde
         avisar, pausar = not est["avisado"], est["falhas"] >= BANCO_FALHAS or limite
         est["avisado"] = True
         if pausar:
             # o limite por hora vale também nos próximos blocos; a chave recusada (403) não: ela pode ter sido trocada
             est.update(falhas=0, fora_ate=time.time() + pausa, limite=cod == 429)
             if not limite:
-                QUEDAS[chave[0]] = QUEDAS.get(chave[0], 0) + 1
+                QUEDAS[nome] = QUEDAS.get(nome, 0) + 1
     if avisar:
-        p.aviso("BANCO_INDISPONIVEL", (f"{chave[0]}: limite de pedidos da chave atingido (ou a chave foi recusada, HTTP {cod}): "
-                f"fica de fora por ~{pausa // 60} min; se repetir, confira a chave em Conexões e APIs" if chave[0] in COM_CHAVE
-                else f"{chave[0]}: limite de pedidos atingido (HTTP {cod}): fica de fora por ~{pausa // 60} min") if limite
-                else f"{chave[0]}: {type(e).__name__}: {str(e)[:120]}")
+        p.aviso("BANCO_INDISPONIVEL", (f"{nome}: limite de pedidos da chave atingido (ou a chave foi recusada, HTTP {cod}): "
+                f"fica de fora por ~{pausa // 60} min; se repetir, confira a chave em Conexões e APIs" if nome in COM_CHAVE
+                else f"{nome}: limite de pedidos atingido (HTTP {cod}): fica de fora por ~{pausa // 60} min") if limite
+                else f"{nome}: {type(e).__name__}: {str(e)[:120]}")
     if pausar:
-        log(f"  banco {chave[0]} {'no limite da chave' if limite else f'falhou {BANCO_FALHAS} vezes seguidas'}: fica de fora por "
+        log(f"  banco {nome} {'no limite da chave' if limite else f'falhou {BANCO_FALHAS} vezes seguidas'}: fica de fora por "
             f"{pausa // 60} min; a busca segue nos outros")
 
 
@@ -725,30 +750,29 @@ def buscar(cena: dict, p, so: int | None = None) -> list[dict]:
     buscas = (cena.get("busca") or [])[:3]
     indices = range(len(buscas)) if so is None else [so] if so < len(buscas) else []
     # o acervo é lento (~5 s): só a busca mais específica, em paralelo com os outros bancos (o tempo não soma)
-    acervo = _POOL_ARCHIVE.submit(_archive, julgamento.limpar_busca(buscas[0]), video) if 0 in indices and _ligada("archive") else None
+    q0 = julgamento.limpar_busca(buscas[0]) if buscas else ""
+    acervo = _POOL_ARCHIVE.submit(guarda.guardada, ("archive", 2, q0, video), lambda: _archive(q0, video)) if 0 in indices and ligada("archive") else None
     for k in indices:
         q = julgamento.limpar_busca(buscas[k])
-        ultima = k == len(buscas) - 1  # a busca mais ampla só roda nas cenas que as outras não resolveram (notas_gpu)
+        ampla = k == len(buscas) - 1 and so is not None  # a busca mais ampla só roda nas cenas que as outras não resolveram (notas_gpu)
         for i, (nome, fonte) in enumerate((("pexels", lambda: _pexels(q, video)), ("pixabay", lambda: _pixabay(q, video)),
                                            ("archive", lambda: _do_acervo(acervo) if acervo and k == 0 else []),
                                            ("pexels", lambda: _pexels(q, not video)), ("nasa", lambda: _nasa(q, video)),
                                            ("wikimedia", lambda: _wikimedia(q, esperar=_SEGUNDA[0])),
                                            ("unsplash", lambda: _unsplash(q)),
-                                           ("openverse", lambda: _openverse(q) if ultima and so is not None else []),
-                                           ("europeana", lambda: _europeana(q) if ultima and so is not None else []))):
-            if not _ligada(nome) or banco_fora((nome, i)):
+                                           ("openverse", lambda: _openverse(q) if ampla else []),
+                                           ("europeana", lambda: _europeana(q) if ampla else []))):
+            if not ligada(nome) or banco_fora(nome):
                 continue
             try:
-                for c in fonte():
+                for c in (fonte() if nome in ("wikimedia", "archive") else guarda.guardada((nome, i, q, video), fonte)):  # a Wikimedia guarda em disco; o acervo, no pedido acima
                     chave = (c["provedor"], c["id"])
                     if chave not in vistos and c.get("miniatura"):
                         vistos.add(chave)
                         cands.append(c)
-                if _BANCOS.get((nome, i)):  # voltou a responder: a próxima queda avisa de novo
-                    with _TRAVA_BANCOS:
-                        _BANCOS.pop((nome, i), None)
+                banco_respondeu(nome, i)
             except Exception as e:  # rede, resposta que não é JSON ou sem um campo: o banco fica de fora, a cena segue
-                _banco_falhou((nome, i), e, p)
+                banco_falhou(nome, e, p, i)
         if len(cands) >= 6:
             break
     por = {}  # uma de cada fonte por vez: a fonte que responde por último (o acervo) também chega ao juiz

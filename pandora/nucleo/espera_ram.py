@@ -18,10 +18,11 @@ RAM_POR_SCRIPT: dict[str, float] = {}
 RAM_POR_SCRIPT["render_gpu.py"] = 5.0  # 4,8 GB medidos em 18/11 (uma gravação levou o PC de 22 para 26,9 GB)
 # O render é o maior e o único que NÃO abre com a RAM curta: em 18/11 abriu com 23 GB em uso e o PC foi à tela preta, com
 # 3 produções perdidas. Espera a memória baixar (outra produção saindo da etapa pesada) e, se não baixar, falha alto.
-ESPERA_RENDER_S = 300  # uma linha no registro a cada 5 min: quem olha a tela vê que espera memória, não que travou
-ESPERA_RENDER_MAX_S = 45 * 60  # auditoria 11/12: eram 6 h paradas; num PC de 16 GB com o navegador aberto a memória não volta
+ESPERA_RENDER_S = 60  # uma linha no registro a cada minuto: quem olha a tela vê que espera memória, não que travou
+ESPERA_RENDER_MAX_S = 2 * 60  # espera curta (2 min): depois segue com ressalva, exceto em memória crítica (< 1 GB livre)
 ESPERA_RAM_S = 20   # o que o PANDORA solta (voz parada, trabalhador leve) devolve a memória em segundos
-RAM_FOLGA_GB = 0.5  # sobra abaixo do limite: a medida do sistema oscila e o PC de referência trava logo acima de 25 GB
+RAM_FOLGA_GB = 0.5  # sobra abaixo do limite para absorver oscilações rápidas do sistema
+RAM_CRITICA_GB = 1.0  # abaixo disso livre no Windows o render realmente trava o PC e precisa pedir para fechar programas
 
 
 def ram_a_liberar(precisa_gb: float = RAM_TRABALHADOR_GB) -> float:
@@ -91,9 +92,10 @@ RESSALVA = threading.local()  # ok=True: a espera do PC abaixo do recomendado ac
 
 def esperar_memoria_do_render(desde: float) -> None:
     """Espera a RAM para o render SEM a trava da placa (auditoria 11/12: dentro dela, a outra produção que precisava da
-    placa para terminar a etapa pesada e soltar a memória nunca andava). Alivia a memória parada dos outros programas a
-    cada minuto e escreve no registro a cada 5 min. Passou de ESPERA_RENDER_MAX_S (contado de `desde`): para com o
-    pedido claro de fechar programas e retomar, em vez de segurar a produção por horas. Abaixo da RAM recomendada
+    placa para terminar a etapa pesada e soltar a memória nunca andava). Alivia a memória parada dos outros programas
+    uma vez ao começar e escreve no registro a cada minuto. Passou de ESPERA_RENDER_MAX_S (2 min, contado de `desde`):
+    segue com a ressalva no registro, e só para com o pedido de fechar programas se sobrar menos de RAM_CRITICA_GB
+    livre. Abaixo da RAM recomendada
     (ram_baixa) a memória nunca sobra: espera pouco e grava com a ressalva de que o PC pode ficar lento."""
     import psutil
     from .util import (ESPERA_RENDER_MAX_S, ESPERA_RENDER_S, RAM_POR_SCRIPT, ErroGPU, aliviar_ram, log,
@@ -102,6 +104,7 @@ def esperar_memoria_do_render(desde: float) -> None:
     if time.time() - desde < 1:  # uma linha por espera, não uma por volta
         log(f"  RAM no limite: o render solta a placa e espera a memória baixar (até "
             f"{(ram_baixa.ESPERA_S if pouca else ESPERA_RENDER_MAX_S) // 60} min); feche outros programas e abas do navegador se puder")
+        aliviar_ram()  # alivia uma vez ao iniciar a espera, sem ficar drenando outros apps a cada minuto
     avisos = int((time.time() - desde) // ESPERA_RENDER_S)
     boas = 0
     while boas < 3:  # 3 leituras seguidas com folga (~10 s): a memória que oscila no limite não vira roda de pega-e-solta
@@ -117,17 +120,20 @@ def esperar_memoria_do_render(desde: float) -> None:
             RESSALVA.ok = True
             return
         if esperou >= ESPERA_RENDER_MAX_S:
-            quem = maiores_programas()
-            raise ErroGPU(f"Memória RAM no limite: o render esperou {ESPERA_RENDER_MAX_S // 60} min e não abriu para não "
-                          f"travar o PC (faltam liberar uns {f'{max(0.1, ram_a_liberar(precisa)):.1f}'.replace('.', ',')} GB). Feche outros programas e as abas "
-                          "do navegador que não estiver usando e retome o projeto" + (f" (quem mais ocupa: {quem})." if quem else "."))
+            livre_gb = psutil.virtual_memory().available / 2**30
+            if livre_gb < RAM_CRITICA_GB:
+                quem = maiores_programas()
+                raise ErroGPU(f"Memória RAM crítica ({livre_gb:.1f} GB livres): o render esperou {ESPERA_RENDER_MAX_S // 60} min e não abriu para não "
+                              f"travar o PC (faltam liberar uns {f'{max(0.1, ram_a_liberar(precisa)):.1f}'.replace('.', ',')} GB). Feche outros programas e as abas "
+                              "do navegador que não estiver usando e retome o projeto" + (f" (quem mais ocupa: {quem})." if quem else "."))
+            log(f"  RAM no limite há {esperou / 60:.0f} min ({livre_gb:.1f} GB livres): seguindo o render com ressalva para não interromper o vídeo (o PC pode ficar lento ou travar; feche outros programas se puder)")
+            RESSALVA.ok = True
+            return
         if esperou >= (avisos + 1) * ESPERA_RENDER_S:
             avisos += 1
             quem, falta = maiores_programas(), max(0.1, ram_a_liberar(precisa))
             livre = psutil.virtual_memory().available / 2**30
             log(f"  RAM no limite: o render espera a memória há {esperou / 60:.0f} min; livre {livre:.1f} GB, "
-                f"faltam liberar ~{falta:.1f} GB (limite_ram_pct em Ajustes)"
+                f"faltam liberar ~{falta:.1f} GB do que o PC reserva para o Windows"
                 + (f"; quem mais ocupa: {quem}" if quem else "") + ". Feche programas se puder")
         time.sleep(5)
-        if int(time.time() - desde) % 60 < 5:  # os programas de fora voltam a crescer: alivia de novo a cada minuto
-            aliviar_ram()

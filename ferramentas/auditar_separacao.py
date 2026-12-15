@@ -45,7 +45,7 @@ SO_ISTO = {"pandora/estudios": {"__init__.py", "longo", "voz"},  # gavetas: o se
            "motores": {"palito-historia"}}  # vídeo 100% animado: só o História de palito; os outros motores são da versão Pro
 # textos que só as telas pagas e a interface de antes carregam: não podem estar na interface já montada
 NA_TELA = ('"/api/shorts', '"/api/conta', '"/api/licenca', "/chat#")
-FORA = ["shorts", "cortes", "mimico", "conta", "fechar_em_3_dias"]  # fechar_em_3_dias: sem ele, os projetos prontos há 3 dias são apagados
+FORA = ["shorts", "cortes", "mimico", "conta"]
 # impressão digital da licença do PANDORA Gratuito (ferramentas/licencas/PANDORA-GRATUITO.md, quebra de linha LF)
 SHA_LICENCA = "15ccb4fd0758610e2aed9b223805e2ec468b30aa7676559fe31c8b82fcada054"
 

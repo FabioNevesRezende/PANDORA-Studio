@@ -23,8 +23,9 @@ const DUR_PROJETO = 5;
 const relogioProprio = html => {
   try { return /[\\/]cenas[\\/][^\\/]+\.html$/i.test(html) && !/__timelines|gsap/.test(fs.readFileSync(html, "utf8")); } catch { return false; }
 };
-// codificador da placa escolhido em pandora/util.py (AMF na AMD, NVENC na NVIDIA); trabalho antigo sem ele: AMF
-const CODIFICADOR = job.codificador || ["-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak"];
+// codificador da placa escolhido em pandora/util.py (AMF na AMD, NVENC na NVIDIA ou o processador no PC fraco)
+const CODIFICADOR = job.codificador;
+if (!CODIFICADOR) throw new Error("trabalho sem codificador: o Python grava job.codificador (pandora/nucleo/util.py:codificador)");
 
 // Vagas da máquina: a cópia de quadros do navegador e o JPEG→NV12 do ffmpeg ficam no processador, então no máximo
 // PANDORA_VAGAS_HTML gravações (padrão 2) rodam ao mesmo tempo; as outras esperam na fila. Vaga = pasta criada atomicamente.
@@ -54,7 +55,7 @@ const navegador = await puppeteer.launch({
   // C03 (Beta, Chrome 158): com 300 s fixos, uma pintura que nunca vinha segurava 345 s antes do caminho de sempre.
   // Teto curto (30 s); a gravação rápida da cena inteira é uma chamada só, então cresce com a maior cena (0,2 s por quadro)
   executablePath: job.chrome, headless: true, protocolTimeout: Math.max(30000, ...job.cenas.map(c => (c.quadros || 0) * 200)),
-  args: [...(process.env.PANDORA_SEM_GPU ? [] : ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-zero-copy"]),
+  args: ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-zero-copy",
          "--force-device-scale-factor=1", "--enable-blink-features=CanvasDrawElement", "--hide-scrollbars", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
 }).finally(() => apagarNoFim(perfil));  // também quando o navegador nem abre
 

@@ -12,14 +12,17 @@ from __future__ import annotations
 
 REQUISITOS = ("Windows 10 ou 11 de 64 bits; placa de vídeo AMD Radeon RX 7000 ou 9000, ou NVIDIA GeForce GTX 1050 Ti com 4 GB ou melhor "
               "(na NVIDIA, driver 551.76 ou mais novo); 16 GB de memória RAM (com menos de 13 GB grava devagar e o PC pode travar); 25 GB livres no disco.")
-PC_FRACO = ("Seu PC não atende aos requisitos mínimos, e o PANDORA ligou o modo PC fraco: grava o vídeo sem a placa, no chip "
-            "de vídeo do PC e no processador (sempre limitado a 2 núcleos, para o PC não travar), com a mesma qualidade e bem "
-            "mais devagar: um vídeo de 10 minutos leva de 1 a 3 horas. Opte pela voz grátis do Google (Gemini): crie a chave em "
-            "aistudio.google.com/apikey, cole em Conexões e escolha a voz do Gemini na etapa Voz; a mesma chave faz os tempos "
-            "da legenda. No plano grátis, o Google usa o texto e o áudio enviados. A voz local e o juiz de imagens precisam da "
-            "placa e ficam de fora.")
+SEM_GRAVADOR = ("O gravador de vídeo desta placa não funcionou em nenhum ajuste. A placa está dentro do mínimo: atualize o driver "
+                "dela e rode INSTALAR_PANDORA.bat de novo para voltar a gravar pela placa. Enquanto isso, ")
+_O_MODO = ("o PANDORA ligou o modo PC fraco: grava o vídeo sem a placa, no chip "
+            "de vídeo do PC e no processador (sempre limitado, deixando um núcleo livre quando há mais de 2 para o PC não travar), com a mesma qualidade e bem "
+            "mais devagar: um vídeo de 10 minutos leva de 1 a 3 horas. A voz grátis Edge TTS já funciona sem chave (o texto do roteiro vai pela internet para o serviço de voz da Microsoft); se preferir "
+            "a voz grátis do Google (Gemini), crie a chave em aistudio.google.com/apikey, cole em Conexões e escolha a voz do "
+            "Gemini na etapa Voz; a mesma chave faz os tempos da legenda. No plano grátis, o Google usa o texto e o áudio enviados. "
+            "A voz local e o juiz de imagens precisam da placa e ficam de fora.")
+PC_FRACO = "Seu PC não atende aos requisitos mínimos, e " + _O_MODO
 SO_NA_PLACA = ("Isto só roda na placa de vídeo, e este PC está no modo PC fraco. A voz local também precisa da placa: escolha "
-               "a voz grátis do Google (Gemini) ou outra voz por chave na etapa Voz, ou use um áudio seu.")
+               "o Edge TTS (grátis, sem chave), a voz grátis do Google (Gemini) ou outra voz por chave na etapa Voz, ou use um áudio seu.")
 
 
 def placa_ok() -> bool:
@@ -31,6 +34,8 @@ def aviso_placa() -> str:
     """Frase para leigo: o motivo gravado pelo instalador, os requisitos e o que o PANDORA faz (e não faz) nesta máquina."""
     from .config import cfg
     from .pc_fraco import ligado
+    if cfg().get("placa_causa") == "codificador" and ligado():  # a placa serve; o que falhou foi o gravador dela (instalador)
+        return SEM_GRAVADOR + _O_MODO
     motivo = str(cfg().get("placa_aviso") or "").strip()
     inicio = f"Esta placa de vídeo está fora do mínimo do PANDORA. {motivo} " if motivo else "Esta placa de vídeo está fora do mínimo do PANDORA. "
     if ligado():

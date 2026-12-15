@@ -39,7 +39,7 @@ export const CAP_A = [
         ["Placa de vídeo", "Livre, ou o que está rodando nela. O botão que abre estes avisos diz o estado numa frase: “Pandora pronta”, “Pandora trabalhando”, “Modo PC fraco · grava devagar” ou “Placa fora do mínimo · só o estúdio”. Veja o capítulo **Antes de começar: leia as configurações**."],
         ["Fila", "Quantas tarefas esperam a vez."],
         ["Motor de voz", "Ligado ou desligado."],
-        ["Processador: só organização", "O rodapé mostra esta linha em todo PC. Num PC com placa compatível, nada pesado roda no processador sem perguntar. No modo PC fraco, a montagem e a legenda rodam nele, presas a 2 núcleos: veja **Ajustes › Sistema**, onde o título vira “Processador: faz a montagem (2 núcleos)”."],
+        ["Processador: só organização", "O rodapé mostra esta linha em todo PC. Num PC com placa compatível, o trabalho pesado fica na placa (o processador só repete, com aviso, um trecho que a placa não conseguiu). No modo PC fraco, a montagem e a legenda rodam nele, deixando um núcleo livre quando há mais de 2: veja **Ajustes › Sistema**, onde o título vira “Processador: faz a montagem (deixa um núcleo livre quando há mais de 2)”."],
         ["Esperando o seu aceite", "Imagens prontas aguardando você."],
         ["Versão", "Mostra “Gratuita · dia/mês · versão” com o número (o último número sobe a cada conserto). Clique nela para abrir a janela **O que mudou**, com as notas de cada versão."],
         ["Extensão conectada", "Se a extensão do navegador está falando com o PANDORA."],

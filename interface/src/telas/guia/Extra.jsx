@@ -120,6 +120,11 @@ export default function Extra({ qual }) {
         <small>Cena que o revisor visual mandou refazer sempre busca outra mídia: a recusada não volta, mesmo quando mais da metade do bloco foi marcada.</small>
         <Fixa />
       </div>
+      <div className="gu-funcao" data-fn="mi_nota_por_texto">
+        <b>Mídia escolhida pelo título e pela descrição</b>
+        <small>Com o juiz de imagens desligado ou sem resposta, a cena fica com a foto ou o vídeo cujo título e descrição na fonte batem com o que ela pede. Quando a IA não responde, o projeto avisa que a imagem foi escolhida pela aderência do título/descrição e pede para conferir a cena.</small>
+        <Fixa />
+      </div>
       <div className="gu-funcao" data-fn="pr_midia_marcada_como_ia_nao_entra">
         <b>Mídia de banco marcada como IA não entra</b>
         <small>Foto ou vídeo que o banco etiqueta como gerado por IA não entra como material real. Em canal de tema, a cena sem lugar próprio também recusa a etiqueta que diz Europa, Ásia ou África, quando o vídeo é de um país das Américas.</small>
@@ -157,7 +162,62 @@ export default function Extra({ qual }) {
       </div>
       <div className="gu-funcao" data-fn="pr_ram_antes_da_trava">
         <b>Memória cheia não segura a placa</b>
-        <small>Com a memória (RAM) cheia, a gravação solta a placa de vídeo e espera, no máximo 45 minutos, e então para pedindo para fechar programas. Em PC com menos de 13 GB, espera uns 2 minutos e grava com ressalva. O aviso aparece antes de produzir.</small>
+        <small>Com a memória (RAM) cheia, a gravação solta a placa de vídeo e espera, no máximo 2 minutos, e então segue com ressalva no registro; só para, pedindo para fechar programas, se sobrar menos de 1 GB livre. Em PC com menos de 13 GB, também espera uns 2 minutos e grava com ressalva. O aviso aparece antes de produzir.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="pr_gravacao_cai_no_processador">
+        <b>Chip de vídeo falhou: grava no processador</b>
+        <small>Se o codificador do chip de vídeo falhar (driver, limite de gravações ao mesmo tempo), o PANDORA repete esse trecho uma vez no processador, mais devagar, em vez de perder o vídeo. O registro da produção diz que isso aconteceu.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="tempos_whisper_sem_memoria">
+        <b>Legenda sem memória na placa</b>
+        <small>Se a memória da placa de vídeo não couber o modelo grande do Whisper, os tempos da legenda usam o modelo pequeno e, se nem esse couber, rodam no processador. O projeto avisa quando foi no processador.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="voz_edge_no_pc_fraco">
+        <b>Modo PC fraco narra no Edge TTS</b>
+        <small>No modo PC fraco, se você não escolheu uma voz que funcione sem a placa (ou escolheu a do Gemini sem chave), a narração sai no Edge TTS, grátis e sem chave, e o projeto avisa. O texto do roteiro vai pela internet para o serviço de voz da Microsoft. Você pode escolher outra voz na etapa Voz.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="modo_pc_fraco_audio_ffmpeg">
+        <b>Modo PC fraco: narração normalizada pelo FFmpeg</b>
+        <small>No modo PC fraco, o volume, o pico e as pausas longas da narração são acertados pelo FFmpeg, sem carregar o PyTorch, o que poupa memória e tempo. A pausa longa fica com 0,7 s (pelo caminho da placa fica com 0,35 s), então a narração sai um pouco mais comprida. Se o FFmpeg falhar, o registro avisa e a narração segue pelo caminho de sempre.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="voz_edge_pelo_idioma">
+        <b>Edge TTS na voz do idioma do projeto</b>
+        <small>Se o projeto está em outro idioma que não o da voz do Edge TTS escolhida, o PANDORA usa uma voz do idioma do projeto, do mesmo gênero, e avisa no projeto qual voz usou. A voz que você escolheu fica quando já é do idioma do projeto, quando é uma voz multilíngue e em todo projeto em português.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="revisor_da_voz_sem_memoria">
+        <b>Revisor da voz sem memória na placa</b>
+        <small>Na voz local, se a placa de vídeo não tem memória livre para o revisor da narração, ele fica desligado naquele texto e a narração sai sem a revisão, com aviso no registro.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="leitura_de_video_sem_a_placa">
+        <b>Leitura de vídeo sem a placa</b>
+        <small>Se o FFmpeg falhar ao ler um vídeo pela placa, o PANDORA tenta de novo uma vez lendo no processador e avisa no registro.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="pr_busca_repetida_uma_vez">
+        <b>Busca repetida feita uma vez só</b>
+        <small>Durante a busca de mídia, a mesma busca em várias cenas é feita uma vez só em cada banco, o que poupa a cota grátis. Os pedidos ao Pixabay saem espaçados para não estourar o limite por minuto.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="atualizacao_zip_segura">
+        <b>Atualização que desfaz se falhar</b>
+        <small>Na atualização sem git (pelo ZIP), o PANDORA baixa e confere tudo antes de trocar. Se falhar no meio, desfaz e a pasta volta ao que era. A cópia dos arquivos trocados fica em cache\versao_anterior_zip até a próxima atualização. Seus projetos, vozes e configurações nunca são trocados.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="instalador_gravador_falho_pc_fraco">
+        <b>Gravador da placa NVIDIA falhou: modo PC fraco</b>
+        <small>Se o gravador de vídeo da placa NVIDIA não funcionar em nenhum ajuste, o instalador termina no modo PC fraco (grava sem a placa, mais devagar) e pede para atualizar o driver e rodar o instalador de novo.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="instalador_leve_baixa_legenda">
+        <b>Modelo da legenda baixado na instalação</b>
+        <small>No modo PC fraco, o instalador já baixa o modelo pequeno da legenda (cerca de 1 GB), usado quando não há chave do Gemini nem do Groq. Ele não é mais baixado no primeiro vídeo.</small>
         <Fixa />
       </div>
       <div className="gu-funcao" data-fn="pr_bancos_com_prazo">

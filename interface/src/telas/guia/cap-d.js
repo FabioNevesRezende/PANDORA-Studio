@@ -33,7 +33,7 @@ const ANTES = {
     funcoes([
       ["Perfil da máquina", "Em Ajustes › Sistema: memória, placa de vídeo, processador e disco. **Medir de novo** refaz a medida."],
       ["Pegar leve neste PC", "Mostra a recomendação com o motivo de cada ajuste e só grava quando você clica. O botão fica desligado quando não há nada a ajustar."],
-      ["Modo PC fraco", "Se a placa está fora do mínimo, a montagem roda no processador, limitada a 2 núcleos, e grava devagar (o Vídeo 100% animado continua pedindo a placa). Deixe produzindo e volte depois. O selo **ligado** aparece em Ajustes › Sistema."],
+      ["Modo PC fraco", "Se a placa está fora do mínimo, a montagem roda no processador, limitada (deixa um núcleo livre quando há mais de 2), e grava devagar (o Vídeo 100% animado continua pedindo a placa). Deixe produzindo e volte depois. O selo **ligado** aparece em Ajustes › Sistema."],
       ["Relatório do PC", "No fim da instalação, o instalador mede o computador e diz se ele é recomendado, funciona com ressalvas ou grava devagar. O relatório fica no arquivo RELATORIO_DO_PC.txt, na pasta do programa."],
       ["Aviso da placa no Início", "Uma faixa com o botão **Ver os requisitos** aparece quando a placa não atende. Ela fica lá enquanto o problema existir."],
       ["Exportar diagnóstico", "Em Ajustes › Sistema: junta o registro do PANDORA num .zip, sem chaves nem senhas, para pedir ajuda."],

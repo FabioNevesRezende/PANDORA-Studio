@@ -1,8 +1,8 @@
 # PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 """Transcrição pelo Groq (api.groq.com; chave grátis em console.groq.com): o Whisper grande na internet, com o tempo de
-cada palavra. Só no modo PC fraco (11/12/2026); sem a chave, ou se o Groq falhar,
-o Whisper pequeno roda no processador limitado (voz/tempos.py).
+cada palavra. Só no modo PC fraco ou com "Legenda pela internet" ligada; sem a chave, ou se o Groq falhar,
+o Whisper local faz os tempos (voz/tempos.py).
 
 Documentação lida em 11/12/2026 (console.groq.com/docs/speech-to-text): POST /openai/v1/audio/transcriptions, em
 multipart; response_format=verbose_json com timestamp_granularities[]=word devolve "words": [{"word", "start", "end"}];
@@ -39,6 +39,7 @@ def transcrever(wav, destino, idioma: str = "pt") -> list[dict]:
     """[{"t", "ini", "fim"}] como o Whisper da placa; grava `destino` no mesmo formato. Falha = RuntimeError com o motivo."""
     import requests
     from ..util import gravar_json, log, run_ffmpeg, sem_chaves
+    from .narracao import VozSemRede, erro_de_resposta
     mp3 = Path(destino).with_suffix(".groq.mp3")
     run_ffmpeg(["-i", str(wav), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k", str(mp3)])  # só áudio, leve: 10 min = 2,4 MB
     if mp3.stat().st_size > LIMITE:
@@ -52,11 +53,11 @@ def transcrever(wav, destino, idioma: str = "pt") -> list[dict]:
             r = requests.post(URL, headers={"Authorization": f"Bearer {chave()}"}, data=dados,
                               files={"file": (mp3.name, f, "audio/mpeg")}, timeout=600)
     except requests.RequestException as e:
-        raise RuntimeError(sem_chaves(f"GROQ_FORA: o Groq não respondeu ({type(e).__name__}: {str(e)[:120]})")) from e
+        raise VozSemRede(sem_chaves(f"GROQ_FORA: o Groq não respondeu ({type(e).__name__}: {str(e)[:120]})")) from e
     finally:
         mp3.unlink(missing_ok=True)
     if r.status_code != 200:
-        raise RuntimeError(_erro(r))
+        raise erro_de_resposta(r.status_code, _erro(r))
     resposta = r.json() or {}
     palavras = [{"t": str(w["word"]).strip(), "ini": round(float(w["start"]), 3),
                  "fim": round(max(float(w["end"]), float(w["start"]) + 0.05), 3)}

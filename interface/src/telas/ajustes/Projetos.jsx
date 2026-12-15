@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { Archive, CircleCheck, Copy, Folder, FolderPlus, HardDrive, Info, Pencil, Trash2 } from "lucide-react";
 import { hrefDe } from "../../rota.js";
+import { estaFora } from "../../dados.js";
 import { Cab, Entra, Ponte } from "./pecas.jsx";
 
 // a lista dos vídeos e as ações de cada um moram na tela Projetos; daqui cada ação abre lá
@@ -28,7 +29,7 @@ export default function Projetos() {
           href={lugar} rotulo="Fechar em Projetos" data-fn="aj_aprovado_fechar" />
         <Ponte ico={Trash2} titulo="Excluir o vídeo (vai para a Lixeira)" desc="Para confirmar, você escreve “deletar”. Dá para recuperar pela Lixeira enquanto ela não for esvaziada."
           href={lugar} rotulo="Excluir em Projetos" data-fn="aj_projetos" />
-        <p className="aj-aviso"><Info className="ico ico-p" aria-hidden="true" /><span>A produção não apaga nada sozinha. Para liberar espaço de um vídeo pronto, use Limpar render.</span></p>
+        <p className="aj-aviso"><Info className="ico ico-p" aria-hidden="true" /><span>{estaFora("fechar_em_3_dias") ? "A produção não apaga nada sozinha. Para liberar espaço de um vídeo pronto, use Limpar render." : "Um vídeo pronto há 3 dias sem o seu OK fecha sozinho: voz, mídia e blocos são apagados de vez, sem Lixeira (só a exportação completa fica). Vídeo arquivado não fecha. Para só liberar espaço, use Limpar render."}</span></p>
       </Entra>
 
       <Entra i={1} className="cartao">

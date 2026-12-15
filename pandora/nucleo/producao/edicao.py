@@ -73,7 +73,10 @@ def buscar_material(provedor: str, q: str, video: bool) -> list[dict]:
 
 def usar_material(pasta: Path, n: int, c: dict) -> dict:
     """Baixa o candidato escolhido na tela e o coloca na cena (com origem, autor e licença registrados)."""
-    from ..midia.bancos import baixar_da_tela, url_do_banco
+    from ..midia.bancos import DOMINIOS_BANCO, baixar_da_tela, url_do_banco
+    if c.get("provedor") not in DOMINIOS_BANCO:
+        raise ValueError("Este banco não permite baixar pela tela (os arquivos ficam nos servidores de cada museu ou acervo): "
+                         "use a busca automática ou outro banco.")
     if not url_do_banco(c.get("arquivo_url"), str(c.get("provedor") or "")):
         raise ValueError("Material inválido.")
     if not c.get("confirmado"):

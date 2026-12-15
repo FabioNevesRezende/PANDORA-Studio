@@ -71,7 +71,7 @@ def avisos_do_projeto(entrada: dict, memoria: bool = True) -> list[str]:
 
 
 def memoria_curta() -> str:
-    """Aviso de RAM (auditoria 11/12): a gravação pede uns 5,5 GB livres e espera no máximo 45 min por eles; num PC de
+    """Aviso de RAM (auditoria 11/12): a gravação pede uns 5,5 GB livres e espera no máximo 2 min por eles; num PC de
     16 GB o navegador aberto já tira esse espaço. Vazio se a memória dá folga."""
     import psutil
     from .. import ram_baixa
@@ -83,14 +83,14 @@ def memoria_curta() -> str:
     # a conta do ram_curta, dita como ele confere no Gerenciador de Tarefas: além dos GB livres, a folga do PC
     porque = (f"a gravação precisa de uns {virgula(precisa + RAM_FOLGA_GB)} GB e o PANDORA deixa "
               f"{100 - int(cfg().get('limite_ram_pct', 80))}% da memória de folga para o PC não travar")
-    if ram_baixa.pouca():  # abaixo do recomendado a gravação não espera 45 min: espera pouco e grava com a ressalva
+    if ram_baixa.pouca():  # abaixo do recomendado a gravação também espera pouco e grava com a ressalva
         return (f"Com {total:.0f} GB de RAM (abaixo do recomendado), a gravação espera uns {ram_baixa.ESPERA_S // 60} min pela "
                 "memória e grava assim mesmo: o PC pode ficar lento ou travar enquanto grava. Feche os outros programas e as "
                 "abas do navegador que não estiver usando.")
     if (falta := ram_a_liberar(precisa)) > 0:
         return (f"Memória RAM cheia agora ({virgula(uso)} de {total:.0f} GB em uso): feche programas ou abas do navegador "
                 f"que somem uns {virgula(max(0.1, falta))} GB ({porque}). Se não houver espaço, a gravação espera até "
-                f"{ESPERA_RENDER_MAX_S // 60} min e para pedindo isso.")
+                f"{ESPERA_RENDER_MAX_S // 60} min e segue com o aviso no registro; só para pedindo isso se sobrar menos de 1 GB livre.")
     if total < 24:
         return (f"Com {total:.0f} GB de RAM, feche os outros programas e as abas do navegador que não estiver usando "
                 f"enquanto o vídeo grava: {porque}.")

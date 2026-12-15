@@ -16,11 +16,31 @@ from pathlib import Path
 import requests
 
 from ..config import cfg
-from ..util import TravaGPU, gravar_json, ler_json, log, rodar_gpu, run_ffmpeg, sha_arquivo
+from ..audio_ffmpeg import normalizar_narracao
+from ..util import TravaGPU, gravar_json, ler_json, log, run_ffmpeg, sha_arquivo
 
 
 class VozIndisponivel(RuntimeError):
     pass
+
+
+class VozSemRede(VozIndisponivel):
+    """Falha passageira (rede caiu, prazo estourou, servidor 5xx): vale uma nova tentativa. Chave, crédito e cota
+    (401, 402, 403, 429) continuam VozIndisponivel comum e sobem na hora."""
+
+
+def erro_de_resposta(status: int, msg: str) -> VozIndisponivel:
+    return (VozSemRede if status >= 500 else VozIndisponivel)(msg)
+
+
+def com_nova_tentativa(fazer, *args):
+    """UMA nova tentativa, só para VozSemRede (decide pelo tipo do erro, não pelo texto)."""
+    try:
+        return fazer(*args)
+    except VozSemRede as e:
+        log(f"  {str(e)[:120]}; tentando de novo em 5 s")
+        time.sleep(5)
+        return fazer(*args)
 
 
 # ---------- VozLab ----------
@@ -184,15 +204,17 @@ def _omnivoice_gerar(texto: str, destino, perfil: str, vc: dict | None = None) -
 LIMITE_PEDIDO = 45_000  # o painel do VozLab aceita 50.000 caracteres por pedido; roteiros maiores vão em partes
 
 
-def partes_do_texto(texto: str, limite: int = LIMITE_PEDIDO) -> list[str]:
-    """Divide nos parágrafos (ou frases) sem cortar palavra; nada do texto se perde."""
-    if len(texto) <= limite:
+def partes_do_texto(texto: str, limite: int = LIMITE_PEDIDO, medida=len) -> list[str]:
+    """Divide nos parágrafos (ou frases) sem cortar palavra; nada do texto se perde. `medida` mede cada pedaço (padrão:
+    caracteres)."""
+    if medida(texto) <= limite:
         return [texto]
     blocos = [b for b in re.split(r"\n\s*\n", texto) if b.strip()]
-    blocos = [f for b in blocos for f in (re.split(r"(?<=[.!?…])\s+|(?<=[。！？])", b) if len(b) > limite else [b]) if f]  # japonês: sem espaço depois do 。
+    # shortcut: uma frase sozinha maior que o limite (sem .!?… nem 。！？) vai inteira; cortar em 、/vírgula se um dia aparecer
+    blocos = [f for b in blocos for f in (re.split(r"(?<=[.!?…])\s+|(?<=[。！？])", b) if medida(b) > limite else [b]) if f]  # japonês: sem espaço depois do 。
     partes, atual = [], ""
     for b in blocos:
-        if atual and len(atual) + len(b) + 2 > limite:
+        if atual and medida(atual) + medida(b) + 2 > limite:
             partes.append(atual)
             atual = ""
         atual = (atual + "\n\n" + b).strip() if atual else b.strip()
@@ -201,13 +223,13 @@ def partes_do_texto(texto: str, limite: int = LIMITE_PEDIDO) -> list[str]:
     return partes
 
 
-def narrar_em_partes(texto: str, destino, gerar, limite: int = LIMITE_PEDIDO, voz: str = "") -> dict:
+def narrar_em_partes(texto: str, destino, gerar, limite: int = LIMITE_PEDIDO, voz: str = "", medida=len) -> dict:
     """Narra em partes e junta. Na retomada, a parte já narrada só é reaproveitada se o texto dela e a voz (`voz`) são os
     mesmos (áudio velho com texto novo e, com todas reaproveitadas, info vazia caía em KeyError 'provedor')."""
     from ..util import sha
-    partes = partes_do_texto(texto, limite)
+    partes = partes_do_texto(texto, limite, medida)
     if len(partes) == 1:
-        return gerar(texto, destino)
+        return com_nova_tentativa(gerar, texto, destino)
     log(f"  roteiro com {len(texto)} caracteres: narrando em {len(partes)} partes")
     arquivos, info = [], {}
     for k, parte in enumerate(partes, 1):
@@ -218,7 +240,7 @@ def narrar_em_partes(texto: str, destino, gerar, limite: int = LIMITE_PEDIDO, vo
             info = info or guardado["info"]
         else:
             log(f"  parte {k}/{len(partes)} ({len(parte)} caracteres)")
-            info = gerar(parte, arq)
+            info = com_nova_tentativa(gerar, parte, arq)
             gravar_json(marca, {"chave": chave, "info": info})
         arquivos.append(arq)
     lista = destino.with_name("partes.txt")
@@ -298,9 +320,9 @@ def _fish_gerar(texto: str, destino, perfil: str | None, vc: dict | None) -> dic
         r = requests.post(FISH_URL, data=_msgpack(corpo), timeout=900, headers={
             "Authorization": f"Bearer {c['fish_chave']}", "model": c["fish_modelo"], "Content-Type": "application/msgpack"})
     except requests.RequestException as e:
-        raise VozIndisponivel(f"FISH_FORA: a Fish Audio não respondeu ({type(e).__name__}: {str(e)[:120]})")
+        raise VozSemRede(f"FISH_FORA: a Fish Audio não respondeu ({type(e).__name__}: {str(e)[:120]})")
     if r.status_code != 200:  # 401 chave, 402 sem crédito, 503 serviço: pendência, nunca outra voz calada
-        raise VozIndisponivel(f"FISH_RECUSOU: a Fish Audio respondeu {r.status_code}: {r.text[:200]}")
+        raise erro_de_resposta(r.status_code, f"FISH_RECUSOU: a Fish Audio respondeu {r.status_code}: {r.text[:200]}")
     bruto = destino.with_suffix(".fish.wav")
     bruto.write_bytes(r.content)
     run_ffmpeg(["-i", str(bruto), "-c:a", "pcm_s16le", str(destino)])  # só garante WAV 16 bits; reamostra na GPU
@@ -370,9 +392,9 @@ def _eleven_gerar(texto: str, destino, voz: dict | None) -> dict:
                           headers={"xi-api-key": c["eleven_chave"], "Content-Type": "application/json"},
                           json={"text": texto, "model_id": c["eleven_modelo"]})
     except requests.RequestException as e:
-        raise VozIndisponivel(f"ELEVEN_FORA: a ElevenLabs não respondeu ({type(e).__name__}: {str(e)[:120]})")
+        raise VozSemRede(f"ELEVEN_FORA: a ElevenLabs não respondeu ({type(e).__name__}: {str(e)[:120]})")
     if r.status_code != 200:  # sem crédito, chave, voz apagada: pendência, nunca outra voz calada
-        raise VozIndisponivel(_eleven_erro(r))
+        raise erro_de_resposta(r.status_code, _eleven_erro(r))
     mp3 = destino.with_suffix(".eleven.mp3")
     mp3.write_bytes(r.content)
     run_ffmpeg(["-i", str(mp3), "-c:a", "pcm_s16le", str(destino)])  # só decodifica; reamostra na GPU
@@ -388,6 +410,14 @@ def _eleven_gerar(texto: str, destino, voz: dict | None) -> dict:
 GOOGLE_URL = "https://texttospeech.googleapis.com/v1"
 GOOGLE_IDIOMA = "pt-BR"
 GOOGLE_LIMITE = 2400  # o Google aceita até 5000 bytes por pedido; letra com acento ocupa 2 bytes, então 2400 caracteres cabem
+
+
+def google_medida(s: str) -> int:
+    """O limite do Google é em bytes: japonês ocupa 3 por letra (2400 letras = 7200 bytes, recusado). Medida
+    >= metade dos bytes, então 2400 garante <= 4800 bytes; no português (<= 2 bytes por letra) é a contagem de sempre."""
+    return max(len(s), (len(s.encode("utf-8")) + 1) // 2)
+
+
 GOOGLE_VOZ = re.compile(r"[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9-]{1,60}")  # ex.: pt-BR-Chirp3-HD-Achernar, pt-BR-Neural2-A
 _GOOGLE_FAMILIA = (("Chirp3-HD", "Chirp 3 HD"), ("Chirp-HD", "Chirp HD"), ("Studio", "Studio"), ("Neural2", "Neural2"),
                    ("Wavenet", "WaveNet"), ("Standard", "Standard"))
@@ -478,9 +508,9 @@ def google_gerar(texto: str, destino, voz: dict | None) -> dict:
                           json={"input": {"text": texto}, "voice": {"languageCode": "-".join(voz["id"].split("-")[:2]), "name": voz["id"]},
                                 "audioConfig": {"audioEncoding": "LINEAR16"}})
     except requests.RequestException as e:
-        raise VozIndisponivel(f"GOOGLE_FORA: o Google não respondeu ({type(e).__name__}: {str(e)[:120]})")
+        raise VozSemRede(f"GOOGLE_FORA: o Google não respondeu ({type(e).__name__}: {str(e)[:120]})")
     if r.status_code != 200:  # chave, API desligada, faturamento, cota: pendência, nunca outra voz calada
-        raise VozIndisponivel(_google_erro(r))
+        raise erro_de_resposta(r.status_code, _google_erro(r))
     try:
         audio = base64.b64decode((r.json() or {}).get("audioContent") or "")
     except (ValueError, AttributeError):
@@ -505,20 +535,39 @@ def edge_liberada() -> str | None:
     return "EDGE_AUSENTE: Falta instalar o pacote da voz da nuvem (edge-tts) neste PC. Rode INSTALAR_PANDORA.bat uma vez ou escolha outra voz em Conexões → Quem atende."
 
 
-def _edge_gerar(texto: str, destino) -> dict:
+EDGE_PRAZO_S = 120  # uma parte de até 4000 caracteres volta em segundos; passou disso, pendurou
+
+
+def _edge_gerar(texto: str, destino, voz: str | None = None) -> dict:
     if motivo := edge_liberada():
         raise VozIndisponivel(motivo)
+    import aiohttp
     import edge_tts
 
-    voz = cfg()["edge_voz"]
+    voz = voz or cfg()["edge_voz"]
     log(f"  Edge TTS ({voz})")
     mp3 = destino.with_suffix(".mp3")
-    asyncio.run(edge_tts.Communicate(texto, voz, rate="+0%").save(str(mp3)))
+
+    async def narrar():
+        await asyncio.wait_for(edge_tts.Communicate(texto, voz, rate="+0%").save(str(mp3)), EDGE_PRAZO_S)
+    try:
+        asyncio.run(narrar())
+    except (asyncio.TimeoutError, OSError, aiohttp.ClientError, edge_tts.exceptions.EdgeTTSException) as e:  # rede, prazo, sem áudio
+        raise VozSemRede(f"EDGE_FORA: a voz da nuvem não respondeu ({type(e).__name__}).") from e
     run_ffmpeg(["-i", str(mp3), "-c:a", "pcm_s16le", str(destino)])  # só decodifica; reamostra na GPU
+    mp3.unlink(missing_ok=True)
     return {"provedor": "edge_tts", "voz": voz}
 
 
 # ---------- pós-processamento (GPU) ----------
+
+def limpar_temporarios(destino) -> None:
+    """Apaga o que a voz por API deixa ao lado do áudio (.mp3 e *.fish.wav, *.google.wav...). Ficam as partes
+    (_parteN.wav/.json) e partes.txt, que a retomada reaproveita."""
+    for f in destino.parent.glob(destino.stem + "*"):
+        if f.suffix == ".mp3" or "." in f.stem:
+            f.unlink(missing_ok=True)
+
 
 def aviso_revisao(p, info: dict) -> None:
     """Trecho que a revisão Whisper marcou (fora da curva ou com falha) vira pendência visível na Revisão: antes ficava só
@@ -631,18 +680,20 @@ def _voz_google(e, fala, bruto) -> dict:  # nuvem: sem a trava da placa; chave, 
     if motivo := google_liberada():
         raise RuntimeError(motivo)
     vg = e.get("voz_google") or {}
-    return narrar_em_partes(fala, bruto, lambda t, d: google_gerar(t, d, vg), GOOGLE_LIMITE, voz=repr(("google_tts", vg.get("id"))))
+    return narrar_em_partes(fala, bruto, lambda t, d: google_gerar(t, d, vg), GOOGLE_LIMITE, voz=repr(("google_tts", vg.get("id"))),
+                            medida=google_medida)
 
 
 def _voz_edge(e, fala, bruto) -> dict:
-    return narrar_em_partes(fala, bruto, _edge_gerar, 4000, voz=repr(("edge", cfg()["edge_voz"])))
+    voz = e.get("voz_edge_usada") or cfg()["edge_voz"]
+    return narrar_em_partes(fala, bruto, lambda t, d: _edge_gerar(t, d, voz), 4000, voz=repr(("edge", voz)))
 
 
 def _voz_gemini(e, fala, bruto) -> dict:  # nuvem, chave grátis do AI Studio: chave ou cota viram pendência
     from . import gemini
     if motivo := gemini.liberada():
         raise RuntimeError(motivo)
-    voz, idioma = (e.get("voz_gemini") or {}).get("id") or "", (e.get("voz_cfg") or {}).get("idioma") or "pt"
+    voz, idioma = (e.get("voz_gemini") or {}).get("id") or "", e.get("idioma_voz") or "pt"
     return narrar_em_partes(fala, bruto, lambda t, d: gemini.falar(t, d, voz, idioma), gemini.LIMITE,
                              voz=repr(("gemini_tts", voz)))
 
@@ -670,7 +721,7 @@ def _voz_epidemic(e, fala, bruto) -> dict:  # nuvem: sem a trava da placa
     if motivo := epidemic.liberada():
         raise RuntimeError(motivo)
     ve = e.get("voz_epidemic") or {}
-    idioma = (e.get("voz_cfg") or {}).get("idioma") or "pt"
+    idioma = e.get("idioma_voz") or "pt"
     return narrar_em_partes(fala, bruto, lambda t, d: _epidemic_gerar(t, d, ve, idioma), EPIDEMIC_LIMITE,
                              voz=repr(("epidemic", ve.get("id"), idioma)))
 
@@ -684,7 +735,8 @@ def etapa_voz(p) -> str:
     texto = roteiro["texto"]
     e = p.entrada
     from ..idioma_tela import codigo
-    fala = texto_para_voz(texto, (e.get("voz_cfg") or {}).get("idioma") or codigo(e), roteiro.get("leituras"))
+    idioma = (e.get("voz_cfg") or {}).get("idioma") or codigo(e)
+    fala = texto_para_voz(texto, idioma, roteiro.get("leituras"))
     bruto = p.caminho("audio", "narracao_bruta.wav")
     final = p.caminho("audio", "narracao.wav")
 
@@ -693,14 +745,27 @@ def etapa_voz(p) -> str:
         info = {"provedor": "importado", "arquivo": e["audio_importado"]}
     else:
         motor = e.get("voz") or cfg().get("voz_motor") or "vozlab"  # o projeto escolhe; sem escolha, o padrão das Configurações
+        from ..pc_fraco import ligado as _pc_fraco_ligado
+        sem_gemini = motor == "gemini_tts" and not cfg().get("gemini_chave")
+        if (motor == "vozlab" or sem_gemini) and _pc_fraco_ligado() and edge_liberada() is None:
+            motor = "edge"
+            log("  modo PC fraco sem voz por API escolhida: usando Edge TTS na nuvem (grátis, sem chave)")
+            p.aviso("VOZ_PC_FRACO_EDGE", "Modo PC fraco: a voz escolhida não roda neste PC (precisa da placa de vídeo ou de uma chave), então a narração saiu no Edge TTS, "
+                    "grátis e sem chave. O texto do roteiro foi enviado pela internet ao serviço de voz da Microsoft. Você pode escolher outra voz na etapa Voz.")
         gerar_motor = _MOTORES.get(motor) if isinstance(motor, str) else None
         if gerar_motor is None:  # motor que não existe: pendência, nunca uma voz qualquer no lugar
             raise RuntimeError(f"VOZ_MOTOR: o motor de voz '{motor}' não existe. Escolha a voz de novo na etapa Voz.")
-        info = gerar_motor(e, fala, bruto)
+        if motor == "edge":
+            from . import edge_voz
+            e = {**e, "voz_edge_usada": edge_voz.escolher(p, cfg()["edge_voz"], idioma)}
+        try:
+            info = gerar_motor({**e, "idioma_voz": "pt" if idioma == "xx" else idioma}, fala, bruto)  # idioma sem nome: como antes
+        finally:
+            limpar_temporarios(bruto)
 
-    # volume -14 LUFS (unidade de volume percebido), teto de pico e pausas longas encurtadas: tudo na GPU
+    # volume -14 LUFS (unidade de volume percebido), teto de pico e pausas longas encurtadas: na GPU (no PC fraco, pelo FFmpeg)
     medidas = p.caminho("audio", "normalizacao.json")
-    rodar_gpu("audio_gpu.py", "normalizar", bruto, final, "1" if e.get("cortar_silencios", True) else "0", medidas)
+    normalizar_narracao(bruto, final, bool(e.get("cortar_silencios", True)), medidas)
     m = ler_json(medidas)
     from ..util import sha
     info.update(duracao=m["duracao"], amostras=m["amostras"], silencio_removido_s=m["silencio_removido_s"],

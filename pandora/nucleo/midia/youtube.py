@@ -284,6 +284,8 @@ def quadros(info: dict, pasta: Path, prefixo: str, n: int = 4) -> list[tuple[Pat
                 continue
         if p.returncode == 0 and arq.exists():
             out.append((arq, t))
+        else:
+            log(f"  quadro {k} do vídeo do YouTube não saiu ({p.stderr.decode('utf-8', 'replace').strip()[-100:] or 'sem mensagem'})")
     return out
 
 

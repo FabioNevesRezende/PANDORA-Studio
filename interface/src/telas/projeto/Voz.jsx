@@ -56,9 +56,9 @@ export default function Voz({ params, fila, config, ir }) {
   useEffect(() => {
     if (!temP || !mostraEpidemic || epidemic) return undefined;
     let vivo = true;
-    carregarEpidemic().then(r => { if (vivo) setEpidemic(r || {}); }).catch(er => { if (vivo) setEpidemic({ erro: er.message || String(er) }); });
+    carregarEpidemic(id).then(r => { if (vivo) setEpidemic(r || {}); }).catch(er => { if (vivo) setEpidemic({ erro: er.message || String(er) }); });
     return () => { vivo = false; };
-  }, [temP, mostraEpidemic, epidemic]);
+  }, [temP, mostraEpidemic, epidemic, id]);
   const mostraGoogle = motorTela === "google_tts";
   useEffect(() => {
     if (!temP || !mostraGoogle || google) return undefined;

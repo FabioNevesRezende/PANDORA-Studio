@@ -4,6 +4,68 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.1.0
+- PC com gráfico integrado ou pouca memória não fica mais parado no meio do vídeo (os dois primeiros itens valem em
+  qualquer PC, também com placa de vídeo boa: o processador só entra para repetir o que a placa não conseguiu):
+  - se o chip de vídeo falhar ao gravar um trecho, o PANDORA repete esse trecho uma vez no processador, mais devagar,
+    e escreve isso no registro da produção (vale para os trechos que o FFmpeg junta; a gravação das cenas continua
+    escolhendo o gravador no começo);
+  - legenda: se a memória da placa não der para o Whisper, ele usa o modelo pequeno e, se nem esse couber, roda no
+    processador. O projeto avisa quando isso acontece;
+  - memória RAM: o render espera a memória baixar por no máximo 2 minutos e segue, com o aviso no registro de que
+    o PC pode ficar lento. Em PC com 13 GB de RAM ou mais, só para quando sobra menos de 1 GB livre (nos menores
+    ele já seguia sempre);
+  - modo PC fraco: se a voz escolhida precisa da placa (ou é a do Gemini sem chave), a narração sai no Edge TTS,
+    grátis e sem chave, e o projeto avisa. O texto do roteiro vai pela internet para o serviço de voz da Microsoft.
+    Você pode escolher outra voz na etapa Voz.
+- Modo PC fraco mais rápido: o FFmpeg faz o movimento da câmera, a cor, a vinheta e o grão. As cenas de foto saem
+  cerca de duas vezes mais rápido; as de filmagem e de animação, de 3 a 4 vezes (medido com o processador limitado a
+  4 threads). Cena com avatar, cartão ou efeito que o FFmpeg não faz segue pelo caminho de antes.
+- Modo PC fraco: a narração é acertada (volume, pico e pausas longas) pelo FFmpeg, sem carregar o PyTorch. Numa
+  narração de 6 minutos: 1 segundo e 54 MB de memória, contra 26 segundos e 1,1 GB. A pausa longa fica com 0,7 s
+  (pelo caminho da placa fica com 0,35 s), então a narração sai um pouco mais comprida.
+- Modo PC fraco: o teste que escolhe o gravador do vídeo passou a usar o tamanho do vídeo (1920x1080). Um chip que só
+  aceitava quadro pequeno passava no teste e falhava no meio da montagem.
+- O fechamento em 3 dias voltou, agora explicado na tela (isto desfaz a nota da 1.0.11). Um vídeo pronto há 3 dias sem
+  o seu OK fecha sozinho: a voz, a mídia baixada, os blocos e o render são apagados de vez, sem Lixeira, e fica só a
+  pasta saida (vídeo final, capa, legendas e roteiro). Para quem já tinha vídeos prontos, os 3 dias começam a contar
+  na primeira vez que esta versão abrir. Projeto arquivado, projeto sem vídeo pronto e projeto com etapa que falhou
+  nunca fecham, e mexer no projeto (trocar uma mídia, editar a linha do tempo, refazer uma etapa) recomeça os 3 dias.
+  O aviso aparece na Entrega, em Ajustes › Projetos e pastas e no Guia.
+- Conexões: o botão Testar do Edge TTS consulta o serviço de verdade (antes só via se o pacote estava instalado); o
+  Openverse pode ser testado sem chave; Unsplash, Europeana e Mapillary também ganharam o teste da chave; a NASA e o Internet Archive (sem chave) ganharam
+  o cartão com o botão Testar.
+- Voz: quando a rede cai, as vozes por API e a transcrição tentam mais uma vez; o Edge TTS ganhou prazo e, quando
+  o projeto está em outro idioma, usa uma voz desse idioma (do mesmo gênero) e avisa qual foi (projeto em português
+  fica sempre com a voz que você escolheu); a lista de vozes do Epidemic mostra as do idioma do projeto; no Google, textos em japonês, chinês e coreano não passam mais do limite por
+  pedido; os arquivos temporários da voz são apagados no fim; o áudio estéreo é lido certo na legenda.
+- Nova opção "Legenda pela internet" (Ajustes › Sistema, desligada por padrão): os tempos da legenda podem vir do
+  Gemini ou do Groq, com chave grátis, também em PC com placa pequena. Com ela ligada, todo áudio que o PANDORA
+  transforma em texto (a narração, o vídeo de um link que você manda ouvir e o áudio de referência de uma voz) sai
+  do PC, por isso só liga quem quiser.
+- Mídia: a mesma busca em várias cenas é feita uma vez só em cada banco (poupa a cota grátis) e os pedidos ao Pixabay
+  saem espaçados; um banco que bateu no limite fica de fora inteiro (foto e vídeo); NASA e Unsplash voltaram a baixar; quando o
+  FFmpeg reclama ao ler um vídeo, sai um aviso no projeto (os outros arquivos ficam no registro) em vez de nada; sem a placa, o juiz visual confere em folhas
+  de 4 cenas (menos perguntas à IA) e, com o juiz desligado, o material ganha nota pelo texto.
+- Imagens por IA: o pedido não repete mais "vertical 9:16" ou "horizontal 16:9"; a espera do Pollinations não segura
+  as outras gerações; o pedido ao navegador não some antes de a imagem atrasada chegar.
+- IA de texto: erro passageiro do serviço (5xx) tenta de novo com espera; chave recusada vira aviso claro.
+- Instalador: o download dos modelos retoma de onde parou; os pacotes da placa têm versão fixa; instalar em pasta de
+  rede para no começo com a explicação; se o teste do gravador da placa falhar, o instalador avisa e diz o que fazer
+  (atualizar o driver ou mandar o diagnóstico); numa placa NVIDIA cujo gravador não funciona em nenhum ajuste, a
+  instalação termina no modo PC fraco em vez de parar, e o estúdio pede para atualizar o driver e instalar de novo;
+  com duas placas NVIDIA, a conta dos requisitos usa a escolha segura; no modo PC fraco, o modelo pequeno da legenda
+  (cerca de 1 GB) é baixado na instalação, não mais no primeiro vídeo.
+- Atualização sem git (pelo ZIP): o PANDORA baixa e confere tudo antes de trocar; se falhar no meio, desfaz e a pasta
+  volta ao que era; a cópia dos arquivos trocados fica em cache\versao_anterior_zip até a próxima atualização; o
+  arquivo que saiu da versão nova é retirado; um ZIP mais velho que a versão publicada é recusado; arquivo do programa
+  marcado como só leitura não trava mais a troca. Projetos, vozes e configurações nunca são trocados.
+- Placa de vídeo: se o FFmpeg falhar com a leitura do vídeo pela placa ligada, ele repete uma vez sem ela, com aviso
+  no registro; na voz local, sem memória livre na placa para o revisor da narração, ele fica desligado naquele texto
+  (com aviso) em vez de derrubar a voz.
+- Porta: o atalho, o plugue do PANDORA e o atualizador acham a porta que o servidor abriu (antes só a 4330); o Codex e
+  o Antigravity são achados mesmo quando instalados com o estúdio aberto.
+
 ## 1.0.11
 - Nada mais é apagado sozinho: a limpeza automática que entrou na 1.0.7 não apagava só o render. Ela fechava todo
   projeto pronto havia mais de 3 dias e apagava de vez a voz, a mídia baixada e os blocos, deixando só a pasta saida

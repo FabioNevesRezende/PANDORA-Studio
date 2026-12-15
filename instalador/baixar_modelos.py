@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 """Baixa os pesos dos modelos das fontes oficiais para runtime/modelos (roda no Python da placa, sem usar a placa).
 Já baixado = pula (pode rodar de novo para continuar um download que caiu). Com --leve (modo PC fraco): só os detectores
-de cabeça (4 MB), que rodam no DirectML do chip de vídeo do PC; o resto é da placa.
+de cabeça (4 MB), que rodam no DirectML do chip de vídeo do PC, e o Whisper pequeno (a legenda sem chave); o resto é da placa.
 B20 (Beta): cada modelo do Hugging Face vem numa revisão fixa (a que roda no PANDORA de referência) e cada arquivo
 avulso confere o SHA256 (EasyOCR: o MD5 que o próprio pacote traz). Arquivo diferente é apagado e o download para.
 
@@ -11,9 +11,12 @@ Uso: runtime\\venv_gpu\\Scripts\\python.exe instalador\\baixar_modelos.py
 from __future__ import annotations
 
 import hashlib
+import http.client
 import shutil
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -25,8 +28,9 @@ os.environ["HF_HOME"] = str(MODELOS)  # o cache de download (xet) cai aqui, não
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 PESOS = ["*.json", "*.safetensors", "*.txt", "*.model", "*.jinja", "*.tiktoken"]  # sem cópias .bin/.msgpack/.h5 repetidas
+WHISPER_PEQUENO = "openai/whisper-small"  # o mesmo de pandora/nucleo/pc_fraco.py (o teste confere)
 HF = [("openai/whisper-large-v3-turbo", "41f01f3fe87f28c78e2fbf8b568835947dd65ed9", PESOS),    # tempos das palavras
-      ("openai/whisper-small", "973afd24965f72e36ca33b3055d56a652f456b4d", PESOS),             # revisão da narração
+      (WHISPER_PEQUENO, "973afd24965f72e36ca33b3055d56a652f456b4d", PESOS),                    # revisão da narração; no modo leve, a legenda
       ("k2-fsa/OmniVoice", "c5fdb5ccb189668d56333f77ba2629f4cd7535f4", PESOS),                 # voz
       ("google/siglip2-base-patch16-224", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", PESOS)]  # juiz visual e estilos
 ARQUIVOS = [
@@ -75,10 +79,30 @@ def baixar(url: str, destino: Path, sha256: str | None = None) -> None:
         return
     destino.parent.mkdir(parents=True, exist_ok=True)
     tmp = destino.with_suffix(destino.suffix + ".parcial")
-    print(f"  baixando {destino.name}…", flush=True)
-    with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
-        while bloco := r.read(1 << 20):
-            f.write(bloco)
+    for tentativa in (1, 2, 3):
+        ja = tmp.stat().st_size if tmp.exists() else 0
+        pedido = urllib.request.Request(url, headers={"Range": f"bytes={ja}-"} if ja else {})
+        print(f"  baixando {destino.name}…" + (f" (retomando de {ja >> 20} MB)" if ja else ""), flush=True)
+        try:
+            with urllib.request.urlopen(pedido, timeout=120) as r:
+                retomou = ja and r.status == 206  # o servidor que ignora o Range manda tudo de novo (200): recomeça
+                recebido = 0
+                with open(tmp, "ab" if retomou else "wb") as f:
+                    while bloco := r.read(1 << 20):
+                        f.write(bloco)
+                        recebido += len(bloco)
+                if recebido != int(r.headers.get("Content-Length", recebido)):  # o read() não avisa quando a conexão cai no meio
+                    raise http.client.IncompleteRead(b"")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 416:  # o .parcial já era o arquivo inteiro
+                break
+            if tentativa == 3 or e.code < 500:
+                raise SystemExit(f"{destino.name}: o servidor respondeu {e.code}.")
+        except (OSError, http.client.HTTPException) as e:  # rede caiu no meio (URLError e timeout são OSError)
+            if tentativa == 3:
+                raise SystemExit(f"{destino.name}: a internet caiu ({type(e).__name__}). Rode o instalador de novo: continua de onde parou.")
+        time.sleep(5 * tentativa)
     if sha256:
         conferir(tmp, sha256)
     os.replace(tmp, destino)
@@ -121,7 +145,7 @@ def hf(repo: str, revisao: str, padroes: list[str]) -> None:
 
 def main() -> int:
     leve = "--leve" in sys.argv
-    for repo, revisao, padroes in ([] if leve else HF):
+    for repo, revisao, padroes in (h for h in HF if not leve or h[0] == WHISPER_PEQUENO):
         hf(repo, revisao, padroes)
     arquivos = [a for a in ARQUIVOS if not leve or a[0].startswith("opencv_zoo/")]
     for nome, url, sha in arquivos:

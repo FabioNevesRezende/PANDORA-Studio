@@ -46,6 +46,8 @@ def _guardar_quadros(arq, esc: dict, cena: dict, pasta, p) -> None:
                            capture_output=True, timeout=60)
         if r.returncode == 0 and q.exists():
             quadros.append(q)
+        else:
+            log(f"  cena {cena['n']:03d}: quadro {k} do vídeo não saiu ({r.stderr.decode('utf-8', 'replace').strip()[-100:] or 'sem mensagem'})")
     if len(quadros) < QUADROS_POR_VIDEO:
         return
     ent = pasta / "nitidez_entrada.json"

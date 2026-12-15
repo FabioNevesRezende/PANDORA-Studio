@@ -40,7 +40,7 @@ export function Regras({ vozlab }) {
         <div className="fl-bloco">
           <span className="rotulo">Processador</span>
           <span className="fl-bloco-titulo">só organização</span>
-          <span className="texto-p">Se algo pesado precisar do processador, a Pandora para e pergunta antes.</span>
+          <span className="texto-p">O trabalho pesado fica na placa. Só se o gravador da placa falhar num trecho, ou faltar memória nela para a legenda, o PANDORA repete aquela parte no processador, mais devagar, e avisa no registro ou no projeto.</span>
         </div>
       </div>
       <div className="fl-recolhivel-pe">

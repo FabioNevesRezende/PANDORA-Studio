@@ -4,7 +4,7 @@
 
 O instalador liga o modo (config `modo_pc_fraco`) quando a placa fica fora do mínimo ("Liga sozinho, com aviso"). Aí:
 - o cálculo das cenas, do volume e da mixagem (gpu/render_gpu.py, audio_gpu.py) vai ao processador, sempre preso a
-  2 núcleos e 4 threads (util.limitar_recursos chama `preparar`; os trabalhadores recebem PANDORA_DISPOSITIVO=cpu);
+  físicos - 1 núcleos (piso 2) e o dobro em threads (util.limitar_recursos chama `preparar`; os trabalhadores recebem PANDORA_DISPOSITIVO=cpu);
 - o vídeo é gravado no chip de vídeo do PC quando existe (AMF, NVENC, QuickSync ou o do Windows) e, sem nenhum, no
   processador limitado ("Processador como último");
 - os tempos da legenda vêm do Gemini ou do Groq (chaves grátis), depois do Whisper pequeno no processador e, por
@@ -86,10 +86,11 @@ def barrar(script: str) -> None:
 
 @functools.lru_cache(maxsize=None)
 def _grava(cod: str, args: tuple) -> bool:
-    """O chip grava de verdade? O FFmpeg lista os gravadores que conhece, não os que o PC tem: 3 quadros de teste."""
+    """O chip grava de verdade? O FFmpeg lista os gravadores que conhece, não os que o PC tem: 3 quadros de teste,
+    no tamanho do vídeo (um chip que aceita quadro pequeno e recusa 1080p só falharia no meio da montagem)."""
     from .util import ffmpeg_exe
     try:
-        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=30",
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=30",
                             "-frames:v", "3", "-pix_fmt", "nv12", "-c:v", cod, *args, "-f", "null", "-"],
                            capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired):

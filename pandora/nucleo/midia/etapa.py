@@ -205,6 +205,7 @@ class TrechoReprovado(RuntimeError):
 
 
 _VIDEOS_COM_MARCA: set[str] = set()  # vídeos do YouTube cujo trecho baixado mostrou marca d'água ou legenda (a etapa zera)
+_SEM_QUADRO = [False]  # o aviso de quadro que não saiu já foi dado nesta mídia (a etapa zera)
 _JULGADO = ("nota", "qc", "vista", "nao_vista", "juiz", "neg", "assunto_errado", "tipo_img", "logo_canto", "sem_cor")
 
 
@@ -214,7 +215,7 @@ def _conferir_trecho(arq, esc: dict, cena: dict, pasta, p) -> None:
     d'água nem quem entra em cena depois. Prova de 17/11: das 21 filmagens escolhidas, 6 foram trocadas à mão (3 com um
     logo de site, uma selfie de vlog com legenda, 2 com gente na frente) e o quadro cheio acusa as 6.
     Reprovado: levanta TrechoReprovado e a próxima candidata entra (_baixar_a_melhor). Sem quadro ou sem a placa: fica
-    valendo a conferência da miniatura."""
+    valendo a conferência da miniatura (com um aviso visível, nunca uma volta ao processador)."""
     import subprocess
     from ..util import duracao_midia, ffmpeg_exe
     if not (cfg()["juiz_visual"] and cfg().get("juiz_gpu", True)):
@@ -224,6 +225,11 @@ def _conferir_trecho(arq, esc: dict, cena: dict, pasta, p) -> None:
                         "-ss", f"{(duracao_midia(arq) or 0) / 2:.2f}", "-i", str(arq), "-frames:v", "1", "-q:v", "2", str(q)],
                        capture_output=True, timeout=60)
     if r.returncode != 0 or not q.exists():
+        if not _SEM_QUADRO[0]:  # um aviso por vídeo, não por trecho
+            _SEM_QUADRO[0] = True
+            p.aviso("TRECHO_SEM_QUADRO", f"o quadro cheio de trechos do YouTube não saiu (cena {cena['n']}: "
+                    f"{r.stderr.decode('utf-8', 'replace').strip()[-150:] or 'sem mensagem'}); eles entram só com a conferência da "
+                    "miniatura, e marca d'água ou legenda podem passar. Confira essas cenas antes de publicar.")
         return
     with Image.open(q) as img:
         x = {**{k: v for k, v in esc.items() if k not in _JULGADO}, "mini": str(q), "mini_ok": True, "sem_cor": geografia.sem_cor(img)}
@@ -398,7 +404,7 @@ def _reserva_final(cena: dict, pasta, p, res: dict) -> dict:
             primeiro = cena["lugar"] not in geografia._MAPAS
             geografia._MAPAS.add(cena["lugar"])
         pt = geografia._PONTOS.get(cena["lugar"])
-        if primeiro and bancos._ligada("nasa") and (pt or not cena.get("item")) and _satelite({**cena, "motion": mapa, **({"ponto": (pt["lat"], pt["lon"])} if pt else {})}, pasta, p, res):
+        if primeiro and bancos.ligada("nasa") and (pt or not cena.get("item")) and _satelite({**cena, "motion": mapa, **({"ponto": (pt["lat"], pt["lon"])} if pt else {})}, pasta, p, res):
             res["do_lugar"] = "mapa"
             return res
         res.update(tipo="motion", meio="motion", motion=mapa, do_lugar="mapa")
@@ -464,7 +470,7 @@ def _outros_canais(cena: dict, cands: list[dict] | None, pasta, p, usados: set, 
     if youtube.FORCAR_CC or bancos.EXIGIR_LICENCA:
         passos.append("outros canais: pulado (o projeto pede só material com reuso permitido)")
         return False
-    if not (cfg().get("youtube") and bancos._ligada("youtube")):
+    if not (cfg().get("youtube") and bancos.ligada("youtube")):
         passos.append("outros canais: YouTube desligado")
         return False
     if youtube.modo_fair_use():
@@ -598,7 +604,7 @@ def _processar(cena: dict, p, est: dict, usados: set, segunda: bool = False) -> 
         res.update(tipo="preto", meio="foto", arquivo=str(arq.relative_to(p.pasta)))
         return res
 
-    if tipo == "motion" and (cena.get("motion") or {}).get("modelo") == "local" and bancos._ligada("nasa") and _satelite(cena, pasta, p, res):
+    if tipo == "motion" and (cena.get("motion") or {}).get("modelo") == "local" and bancos.ligada("nasa") and _satelite(cena, pasta, p, res):
         return res
 
     if cena.get("so_reserva"):  # a conferência da mídia recusou todas as voltas desta cena: reserva final, sem nova busca
@@ -623,7 +629,7 @@ def _processar(cena: dict, p, est: dict, usados: set, segunda: bool = False) -> 
                     cands = [c for c in cands if geografia._vale_para_o_lugar(c, cena)]
             avaliados = julgamento.julgar(cena, cands, pasta, p) if cands else []
             esc = _escolher_com_o_juiz(cena, cands, avaliados, pasta, p, usados)
-        if not pre and cfg()["youtube"] and bancos._ligada("youtube") and (not esc or esc["juiz"]["encaixe"] != "certo"):
+        if not pre and cfg()["youtube"] and bancos.ligada("youtube") and (not esc or esc["juiz"]["encaixe"] != "certo"):
             try:
                 yt = julgamento._YT.pop(cena["n"], None)
                 if yt is None:  # fora do lote (ex.: os bancos acharam "certo" pela GPU, mas a escolha final não ficou)
@@ -636,7 +642,7 @@ def _processar(cena: dict, p, est: dict, usados: set, segunda: bool = False) -> 
                     esc = _escolher_com_o_juiz(cena, yt, avaliados, pasta, p, usados)
             except Exception as e:
                 p.aviso("YOUTUBE_FALHOU", f"cena {cena['n']}: {str(e)[:150]}")
-        if (not pre and _PESSOA_DO_VIDEO[0] and (not esc or esc["juiz"]["encaixe"] != "certo") and cfg().get("youtube") and bancos._ligada("youtube")
+        if (not pre and _PESSOA_DO_VIDEO[0] and (not esc or esc["juiz"]["encaixe"] != "certo") and cfg().get("youtube") and bancos.ligada("youtube")
                 and (extra := _busca_extra(cena)) and extra[0][0] == "pessoa"):
             # canal de pessoa: as buscas da direção não acharam a pessoa; uma 2.ª leva diferente, com as
             # filmagens fáceis dela (entrevista, melhores momentos, bastidores), antes de desistir
@@ -803,7 +809,7 @@ def _processar(cena: dict, p, est: dict, usados: set, segunda: bool = False) -> 
                     geografia._MAPAS.add(cena["lugar"])
                 pt = geografia._PONTOS.get(cena["lugar"])
                 # cena de estabelecimento sem o ponto do lugar: sem mergulho (ele buscaria o nome da loja no mapa)
-                if primeiro and bancos._ligada("nasa") and (pt or not cena.get("item")) and _satelite({**cena, "motion": mapa, **({"ponto": (pt["lat"], pt["lon"])} if pt else {})}, pasta, p, res):
+                if primeiro and bancos.ligada("nasa") and (pt or not cena.get("item")) and _satelite({**cena, "motion": mapa, **({"ponto": (pt["lat"], pt["lon"])} if pt else {})}, pasta, p, res):
                     res["do_lugar"] = "mapa"
                     return res
                 if cabe is not True and not _cabe_motion(cena):
@@ -835,9 +841,9 @@ def _segunda_chance(cenas: list[dict], resultados: dict[int, dict], feitas: set,
     lugar (o que já baixou não é pedido de novo) e a busca da cena, e só troca o resultado se achar material real.
     `refazer(cena)` devolve o resultado novo ou None. Devolve (planos que voltaram a buscar, planos que saíram da reserva)."""
     busca, imagem = bancos._RITMO_WIKI["busca"], bancos._RITMO_WIKI["imagem"]
-    wiki = bool(busca.bloqueios or busca.pulados or imagem.bloqueios) and bancos._ligada("wikimedia")
-    yt = bool(cfg().get("youtube") and bancos._ligada("youtube") and youtube.FORA.get("quedas"))  # o YouTube parou de responder no meio
-    caidos = {b for b in bancos.QUEDAS if bancos._ligada(b)}  # bancos que caíram no meio (rede, 5xx): auditoria 11/12
+    wiki = bool(busca.bloqueios or busca.pulados or imagem.bloqueios) and bancos.ligada("wikimedia")
+    yt = bool(cfg().get("youtube") and bancos.ligada("youtube") and youtube.FORA.get("quedas"))  # o YouTube parou de responder no meio
+    caidos = {b for b in bancos.QUEDAS if bancos.ligada(b)}  # bancos que caíram no meio (rede, 5xx): auditoria 11/12
     if not (wiki or yt or caidos):
         return 0, 0
     na_reserva = lambda r: r["tipo"] != "estoque" or r.get("do_lugar") in ("mapa", "gerada")  # noqa: E731  (o mapa de satélite conta como material: é reserva)
@@ -860,7 +866,7 @@ def _segunda_chance(cenas: list[dict], resultados: dict[int, dict], feitas: set,
         youtube.FORA.update(falhas=0, fora=False, avisado=False)
     try:
         with bancos._TRAVA_BANCOS:
-            for k in [k for k in bancos._BANCOS if k[0] in faltaram]:
+            for k in [k for k in bancos._BANCOS if k in faltaram]:
                 bancos._BANCOS.pop(k)
         for c in voltam:
             julgamento._CANDS.pop(c["n"], None)
@@ -929,9 +935,9 @@ def _etapa_midia(p) -> str:
     cenas = ler_json(p.caminho("direcao", "cenas.json"))
     # O Pexels parou de dar chave nova (14/11): sem a chave dele não é pendência, é o estado normal; fica só no registro.
     # O aviso em todo vídeo virava alarme que ninguém pode resolver. O Pixabay continua avisando (a chave dele é grátis)
-    if bancos._ligada("pexels") and not cfg().get("pexels_chave"):
+    if bancos.ligada("pexels") and not cfg().get("pexels_chave"):
         log("  Pexels sem chave (ele não dá mais chave nova): a busca segue nos outros bancos")
-    sem_chave = [nome for nome, k in (("Pixabay", "pixabay_chave"),) if bancos._ligada(nome.lower()) and not cfg().get(k)]
+    sem_chave = [nome for nome, k in (("Pixabay", "pixabay_chave"),) if bancos.ligada(nome.lower()) and not cfg().get(k)]
     if sem_chave and any(c["tipo"] == "estoque" for c in cenas):  # serviço ausente vira pendência visível
         p.aviso("BANCO_SEM_CHAVE", f"{' e '.join(sem_chave)} sem chave em Configurar APIs: a busca de material real fica sem "
                 f"{'esses bancos' if len(sem_chave) > 1 else 'esse banco'} (a chave é grátis) e mais planos caem na reserva")
@@ -963,6 +969,7 @@ def _etapa_midia(p) -> str:
     reuso._CANAL[0] = p.entrada.get("canal")
     reuso._FOTOS_DO_LUGAR.clear()
     _VIDEOS_COM_MARCA.clear()
+    _SEM_QUADRO[0] = False
     _MARCA_FLOW.update(tentou=set(), trocou=0, falhou=0)
     geografia._lugares_com_algarismo(cenas)
     geografia._regioes_dos_lugares(cenas)
@@ -984,6 +991,7 @@ def _etapa_midia(p) -> str:
     geracao._TROCAS.clear()
     geracao._POLLI[0] = 0
     bancos._MINIS.clear()
+    bancos.guarda.limpar()
     bancos._RITMO_WIKI["busca"].intervalo_s = bancos.WIKI_BUSCA_COM_CONTATO_S if str(cfg().get("wikimedia_contato") or "").strip() else bancos.WIKI_BUSCA_S
     for g in bancos._RITMO_WIKI.values():  # as contagens são desta mídia; a porta fechada por um bloqueio anterior continua fechada
         g.recusas = g.bloqueios = g.pulados = 0
@@ -1017,8 +1025,9 @@ def _etapa_midia(p) -> str:
     if _FOLGA_MOTION[0] is not None:  # retomada: a reserva que já virou motion numa rodada anterior conta no teto
         _FOLGA_MOTION[0] -= sum(float(c.get("dur") or 0) for c in cenas
                                 if c["tipo"] != "motion" and resolvida(c) and anterior[c["n"]].get("tipo") == "motion")
-    if cfg()["juiz_visual"] and cfg().get("juiz_gpu", True):
-        reuso._quadros_primeiro([c for c in cenas if c["tipo"] == "estoque" and c.get("material") == "imagem_real" and not resolvida(c)], p, usados)
+    if cfg()["juiz_visual"]:  # sem a placa (modo PC fraco) a busca em lote e o juiz em lote valem do mesmo jeito
+        if cfg().get("juiz_gpu", True):
+            reuso._quadros_primeiro([c for c in cenas if c["tipo"] == "estoque" and c.get("material") == "imagem_real" and not resolvida(c)], p, usados)
         julgamento.notas_gpu([c for c in cenas if c["tipo"] == "estoque" and not resolvida(c) and c["n"] not in reuso._PRE], p, usados)
         julgamento._juiz_em_lote(cenas, p)
 

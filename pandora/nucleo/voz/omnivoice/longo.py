@@ -23,7 +23,8 @@ from typing import Callable
 
 import numpy as np
 
-from ...util import PROGRAMA, RAIZ, acusar_memoria_voz, exigir_placa, log, python_gpu, sha
+from ...perfil_maquina import piso_de_memoria
+from ...util import PROGRAMA, RAIZ, acusar_memoria_voz, exigir_placa, log, python_gpu, sha, vram_livre_mb
 from . import motor, revisao
 
 TENTATIVAS_MOTOR = 3
@@ -67,6 +68,11 @@ class Ouvinte:
 
     def _abrir(self):
         exigir_placa()  # placa fora do mínimo: falha na hora
+        livre = vram_livre_mb()  # sem medida (None) não bloqueia
+        if livre is not None and livre * 2**20 < piso_de_memoria(self.modelo):
+            self.desligado = True  # uma medida por texto: os blocos seguintes não tentam abrir de novo
+            log(f"  revisor Whisper desligado neste texto: a placa tem só {livre:.0f} MB livres e ele pede mais; os blocos saem sem revisão")
+            raise RuntimeError("memória da placa curta para o revisor Whisper")
         env = dict(os.environ, PYTHONIOENCODING="utf-8", TRANSFORMERS_VERBOSITY="error", PYTHONWARNINGS="ignore",
                    HF_HUB_DISABLE_SYMLINKS_WARNING="1")
         self.proc = subprocess.Popen([python_gpu(), str(PROGRAMA / "gpu" / "revisor_gpu.py"), self.modelo], env=env,
@@ -105,7 +111,7 @@ class Ouvinte:
 
     def ouvir(self, wav: Path, idioma: str) -> tuple[str, float | None]:
         if self.desligado:  # não reabre a cada bloco: cada tentativa custaria mais 10 min de espera
-            raise RuntimeError("o revisor Whisper foi desligado depois de não responder")
+            raise RuntimeError("o revisor Whisper está desligado neste texto")
         if self.proc is None or self.proc.poll() is not None:
             self._abrir()
         self.proc.stdin.write(json.dumps({"wav": str(wav), "idioma": idioma}) + "\n")

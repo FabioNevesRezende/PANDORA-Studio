@@ -44,9 +44,10 @@ PADRAO = {
     "limite_cpu_pct": 80,            # teto somado do PANDORA e do que ele abre (Chrome, FFmpeg, Node); 100 = sem teto
     "limite_ram_pct": 80,
     "nucleos_cpu": 0,                # prende o PANDORA e tudo que ele abre a este nº de núcleos do processador; 0 = sem trava (vale o teto acima)
-    "modo_pc_fraco": False,          # o instalador liga num PC sem placa compatível: grava no processador, em 2 núcleos (pc_fraco.py)
+    "modo_pc_fraco": False,          # o instalador liga num PC sem placa compatível: grava no processador, deixando um núcleo livre quando há mais de 2 (pc_fraco.py)
+    "tempos_na_nuvem": False,        # manda ao Gemini/Groq todo áudio que o PANDORA transcreve (narração, link, voz de referência); sai do PC, só com este liga
     "juiz_visual": True,
-    "juiz_gpu": True,                # SigLIP na GPU dá nota às candidatas; o Claude só vê os casos duvidosos
+    "juiz_gpu": True,               # SigLIP na GPU dá nota às candidatas; o Claude só vê os casos duvidosos
     # YouTube (yt-dlp): só vídeos Creative Commons ou de canais que você liberar (ex.: "@SeuCanal")
     "youtube": True,
     "youtube_modo": "cc",            # "cc" = Creative Commons primeiro, outros canais só na reserva | "fair_use" = qualquer vídeo, transformado (sem áudio original), ≤7 s, até 4 trechos por vídeo, creditado
@@ -77,13 +78,14 @@ def cfg() -> dict:
         marca = (str(arq), st.st_mtime_ns, st.st_size)
     except OSError:
         marca = (str(arq), None, None)
-    if _LIDO.get("marca") != marca:
+    lido = _LIDO.get("lido")  # marca e conteúdo juntos, lidos de uma vez: o cache_clear de outra thread não racha entre os dois
+    if lido is None or lido[0] != marca:
         c = dict(PADRAO)
         c.update(ler_json(arq, {}) or {})
         if c.get("imagem_ia") == "local":  # o gerador de imagem local saiu (04/12): config antiga volta ao automático em todo leitor
             c["imagem_ia"] = "auto"
-        _LIDO.update(marca=marca, c=c)
-    return _LIDO["c"]
+        lido = _LIDO["lido"] = (marca, c)
+    return lido[1]
 
 
 cfg.cache_clear = _LIDO.clear  # quem grava o config.json continua limpando na hora

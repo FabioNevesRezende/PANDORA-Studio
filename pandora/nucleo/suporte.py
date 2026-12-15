@@ -92,7 +92,7 @@ def _placa_compativel() -> list[str]:
         return ["Placa compatível: sim"]
     if ligado():
         return [f"Placa compatível: não ({cfg().get('placa_aviso') or 'fora dos requisitos mínimos'}); modo PC fraco ligado: "
-                f"calcula no processador (2 núcleos) e grava no {gravador()['nome']}"]
+                f"calcula no processador (deixa um núcleo livre quando há mais de 2) e grava no {gravador()['nome']}"]
     return [f"Placa compatível: não ({cfg().get('placa_aviso') or 'fora dos requisitos mínimos'}); o PANDORA instalou só o estúdio e não grava vídeo nesta placa"]
 
 

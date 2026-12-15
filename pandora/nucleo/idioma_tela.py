@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from pathlib import Path
@@ -96,13 +97,17 @@ def do_caminho(caminho) -> str:
     return "pt"
 
 
+def _yugoth() -> Path:
+    return Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "YuGothB.ttc"
+
+
 def fonte(cod: str) -> str | None:
     """A letra que tem os caracteres do idioma: japonês, chinês e coreano precisam de uma fonte CJK (Noto Sans SC, OFL,
     em cache/fontes_reserva/cjk.ttf, a mesma da reserva do motor HTML). None: o idioma serve com a letra do estilo."""
     if cod not in ("ja", "zh", "ko"):
         return None
     from .util import RAIZ
-    for f in (RAIZ / "cache" / "fontes_reserva" / "cjk.ttf", Path("C:/Windows/Fonts/YuGothB.ttc")):
+    for f in (RAIZ / "cache" / "fontes_reserva" / "cjk.ttf", _yugoth()):
         if f.is_file():
             return str(f)
     return None
@@ -112,7 +117,7 @@ def fonte_capa(cod: str) -> str | None:
     """Letra da miniatura: a capa pede letra PESADA (15/11: a Noto fina sumia no contorno); CJK usa Yu Gothic Bold."""
     if cod not in ("ja", "zh", "ko"):
         return None
-    pesada = Path("C:/Windows/Fonts/YuGothB.ttc")
+    pesada = _yugoth()
     return str(pesada) if pesada.is_file() else fonte(cod)
 
 

@@ -363,7 +363,7 @@ def _gravar_cenas(p, trabalho, job: dict, pendentes: list[dict]) -> tuple[dict, 
     """O lote na placa cena a cena (auditoria 11/12): a cena que falha não derruba as outras e tem mais uma tentativa,
     só dela. Devolve ({cena: erro} das que falharam de novo, o erro do trabalhador inteiro ou None)."""
     from .. import pc_fraco
-    lista, falhas = pendentes, {}
+    lista, falhas, lidos = pendentes, {}, set()
     onde = f"no processador, gravando no {pc_fraco.gravador()['nome']}" if pc_fraco.ligado() else "na GPU (AMF)"
     for volta in range(2):  # cena que falhou: mais uma tentativa, só dela
         gravar_json(trabalho, {**job, "cenas": lista})
@@ -373,6 +373,8 @@ def _gravar_cenas(p, trabalho, job: dict, pendentes: list[dict]) -> tuple[dict, 
         except ErroGPU as e:  # o trabalhador inteiro caiu: as cenas que já saíram ficam guardadas
             return falhas, e
         falhas = {}
+        if rapidas := sum(1 for linha in saida.splitlines() if linha.startswith('{"ok"') and json.loads(linha).get("filtros")):
+            log(f"  {rapidas} cena(s) montada(s) pelos filtros do FFmpeg (o caminho rápido do modo PC fraco)")
         for linha in saida.splitlines():
             if linha.startswith('{"falhou"'):
                 d = json.loads(linha)
@@ -381,6 +383,12 @@ def _gravar_cenas(p, trabalho, job: dict, pendentes: list[dict]) -> tuple[dict, 
             if linha.startswith('{"cartao"') and (ct := json.loads(linha)["cartao"])["sobre_figura_pct"] > 0:
                 p.aviso("CARTAO_SOBRE_FIGURA", f"cena {ct['cena'] + 1}: o cartão '{ct['texto']}' cobre {ct['sobre_figura_pct']}% "
                         "da figura em foco (não havia lugar livre); diminua o texto ou a figura no mapa.")
+            if linha.startswith('{"aviso_decodificador"') and (d := json.loads(linha)["aviso_decodificador"])["arquivo"] not in lidos:
+                log(f"  o FFmpeg reclamou ao ler '{d['arquivo']}' pela placa: {d['erro']}")
+                if not lidos:  # um aviso por produção, o resto no registro: num PC sem decodificação na placa seria um por arquivo
+                    p.aviso("DECODIFICADOR_PLACA", f"o FFmpeg reclamou ao ler '{d['arquivo']}' pela placa ({d['erro']}). Se a cena saiu, "
+                            "confira a imagem dela; outros arquivos com a mesma reclamação ficam no registro do projeto.")
+                lidos.add(d["arquivo"])
             if '"vram_pico_mb"' in linha:
                 d = json.loads(linha)
                 log(f"  {d['gpu']}: pico de {d['vram_pico_mb']} MB de VRAM")

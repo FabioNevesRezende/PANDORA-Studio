@@ -147,7 +147,7 @@ def _abrir_servico() -> None:
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
     if "HSA_OVERRIDE_GFX_VERSION" not in env and hsa_override():  # só na AMD, valor pelo modelo (util.hsa_override)
         env["HSA_OVERRIDE_GFX_VERSION"] = hsa_override()
-    env["HIP_VISIBLE_DEVICES" if placa() == "amd" else "CUDA_VISIBLE_DEVICES"] = "0"  # B14: a variável da placa que existe
+    env.setdefault("HIP_VISIBLE_DEVICES" if placa() == "amd" else "CUDA_VISIBLE_DEVICES", "0")  # quem já escolheu a placa (PC com duas) manda
     env.update(PYTHONIOENCODING="utf-8",
                HF_HOME=str(MODELOS_HUB.parent), HF_HUB_CACHE=str(MODELOS_HUB))  # modelos dentro do PANDORA
     env["HF_HUB_OFFLINE"] = "1"  # o motor pede o modelo pelo nome: sem isso ele baixa 3 GB de novo se o site tiver versão mais nova

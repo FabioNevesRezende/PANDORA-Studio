@@ -3,6 +3,7 @@
 """Placa de vídeo da Beta: detecção AMD/NVIDIA num ponto só (util.placa) e codificador certo para cada uma.
 Sem placa NVIDIA neste PC: a detecção é simulada (PANDORA_PLACA ou nomes do Windows inventados)."""
 import os
+import sys
 import unittest
 from unittest import mock
 
@@ -120,6 +121,17 @@ class TestDownloads(unittest.TestCase):
         nomes = {n.replace("%2B", "+").replace("$cu", cu) for n in nomes for cu in ("cu126", "cu128")}
         self.assertTrue(nomes)
         self.assertEqual(sorted(nomes - set(resumos)), [])
+
+    def test_modo_leve_baixa_so_o_whisper_pequeno_dos_modelos_grandes(self):
+        from pandora.nucleo import pc_fraco
+        m = self._baixar_modelos()
+        self.assertEqual(m.WHISPER_PEQUENO, pc_fraco.WHISPER)
+        for args, esperado in ((["x", "--leve"], [m.WHISPER_PEQUENO]), (["x"], [h[0] for h in m.HF])):
+            with mock.patch.object(m, "hf") as hf, mock.patch.object(m, "baixar"), mock.patch.object(m, "easyocr_pesos") as ocr, \
+                    mock.patch.object(sys, "argv", args):
+                m.main()
+            self.assertEqual([c.args[0] for c in hf.call_args_list], esperado)
+            self.assertEqual(ocr.called, "--leve" not in args)
 
     def test_resumo_diferente_apaga(self):
         import tempfile

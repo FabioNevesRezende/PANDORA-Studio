@@ -6,7 +6,8 @@
   Só lê: nada é gravado.
 - otimizar(): AMD = caminho já medido na RX 7600 (sem teste). NVIDIA = mede 3 presets do NVENC em 4 s de vídeo e fica
   com o de melhor qualidade que ainda codifica rápido. O resultado vai para "perfil_gpu" no config.json, que
-  util.codificador() usa. Nunca troca a placa pelo processador.
+  util.codificador() usa. Aqui nada troca a placa pelo processador: se o NVENC não grava, sai com o código 4 e só o
+  instalador liga o modo PC fraco, com aviso.
 
 Uso: python -m pandora gpu verificar | otimizar
 """
@@ -16,6 +17,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -23,6 +25,7 @@ from .config import cfg
 from .util import (PLACAS, RAIZ, RUNTIME, TravaGPU, _placas_windows, ffmpeg_exe, gravar_json, hsa_override,
                    ler_json, placa)
 
+SEM_CODIFICADOR = 4  # código de saída: o codificador da placa não gravou; o instalador liga o modo PC fraco
 PRESETS_NVENC = ("p7", "p5", "p4")  # do melhor para o mais rápido (padrão da NVIDIA para qualidade: p5 + tune hq)
 FPS_MINIMO = 120  # 4x o tempo real em 1080p30: abaixo disso o codificador vira o gargalo do render
 PYS = {"placa": RUNTIME / "venv_gpu" / "Scripts" / "python.exe", "voz": RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"}
@@ -70,7 +73,10 @@ def verificar() -> dict:
                              "aviso": None if p else f"nenhuma AMD Radeon ou NVIDIA compatível: {sem}"}}
     if p == "nvidia":
         d = driver_nvidia()
-        velho = not d or float(".".join(d.split(".")[:2])) < 551.76
+        try:
+            velho = not d or float(".".join(d.split(".")[:2])) < 551.76
+        except ValueError:  # nvidia-smi imprimiu uma frase no lugar do número
+            velho = True
         itens["driver"] = {"ok": not velho, "valor": d, "aviso": "atualize o driver NVIDIA (551.76 ou mais novo)" if velho else None}
     for nome, py in PYS.items():
         if not py.exists():
@@ -133,14 +139,15 @@ def otimizar() -> dict:
     if not p:
         raise SystemExit(v["itens"]["placa"]["aviso"])
     if p == "amd":  # caminho conhecido (medido na RX 7600): sem teste
-        perfil = {"placa": "amd", "args": PLACAS["amd"]["args"], "hsa_override": hsa_override(), "medido": "RX 7600 (06/11)"}
+        perfil = {"placa": "amd", "args": PLACAS["amd"]["args"], "hsa_override": hsa_override(), "medido": "mapa da RX 7600 (06/11); nesta placa só o teste de 3 quadros"}
         with TravaGPU("ajuste da placa: testar o AMF"):
             perfil["teste_3_quadros"] = _testar_3_quadros("amd")
     else:
         with TravaGPU("ajuste da placa: medir o NVENC"):
             medidas = {pr: _medir_preset(pr) for pr in PRESETS_NVENC}
         if not any(medidas.values()):
-            raise SystemExit("o NVENC não funcionou em nenhum preset: atualize o driver NVIDIA e rode de novo")
+            print("o NVENC não funcionou em nenhum preset: atualize o driver NVIDIA e rode o instalador de novo (o instalador liga o modo PC fraco)", file=sys.stderr)
+            raise SystemExit(SEM_CODIFICADOR)
         escolhido = escolher_preset(medidas)
         perfil = {"placa": "nvidia", "args": ["-preset", escolhido, "-tune", "hq", "-rc", "vbr"], "fps": medidas}
     perfil["quando"] = time.strftime("%Y-%m-%d %H:%M")
@@ -166,5 +173,9 @@ def main(acao: str) -> int:
               + (f"  → {i['aviso']}" if i["aviso"] else ""))
     if acao == "otimizar":
         print(f"  perfil gravado: {json.dumps(r['perfil'], ensure_ascii=False)}")
+        if (r["perfil"].get("teste_3_quadros") or {}).get("ok") is False:
+            print("\n  ⚠ ATENÇÃO: o codificador da placa FALHOU no teste de 3 quadros. O vídeo pode não gravar nesta placa."
+                  "\n    Atualize o driver da placa e rode o instalador de novo. Se repetir, mande o diagnóstico"
+                  " (runtime\\ajuste_gpu.json) para o suporte.")
     # B10 (Beta): só placa, PyTorch e codificador param o instalador; DirectML (cabeças) e memória são avisos
     return 0 if all(v["itens"][k]["ok"] for k in FATAIS if k in v["itens"]) else 1

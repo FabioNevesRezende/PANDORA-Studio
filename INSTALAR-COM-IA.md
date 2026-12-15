@@ -8,7 +8,7 @@ instala, ajusta os números do programa para a sua máquina e confere o resultad
 
 | Peça | Mínimo | O que acontece abaixo disso |
 |---|---|---|
-| Placa de vídeo | NVIDIA GTX 1050 Ti com 4 GB ou melhor, ou AMD RX 7000 / 9000 (recomendado) | Placa fora da lista (integrada, Intel, AMD mais antiga como RX 5000/6000, NVIDIA mais antiga): o PANDORA **instala no modo PC fraco**: grava o vídeo sem a placa (monta no processador, sempre preso a 2 núcleos, e grava o arquivo no chip de vídeo do PC ou, sem ele, no processador), bem mais devagar. A voz local fica de fora: narre com a voz grátis do Google (Gemini, chave em aistudio.google.com/apikey, que também faz os tempos da legenda), com outra voz por chave ou com um áudio seu. O PANDORA avisa na tela. A IA explica e pergunta antes. |
+| Placa de vídeo | NVIDIA GTX 1050 Ti com 4 GB ou melhor, ou AMD RX 7000 / 9000 (recomendado) | Placa fora da lista (integrada, Intel, AMD mais antiga como RX 5000/6000, NVIDIA mais antiga): o PANDORA **instala no modo PC fraco**: grava o vídeo sem a placa (monta no processador, sempre limitado, deixando um núcleo livre quando há mais de 2, e grava o arquivo no chip de vídeo do PC ou, sem ele, no processador), bem mais devagar. A voz local fica de fora: narre com a voz grátis do Google (Gemini, chave em aistudio.google.com/apikey, que também faz os tempos da legenda), com outra voz por chave ou com um áudio seu. O PANDORA avisa na tela. A IA explica e pergunta antes. |
 | Memória da placa | 4 GB | Menos de 4 GB: instala no modo PC fraco, como acima. As imagens geradas vêm sempre de serviços de fora, em qualquer placa. Menos de 6 GB: a legenda passa para o modelo pequeno. De 6 a 7,5 GB: funciona; o programa só avisa para usar a legenda no modelo pequeno e preferir vídeos mais curtos. |
 | Programa da placa NVIDIA (driver) | 551.76 ou mais novo | Mais velho: o PANDORA instala no modo PC fraco. A IA pede para **você** atualizar o driver e roda o instalador de novo. Ela não instala driver sozinha. |
 | Memória RAM | 16 GB (com 13 GB grava, mas no limite) | Menos de 13 GB: o vídeo grava mesmo assim, mas devagar, e o PC pode travar enquanto grava. A IA avisa e pergunta se você quer instalar mesmo assim. |
@@ -17,7 +17,7 @@ instala, ajusta os números do programa para a sua máquina e confere o resultad
 | Onde fica a pasta | Fora do OneDrive, com caminho curto (ex.: `C:\PANDORA`) | A IA pede para mover a pasta antes de instalar. |
 
 Todo o trabalho pesado roda na **placa de vídeo**. Numa placa fora dos requisitos o PANDORA instala no **modo PC fraco**:
-monta o vídeo no processador, sempre preso a 2 núcleos para o PC não travar, e grava o arquivo no chip de vídeo do PC
+monta o vídeo no processador, sempre limitado, deixando um núcleo livre quando há mais de 2 para o PC não travar, e grava o arquivo no chip de vídeo do PC
 (AMD, NVIDIA, Intel ou o do Windows) ou, sem nenhum, no processador: mesma qualidade, bem mais devagar (um vídeo de
 10 minutos leva de 1 a 3 horas). Se você trocar a placa ou atualizar o driver, é só rodar o instalador de novo: ele
 instala o resto.
@@ -107,7 +107,7 @@ coisa e sempre que o seu computador ficar abaixo do mínimo.
 - Não instala driver nem programa no sistema sem perguntar a você.
 - Não digita senha, não faz login por você e não lê nem mostra as suas chaves.
 - Não joga o trabalho pesado para o processador por conta própria. Só o modo PC fraco, que o instalador liga numa
-  placa fora dos requisitos, usa o processador (preso a 2 núcleos).
+  placa fora dos requisitos, usa o processador (limitado, deixando um núcleo livre quando há mais de 2).
 - Não apaga nada seu e não muda o código do PANDORA.
 - Não inventa conserto: o que não está no catálogo de problemas ela só anota e explica.
 

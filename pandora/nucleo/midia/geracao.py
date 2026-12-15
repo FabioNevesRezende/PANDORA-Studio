@@ -18,7 +18,9 @@ from . import julgamento
 
 # ---------------- geração por IA ----------------
 
-_FILA_IA = threading.Lock()  # o plano grátis do Pollinations recusa pedidos simultâneos (HTTP 402/429)
+_FILA_POLLI = threading.Lock()  # o plano grátis do Pollinations recusa pedidos simultâneos (HTTP 402/429); o intervalo dorme aqui dentro
+_FILA_IA = threading.Lock()  # uma chamada por vez às APIs pagas de imagem (OpenAI/Gemini), sem esperar o Pollinations
+_TRAVA_CONTAGEM = threading.Lock()  # contadores das cenas em paralelo; nunca segurar durante rede, log ou pular()
 
 
 DE_FORA = ("externo", "flow", "chatgpt")  # geradores que dependem do navegador do usuário
@@ -87,7 +89,8 @@ def gerar_ia(prompt: str, sufixo: str, destino, semente: int, retrato: bool = Fa
                 FLOW_SEGUIDAS[0] = 0
             if falhas:  # outro gerador assumiu: vira um aviso por troca no fim da mídia (antes só ia ao registro)
                 de = falhas[0].split(":")[0]
-                _TROCAS[(de, prov)] = _TROCAS.get((de, prov), 0) + 1
+                with _TRAVA_CONTAGEM:
+                    _TROCAS[(de, prov)] = _TROCAS.get((de, prov), 0) + 1
             return info
         except Exception as e:
             falhas.append(f"{prov}: {str(e)[:120]}")
@@ -117,9 +120,10 @@ def _falhou_no_flow(prov: str, erro: str) -> None:
     infra = any(m in erro for m in ("parou", "não encontrado", "esperou"))
     if not infra and any(m in erro for m in ("cannot identify", "não abre", "recus")):
         return
-    FLOW_SEGUIDAS[0] = FLOW_FALHAS if infra else FLOW_SEGUIDAS[0] + 1
-    FLOW_SEGUIDAS[1], FLOW_SEGUIDAS[2] = time.time(), erro.removeprefix("externo: ").removeprefix("flow: ")[:120]
-    FLOW_PAROU[0] = FLOW_SEGUIDAS[0] >= FLOW_FALHAS
+    with _TRAVA_CONTAGEM:
+        FLOW_SEGUIDAS[0] = FLOW_FALHAS if infra else FLOW_SEGUIDAS[0] + 1
+        FLOW_SEGUIDAS[1], FLOW_SEGUIDAS[2] = time.time(), erro.removeprefix("externo: ").removeprefix("flow: ")[:120]
+        FLOW_PAROU[0] = FLOW_SEGUIDAS[0] >= FLOW_FALHAS
 
 
 def _sem_flow(escolha: str) -> str:
@@ -215,7 +219,7 @@ def _gerar_pollinations(texto: str, destino, semente: int, retrato: bool = False
     ultimo = ""
     if _POLLI[0] >= POLLI_FALHAS:
         raise RuntimeError(f"gerador da internet fora nesta mídia ({POLLI_FALHAS} imagens seguidas falharam)")
-    with _FILA_IA:
+    with _FILA_POLLI:
         for n in range(2):  # antes 5 × 180 s, numa fila só: até 18 min por imagem que falha
             time.sleep(max(0.0, _POLLI_PROXIMO[0] - time.time()))  # o ritmo do serviço (antes 5 pedidos em 1 min, todos 402)
             _POLLI_PROXIMO[0] = time.time() + POLLI_INTERVALO_S
@@ -226,7 +230,7 @@ def _gerar_pollinations(texto: str, destino, semente: int, retrato: bool = False
                     if img.width >= 512:
                         w, h = img.size
                         corte_h = int(h * 0.92)
-                        corte_w = int(corte_h * 16 / 9)
+                        corte_w = int(corte_h * (9 / 16 if retrato else 16 / 9))
                         x0 = (w - corte_w) // 2
                         img = img.crop((max(0, x0), 0, max(0, x0) + min(w, corte_w), corte_h))
                         img.save(destino, quality=93)
@@ -237,7 +241,8 @@ def _gerar_pollinations(texto: str, destino, semente: int, retrato: bool = False
                 ultimo = f"HTTP {r.status_code}"
             except Exception as e:
                 ultimo = str(e)[:150]
-    _POLLI[0] += 1  # a falha também conta: 2 seguidas desligam o gerador da internet no resto da mídia
+    with _TRAVA_CONTAGEM:
+        _POLLI[0] += 1  # a falha também conta: 2 seguidas desligam o gerador da internet no resto da mídia
     raise RuntimeError(f"gerador de imagem falhou: {ultimo}")
 
 
@@ -331,7 +336,7 @@ def gerar_navegador(provedor: str, texto: str, destino, retrato: bool = False, c
     nav, perfil = _navegador(), NAVEGADOR_IA / "perfil"
     job = Path(destino).with_suffix(".nav.json") if not conferir else NAVEGADOR_IA / "conferir.json"
     gravar_json(job, {"navegador": nav, "perfil": str(perfil), "provedor": provedor, "site": SITES_NAV[provedor], "conferir": conferir,
-                      "prompt": texto + (" (vertical 9:16)" if retrato else ""), "destino": str(destino),
+                      "prompt": texto, "retrato": retrato, "destino": str(destino),
                       **({"referencia": [str(Path(r).resolve()) for r in referencia]} if referencia else {})})
     with _FILA_NAV:
         # as cenas IA esperam a janela em paralelo: a 1ª a dar "sem login" vale para as que já estavam na fila
@@ -355,11 +360,14 @@ def gerar_navegador(provedor: str, texto: str, destino, retrato: bool = False, c
     if not res.get("ok"):
         # o site parou de entregar (ex.: limite de imagens da conta): conta como o prazo estourado, senão cada plano esperava tudo de novo
         if not conferir and str(res.get("erro") or "").startswith("nenhuma imagem nova"):
-            _NAV_TEMPO[provedor] = _NAV_TEMPO.get(provedor, 0) + 1
-            if _NAV_TEMPO[provedor] >= 2:
+            with _TRAVA_CONTAGEM:
+                _NAV_TEMPO[provedor] = _NAV_TEMPO.get(provedor, 0) + 1
+                seguidos = _NAV_TEMPO[provedor]
+            if seguidos >= 2:
                 pular(provedor, "nenhuma imagem")
         raise RuntimeError(f"{provedor}: {res.get('erro')}")
-    _NAV_TEMPO[provedor] = 0
+    with _TRAVA_CONTAGEM:
+        _NAV_TEMPO[provedor] = 0
     if conferir:  # entrou na conta: o gerador volta a valer nas próximas produções
         marcar_sem_login(provedor, False)
     if conferir or not cortar:
@@ -560,11 +568,11 @@ def _gerar_externo(texto: str, destino, retrato: bool = False, video: bool = Fal
         (FILA_EXTERNA / "mudo").touch()  # lida e sem entrega: fila_muda() poupa a próxima espera
         raise RuntimeError(f"externo: {'o vídeo' if video else 'a imagem'} não chegou em {espera // 60} min")
     finally:
-        pedido.unlink(missing_ok=True)
         # a imagem que vier depois do prazo fica guardada para o próximo pedido igual (guardar_atrasada): só se a extensão
         # continua lendo a fila e o site não recusou o pedido
         if not chegou and not video and not recusado.exists() and extensao_viva():
             gravar_json(FILA_EXTERNA / "atrasadas" / f"{pid}.json", {"chave": chave, "original": texto})
+        pedido.unlink(missing_ok=True)  # só depois da atrasada: uma entrega no meio não pode achar o id sem dono
         recusado.unlink(missing_ok=True)
 
 

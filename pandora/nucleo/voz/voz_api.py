@@ -30,10 +30,13 @@ def _narrar(tid: str, provedor: str, voz: dict, texto: str, idioma: str) -> None
     gerar, limite = (((lambda x, d: gemini.falar(x, d, voz["id"], idioma)), gemini.LIMITE) if provedor == "gemini_tts"
                      else ((lambda x, d: narracao.google_gerar(x, d, voz)), narracao.GOOGLE_LIMITE))
     try:
-        narracao.narrar_em_partes(texto, destino, gerar, limite, voz=repr((provedor, voz["id"])))
+        narracao.narrar_em_partes(texto, destino, gerar, limite, voz=repr((provedor, voz["id"])),
+                                  medida=narracao.google_medida if provedor == "google_tts" else len)
         t.update(situacao="pronto", duracao_s=round(duracao_midia(destino) or 0, 1), segundos=round(time.time() - t0))
     except Exception as e:  # noqa: BLE001  chave, cota, rede: a tela mostra o motivo
         t.update(situacao="falhou", erro=sem_chaves(str(e).split(": ", 1)[-1])[:300])
+    finally:
+        narracao.limpar_temporarios(destino)
 
 
 def pedir(d: dict) -> dict:

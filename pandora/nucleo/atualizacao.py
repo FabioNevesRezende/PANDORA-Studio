@@ -14,9 +14,12 @@ Projetos, vozes, configuração e programas instalados ficam fora do git (.gitig
 produção rodando, só avisa que há versão nova: trocar o código no meio estragaria a produção."""
 from __future__ import annotations
 
+import filecmp
 import http.client
 import os
 import re
+import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -32,7 +35,7 @@ ZIP_URL = "https://github.com/Suaviiiii/PANDORA-Studio/archive/refs/heads/main.z
 _PEDE_INSTALADOR = ("requirements.txt", "instalador", "INSTALAR_PANDORA.bat",
                     "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
 _PRESERVAR_ZIP = frozenset({"projetos", "vozes", "cache", ".venv", "logs", "dados", "config.json",
-                            ".git", "biblioteca", "reinado_dados"})
+                            ".git", "biblioteca", "reinado_dados", "runtime", "biblioteca_audio"})
 _TRAVA = threading.Lock()
 
 
@@ -181,6 +184,95 @@ def _itens_zip(zf: zipfile.ZipFile, pasta: Path) -> list[tuple[zipfile.ZipInfo, 
     return itens
 
 
+def _msg_atualizado(pasta: Path, pede) -> str:
+    msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
+    if pede:
+        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
+    return msg
+
+
+def _soltar(alvo: Path) -> None:
+    """Arquivo do programa marcado como só leitura travava a troca e o desfazer: tira a marca antes de gravar por cima."""
+    if alvo.is_file():
+        os.chmod(alvo, alvo.stat().st_mode | stat.S_IWRITE)
+
+
+def _trocar_zip(pasta: Path, novo: Path, itens: list, pede: bool) -> dict:
+    """Troca com cópia de segurança e desfaz tudo se falhar (o desfazer só usa copy2 e unlink, nunca o caminho da troca).
+    cache/arquivos_zip.txt lista o que a atualização anterior pôs: o que sumiu da versão nova é retirado; sem a lista
+    (primeira atualização por ZIP) nada é retirado. Dados da pessoa (_PRESERVAR_ZIP) nunca são trocados nem apagados."""
+    base, cache = pasta.resolve(), pasta / "cache"
+    lista, guarda, marca = cache / "arquivos_zip.txt", cache / "versao_anterior_zip", cache / "troca_zip_em_andamento"
+    alvos = {rel: alvo for _, rel, alvo in itens}
+    try:
+        antigos = set(lista.read_text(encoding="utf-8").splitlines())
+    except OSError:
+        antigos = set()
+    saiu = []
+    for rel in sorted(antigos - alvos.keys()):
+        alvo = (base / rel).resolve()
+        partes = alvo.relative_to(base).parts if alvo.is_relative_to(base) else ()
+        if partes and partes[0] not in _PRESERVAR_ZIP and alvo.is_file():
+            saiu.append(alvo)
+    # a marca sobrou e a versão da pasta ainda é a da guarda: a troca anterior morreu no meio (queda de luz) e a guarda tem
+    # os originais; apagá-la deixaria só a mistura de velho com novo para desfazer
+    morreu = marca.exists() and _ler_versao(guarda) != "" and _ler_versao(guarda) == _ler_versao(pasta)
+    if not morreu:
+        shutil.rmtree(guarda, ignore_errors=True)
+    criados = []
+    for alvo in [*alvos.values(), *saiu]:
+        copia = guarda / alvo.relative_to(base)
+        if not alvo.is_file():
+            criados.append(alvo)
+        elif not copia.is_file():
+            # shortcut: na retomada, arquivo que a troca morta criou entra na guarda como se fosse antigo e fica na pasta se
+            # esta troca também falhar (sobra sem uso); guardar a lista dos criados na marca se isso incomodar
+            copia.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copyfile(alvo, copia)  # sem os atributos: a guarda nunca fica só leitura
+            except OSError:
+                copia.unlink(missing_ok=True)  # cópia pela metade não pode passar por original guardado na retomada
+                raise
+    marca.write_text("", encoding="utf-8")
+    try:
+        for rel in sorted(alvos, key=lambda r: r == "VERSAO.txt"):  # a versão por último: se parar no meio, o próximo clique tenta de novo
+            alvo = alvos[rel]
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            provisorio = alvo.with_name(alvo.name + ".novo")
+            shutil.copyfile(novo / rel, provisorio)
+            _soltar(alvo)
+            os.replace(provisorio, alvo)
+            if alvo.stat().st_size != (novo / rel).stat().st_size:
+                raise OSError(f"{rel} ficou com tamanho diferente do esperado")
+        for alvo in saiu:
+            _soltar(alvo)
+            alvo.unlink(missing_ok=True)
+        marca.unlink(missing_ok=True)
+        lista.write_text("\n".join(alvos) + "\n", encoding="utf-8")
+    except Exception as e:  # noqa: BLE001 - qualquer falha da troca volta atrás
+        try:
+            for alvo in criados:
+                alvo.unlink(missing_ok=True)
+            for alvo in alvos.values():
+                alvo.with_name(alvo.name + ".novo").unlink(missing_ok=True)
+            for f in guarda.rglob("*"):
+                if f.is_file():
+                    _soltar(base / f.relative_to(guarda))
+                    shutil.copy2(f, base / f.relative_to(guarda))
+            marca.unlink(missing_ok=True)
+        except OSError:
+            return {"mudou": False, "msg": "A atualização falhou no meio e não consegui desfazer sozinho. A cópia do que existia está em "
+                    "cache\\versao_anterior_zip; mostre esta mensagem à sua IA."}
+        motivo = ("Um arquivo estava em uso. Feche o PANDORA (a janela do navegador e esta janela) e clique em Buscar atualização de novo."
+                  if isinstance(e, PermissionError) else f"Motivo: {e}.")
+        return {"mudou": False, "msg": f"A atualização falhou no meio e foi desfeita: sua pasta voltou ao que era. {motivo}"}
+    msg = _msg_atualizado(pasta, pede)
+    if saiu:
+        msg += f" ({len(saiu)} arquivos antigos retirados.)"
+    msg += " A cópia dos arquivos trocados fica em cache\\versao_anterior_zip até a próxima atualização; se você mexeu em arquivo do programa, a sua versão está lá."
+    return {"mudou": True, "msg": msg, "reinstalar": bool(pede)}
+
+
 def _buscar_zip(pasta: Path) -> dict:
     nada = lambda msg: {"mudou": False, "msg": msg}  # noqa: E731
     try:
@@ -194,35 +286,46 @@ def _buscar_zip(pasta: Path) -> dict:
     if vivos:
         return nada(f"Há uma versão nova, mas há produção rodando ({', '.join(vivos)}). Espere terminar e clique de novo.")
     from .execucao import TRAVA_INICIAR
-    with tempfile.TemporaryDirectory(prefix="pandora_att_") as tmp:
-        arq = Path(tmp) / "pandora.zip"
-        try:
-            _baixar_zip(arq)
-        except (OSError, ValueError, http.client.HTTPException):
-            return nada("Não consegui baixar a atualização do GitHub. Nada foi mudado; tente de novo em alguns minutos.")
-        try:
-            with zipfile.ZipFile(arq) as zf:
+    try:
+        (pasta / "cache").mkdir(parents=True, exist_ok=True)  # a pasta de trabalho fica aqui, não no TEMP do sistema (pode ser o C:)
+        with tempfile.TemporaryDirectory(prefix="pandora_att_", dir=pasta / "cache") as tmp:
+            tmp = Path(tmp)
+            try:
+                _baixar_zip(tmp / "pandora.zip")
+            except (OSError, ValueError, http.client.HTTPException):
+                return nada("Não consegui baixar a atualização do GitHub. Nada foi mudado; tente de novo em alguns minutos.")
+            with zipfile.ZipFile(tmp / "pandora.zip") as zf:
+                if zf.testzip():
+                    raise zipfile.BadZipFile("CRC")
                 itens = _itens_zip(zf, pasta)
+                with next(zf.open(i) for i, rel, _ in itens if rel == "VERSAO.txt") as f:
+                    n_zip = numero_da_versao(f.read(400).decode("utf-8", "replace"))
+                if n_pub and (n_zip is None or n_zip < n_pub):  # o endereço do ZIP pode estar atrasado em relação ao do número
+                    return nada(f"O arquivo baixado é de uma versão mais velha que a publicada ({pub}). Nada foi mudado; tente de novo daqui a pouco.")
+                if n_local and n_zip and n_zip <= n_local:
+                    return nada("Não há mudanças: você já está na versão mais nova.")
                 pede = False
-                with TRAVA_INICIAR:
-                    vivos = rodando()
-                    if vivos:
-                        return nada(f"Há uma versão nova, mas há produção rodando ({', '.join(vivos)}). Espere terminar e clique de novo.")
-                    for info, rel, alvo in itens:
-                        dados = zf.read(info)
-                        if not pede and any(rel == p or rel.startswith(p + "/") for p in _PEDE_INSTALADOR):
-                            pede = not alvo.is_file() or alvo.read_bytes() != dados
-                        alvo.parent.mkdir(parents=True, exist_ok=True)
-                        alvo.write_bytes(dados)
-        except (zipfile.BadZipFile, ValueError):
-            return nada("O arquivo baixado do GitHub veio incompleto ou inválido. Nada foi mudado; tente de novo.")
-        except PermissionError:
-            return nada("Não consegui trocar um arquivo em uso. Feche o PANDORA e rode ATUALIZAR_PANDORA.bat.")
-    _CONFERIDA.clear()
-    msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
-    if pede:
-        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
-    return {"mudou": True, "msg": msg, "reinstalar": bool(pede)}
+                for info, rel, alvo in itens:
+                    dest = tmp / "novo" / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info) as o, dest.open("wb") as f:
+                        shutil.copyfileobj(o, f)
+                    if dest.stat().st_size != info.file_size:
+                        raise OSError(f"{rel} veio incompleto")
+                    if not pede and any(rel == p or rel.startswith(p + "/") for p in _PEDE_INSTALADOR):
+                        pede = not alvo.is_file() or not filecmp.cmp(alvo, dest, shallow=False)  # antes da troca: depois, alvo já é o novo
+            with TRAVA_INICIAR:
+                vivos = rodando()
+                if vivos:
+                    return nada(f"Há uma versão nova, mas há produção rodando ({', '.join(vivos)}). Espere terminar e clique de novo.")
+                r = _trocar_zip(pasta, tmp / "novo", itens, pede)
+    except (zipfile.BadZipFile, ValueError):
+        return nada("O arquivo baixado do GitHub veio incompleto ou inválido. Nada foi mudado; tente de novo.")
+    except OSError as e:  # só antes da troca (ela trata os próprios erros): a pasta do programa não foi tocada
+        return nada(f"Não consegui preparar a atualização (disco cheio, caminho longo demais ou arquivo em uso): {e}. Nada foi mudado.")
+    if r["mudou"]:
+        _CONFERIDA.clear()
+    return r
 
 
 def _buscar(pasta: Path) -> dict:
@@ -251,10 +354,7 @@ def _buscar(pasta: Path) -> dict:
     # o que o instalar.ps1 lê: mudou, a versão nova pede programa, pacote ou voz que esta pasta ainda não tem
     _, pede = _git(pasta, "diff", "--name-only", de, "HEAD", "--", *_PEDE_INSTALADOR)
     _CONFERIDA.clear()  # a próxima conferência lê de novo a versão desta pasta
-    msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
-    if pede:
-        msg += " Antes de abrir, rode INSTALAR_PANDORA.bat: a versão nova pede programas novos, e ele só baixa o que faltar."
-    return {"mudou": True, "msg": msg, "reinstalar": bool(pede)}
+    return {"mudou": True, "msg": _msg_atualizado(pasta, pede), "reinstalar": bool(pede)}
 
 
 def buscar(pasta: Path = PROGRAMA) -> dict:
@@ -262,8 +362,10 @@ def buscar(pasta: Path = PROGRAMA) -> dict:
         return {"mudou": False, "msg": "Já estou buscando a atualização. Espere a resposta."}
     try:
         return _buscar(pasta)
-    except FileNotFoundError:
-        return {"mudou": False, "msg": "Falta o programa git neste PC (site oficial: git-scm.com). Nada foi mudado."}
+    except OSError as e:
+        if isinstance(e, FileNotFoundError) and (pasta / ".git").exists():
+            return {"mudou": False, "msg": "Falta o programa git neste PC (site oficial: git-scm.com). Nada foi mudado."}
+        return {"mudou": False, "msg": f"Não consegui gravar (disco cheio, caminho longo demais ou arquivo em uso): {e}. Nada foi apagado."}
     except subprocess.TimeoutExpired:
         return {"mudou": False, "msg": "O GitHub demorou demais para responder. Nada foi mudado; tente de novo daqui a pouco."}
     finally:

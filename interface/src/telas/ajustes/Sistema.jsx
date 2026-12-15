@@ -4,7 +4,8 @@ import { CircuitBoard, Cpu, Download, ExternalLink, HardDrive, Info, MemoryStick
 import { useState } from "react";
 import { hrefDe, SO_NOVA } from "../../rota.js";
 import { useAvisar } from "../../casco/avisos.jsx";
-import { exportarDiagnostico, gbDaPlaca, num, usePerfil } from "./dados.js";
+import { useConfig } from "../../dados.js";
+import { exportarDiagnostico, gbDaPlaca, num, salvarConfig, usePerfil } from "./dados.js";
 import { Breve, Cab, Chave, Entra, Opcao } from "./pecas.jsx";
 import PegarLeve from "./PegarLeve.jsx";
 
@@ -29,6 +30,12 @@ export default function Sistema() {
     setMedindo(true);
     try { await perfil.recarregar(); avisar("Máquina medida de novo."); }
     finally { setMedindo(false); }
+  };
+  const config = useConfig();
+  const nuvem = !!(config.dados && config.dados.tempos_na_nuvem);
+  const trocarNuvem = async () => {
+    try { await salvarConfig({ tempos_na_nuvem: !nuvem }); await config.recarregar(); avisar("Salvo."); }
+    catch (e) { avisar(e.message || String(e), "erro"); }
   };
   const exportar = async () => {
     setGerando(true);
@@ -81,6 +88,13 @@ export default function Sistema() {
           desc="Se a sua placa não roda o motor de voz, ou roda apertada, a narração pode vir do Google Text-to-Speech: 1 milhão de caracteres por mês sem pagar nas vozes mais naturais, com a sua chave e o faturamento ativado no Google Cloud. Fish Audio e ElevenLabs também conectam. Só a narração sai da placa: a legenda e a gravação do vídeo continuam nela.">
           <a className="bt bt-pequeno bt-fantasma" href={hrefDe("/conexoes")}>Abrir Conexões</a>
         </Opcao>
+        {perfil.dados && !fraco && (
+          <Opcao ico={Mic} titulo="Legenda pela internet (Gemini ou Groq)" para="aj-tempos-nuvem" data-fn="tempos_na_nuvem"
+            desc="Desligada, o Whisper da sua placa marca o tempo de cada palavra da legenda. Ligada, todo áudio que o PANDORA transforma em texto (a narração, o vídeo de um link que você manda ouvir e o áudio de referência de uma voz) vai para o Gemini ou o Groq (a sua chave grátis, em Conexões) e a placa fica livre; sem chave, ou se o serviço falhar, a placa faz como sempre. O áudio sai do seu PC: no plano grátis, o Google usa o texto e o áudio enviados.">
+            <Chave id="aj-tempos-nuvem" checked={nuvem} onChange={trocarNuvem} disabled={!config.dados} />
+            <a className="bt bt-pequeno bt-fantasma" href={hrefDe("/conexoes")}>Abrir Conexões</a>
+          </Opcao>
+        )}
       </Entra>
 
       <Entra i={2} className="cartao">
@@ -94,7 +108,7 @@ export default function Sistema() {
       <Entra i={3} className="cartao">
         <span className="rotulo">Placa de vídeo</span>
         {fraco && <Opcao ico={TriangleAlert} titulo={<>Modo PC fraco <span className="selo selo-atraso">ligado</span></>} data-fn="modo_pc_fraco"
-          desc={<>Esta placa está fora do mínimo, então a montagem roda no processador, limitado a 2 núcleos para o PC não travar, e o arquivo do vídeo é gravado no {fraco}. Grava com a mesma qualidade, só que devagar: deixe produzindo e volte depois. Seu PC não atende aos requisitos mínimos: opte pela voz grátis do Google (Gemini). Crie a chave, cole em Conexões e escolha a voz do Gemini na etapa Voz; a mesma chave faz os tempos da legenda <span data-fn="tempos_pausas">(sem chave nenhuma, eles saem das pausas da narração, com aviso)</span>. No plano grátis, o Google usa o texto e o áudio enviados.</>}>
+          desc={<>Esta placa está fora do mínimo, então a montagem roda no processador, limitado (deixa um núcleo livre quando há mais de 2) para o PC não travar, e o arquivo do vídeo é gravado no {fraco}. Grava com a mesma qualidade, só que devagar: deixe produzindo e volte depois. Para ir mais rápido, <span data-fn="modo_pc_fraco_render_ffmpeg">o FFmpeg monta as cenas de foto</span> (nas fotos, cerca de duas vezes mais rápido). As cenas de filmagem e de animação também vão pelo FFmpeg (de 3 a 4 vezes mais rápido); avatar, cartão e os efeitos que ele não faz seguem pelo caminho de sempre. Seu PC não atende aos requisitos mínimos: a voz grátis Edge TTS já funciona sem chave (o texto do roteiro vai pela internet para o serviço de voz da Microsoft); se preferir a voz grátis do Google (Gemini), crie a chave, cole em Conexões e escolha a voz do Gemini na etapa Voz; a mesma chave faz os tempos da legenda <span data-fn="tempos_pausas">(sem chave nenhuma, eles saem das pausas da narração, com aviso)</span>. No plano grátis, o Google usa o texto e o áudio enviados.</>}>
           <a className="bt bt-pequeno" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Criar a chave grátis do Gemini</a>
           <a className="bt bt-pequeno bt-fantasma" href={hrefDe("/conexoes")}>Abrir Conexões</a>
         </Opcao>}
@@ -110,9 +124,9 @@ export default function Sistema() {
         </Opcao>
         <Opcao ico={TriangleAlert} titulo="Placa AMD antiga (sem ROCm)" breve data-fn="si_placa_amd_antiga"
           desc="Perceber a placa antiga antes de usá-la, avisar e seguir por um caminho que funcione nela entra numa atualização." />
-        <Opcao ico={Cpu} titulo={fraco ? <>Processador: faz a montagem (2 núcleos) <span className="selo selo-atraso">modo PC fraco</span></>
+        <Opcao ico={Cpu} titulo={fraco ? <>Processador: faz a montagem (deixa um núcleo livre quando há mais de 2) <span className="selo selo-atraso">modo PC fraco</span></>
           : <>Processador: só organização <span className="selo selo-ok">regra fixa</span></>}
-          desc={fraco ? "No modo PC fraco a montagem e a legenda rodam no processador, sempre limitado a 2 núcleos." : "Se algo pesado precisar do processador, a Pandora para e pergunta antes."} data-fn="aj_processador" />
+          desc={fraco ? "No modo PC fraco a montagem e a legenda rodam no processador, sempre limitado, deixando um núcleo livre quando há mais de 2." : "O trabalho pesado fica na placa. Só se o gravador da placa falhar num trecho, ou faltar memória nela para a legenda, o PANDORA repete aquela parte no processador, mais devagar, e avisa no registro ou no projeto."} data-fn="aj_processador" />
         <Opcao ico={Cpu} titulo={<>Processador: teto de 80% <span className="selo selo-ok">padrão</span></>}
           desc="O PANDORA e tudo o que ele abre (navegador, FFmpeg, Blender) dividem no máximo 80% do processador, com prioridade abaixo do normal, para o PC não travar. Para prender a poucos núcleos: nucleos_cpu no config.json (0 = sem trava)."
           data-fn="pr_um_nucleo_do_processador" />

@@ -121,7 +121,7 @@ export function ListaGoogle({ e, google, aoRecarregar, ocupado, aoUsar }) {
   );
 }
 
-// vozes da Epidemic: a sua primeiro, depois as do catálogo em português. Sem escolha, narra a sua
+// vozes da Epidemic: a sua primeiro, depois as do catálogo no idioma do projeto. Sem escolha, narra a sua
 export function ListaEpidemic({ e, epidemic, aoRecarregar, tocando, aoOuvir, ocupado, aoUsar }) {
   if (!epidemic) return <p className="voz-nota" role="status">carregando as vozes da Epidemic…</p>;
   if (epidemic.erro) {
@@ -134,7 +134,7 @@ export function ListaEpidemic({ e, epidemic, aoRecarregar, tocando, aoOuvir, ocu
   }
   const vozes = epidemic.vozes || [];
   const atual = (e.voz_epidemic || {}).id || (e.voz === "epidemic" ? (vozes.find(v => v.detalhes === "sua voz") || {}).id : null);
-  if (!vozes.length) return <p className="voz-nota">Nenhuma voz em português apareceu na sua conta da Epidemic.</p>;
+  if (!vozes.length) return <p className="voz-nota">Nenhuma voz no idioma do projeto apareceu na sua conta da Epidemic.</p>;
   return (
     <motion.ul className="linhas encaixe voz-lista" variants={CASCATA} initial="hidden" animate="show">
       {vozes.map(v => (

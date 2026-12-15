@@ -65,7 +65,7 @@ JSON exatamente nesse formato (todos os campos `required`). Regras:
 ## Regras do projeto (não negociáveis)
 - Trabalho pesado (voz, render, Whisper) roda na placa de vídeo do PANDORA, uma tarefa por vez: não rode nada pesado por
   fora, não use CPU para isso. O PANDORA cuida da fila e da placa. No modo PC fraco (placa fora dos requisitos) é o
-  próprio PANDORA que usa o processador, preso a 2 núcleos: não mude isso.
+  próprio PANDORA que usa o processador, limitado, deixando um núcleo livre quando há mais de 2: não mude isso.
 - Serviço ausente vira pendência visível; nunca diga que algo funcionou sem ver o resultado.
 - Todo pacote/modelo/som novo registra origem e licença comercial.
 - Chaves de API ficam em `config.json`: nunca as leia, mostre ou envie.

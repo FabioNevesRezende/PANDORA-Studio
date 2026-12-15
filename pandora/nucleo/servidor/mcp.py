@@ -4,7 +4,7 @@
 
 Uso (a IA liga sozinha pela configuração dela): <.venv>\\Scripts\\python.exe -m pandora mcp
 Protocolo MCP sobre stdio (JSON-RPC 2.0, uma mensagem por linha), escrito só com a biblioteca padrão.
-As ferramentas usam o servidor da interface (http://127.0.0.1:4330) e o ligam se estiver desligado; as instruções
+As ferramentas usam o servidor da interface (normalmente http://127.0.0.1:4330) e o ligam se estiver desligado; as instruções
 do projeto (AGENTS.md) vão no "instructions" da conexão.
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 
+from . import porta
 from ..credencial import cabecalho  # a API pede a credencial desta instalação (auditoria do amigo)
 
 from .. import ia_guia
@@ -28,7 +29,6 @@ from ..util import PROGRAMA
 _FORMATO = ({"type": "string", "enum": ["16:9", "9:16"], "description": "16:9 vídeo longo; 9:16 Shorts/TikTok/Reels (use ~900 caracteres por minuto)"}
             if modulo("etapas_pagas") else {"type": "string", "enum": ["16:9"], "description": "16:9 vídeo longo"})
 
-BASE = "http://127.0.0.1:4330"
 _cliente = {"nome": "IA guia"}
 _saida = None  # stdout real: só o protocolo pode sair por ele
 _token = [None]  # progressToken do pedido em curso: com ele o cliente mostra o andamento numa linha só, sobrescrita
@@ -36,7 +36,7 @@ ESPERA_S, ESPERA_MAX_S = 240, 900  # quanto uma ferramenta segura a resposta de 
 
 
 def _api(caminho: str, corpo: dict | None = None, timeout: float = 60):
-    req = urllib.request.Request(BASE + caminho, method="POST" if corpo is not None else "GET",
+    req = urllib.request.Request(f"http://127.0.0.1:{porta.em_uso()}" + caminho, method="POST" if corpo is not None else "GET",
                                  data=json.dumps(corpo).encode() if corpo is not None else None,
                                  headers={"Content-Type": "application/json", **cabecalho()})
     try:
@@ -66,7 +66,7 @@ def _servidor_no_ar() -> None:
             return
         except Exception:
             continue
-    raise RuntimeError("não consegui ligar o servidor do PANDORA (porta 4330)")
+    raise RuntimeError(f"não consegui ligar o servidor do PANDORA (porta {porta.em_uso()})")
 
 
 # ---------------------------------------------------------------- ferramentas
