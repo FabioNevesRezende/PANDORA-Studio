@@ -122,7 +122,7 @@ def _disco() -> dict:
     gb = f"{livre:.1f}".replace(".", ",")
     if livre < 3:
         return {"estado": "problema", "msg": f"Só {gb} GB livres no disco do PANDORA: os vídeos param por falta de espaço. "
-                                             "Apague ou mova arquivos seus (o PANDORA nunca apaga nada seu)."}
+                                             "Apague ou mova arquivos seus."}
     if livre < 10:
         return {"estado": "atencao", "msg": f"{gb} GB livres no disco do PANDORA. O ideal é ter 10 GB livres para os vídeos."}
     return {"estado": "ok", "msg": f"{gb} GB livres no disco do PANDORA."}

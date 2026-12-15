@@ -5,6 +5,13 @@ com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas n
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
 ## 1.1.0
+- O fechamento em 3 dias voltou, agora explicado na tela (isto desfaz a nota da 1.0.11). Um vídeo pronto há 3 dias sem
+  o seu OK fecha sozinho: tudo o que está na pasta do projeto fora da pasta saida é apagado de vez, sem Lixeira (a
+  voz, inclusive o áudio que você enviou, a mídia baixada ou trocada por você, os blocos, o render e as versões
+  anteriores do vídeo). Fica só a pasta saida (vídeo final, capa, legendas e roteiro). Para quem já tinha vídeos prontos, os 3 dias começam a contar
+  na primeira vez que esta versão abrir. Projeto arquivado, projeto sem vídeo pronto e projeto com etapa que falhou
+  nunca fecham, e mexer no projeto (trocar uma mídia, editar a linha do tempo, refazer uma etapa) recomeça os 3 dias.
+  O aviso aparece na Entrega, em Ajustes › Projetos e pastas e no Guia.
 - PC com gráfico integrado ou pouca memória não fica mais parado no meio do vídeo (os dois primeiros itens valem em
   qualquer PC, também com placa de vídeo boa: o processador só entra para repetir o que a placa não conseguiu):
   - se o chip de vídeo falhar ao gravar um trecho, o PANDORA repete esse trecho uma vez no processador, mais devagar,
@@ -26,12 +33,6 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
   (pelo caminho da placa fica com 0,35 s), então a narração sai um pouco mais comprida.
 - Modo PC fraco: o teste que escolhe o gravador do vídeo passou a usar o tamanho do vídeo (1920x1080). Um chip que só
   aceitava quadro pequeno passava no teste e falhava no meio da montagem.
-- O fechamento em 3 dias voltou, agora explicado na tela (isto desfaz a nota da 1.0.11). Um vídeo pronto há 3 dias sem
-  o seu OK fecha sozinho: a voz, a mídia baixada, os blocos e o render são apagados de vez, sem Lixeira, e fica só a
-  pasta saida (vídeo final, capa, legendas e roteiro). Para quem já tinha vídeos prontos, os 3 dias começam a contar
-  na primeira vez que esta versão abrir. Projeto arquivado, projeto sem vídeo pronto e projeto com etapa que falhou
-  nunca fecham, e mexer no projeto (trocar uma mídia, editar a linha do tempo, refazer uma etapa) recomeça os 3 dias.
-  O aviso aparece na Entrega, em Ajustes › Projetos e pastas e no Guia.
 - Conexões: o botão Testar do Edge TTS consulta o serviço de verdade (antes só via se o pacote estava instalado); o
   Openverse pode ser testado sem chave; Unsplash, Europeana e Mapillary também ganharam o teste da chave; a NASA e o Internet Archive (sem chave) ganharam
   o cartão com o botão Testar.
@@ -49,16 +50,17 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
   de 4 cenas (menos perguntas à IA) e, com o juiz desligado, o material ganha nota pelo texto.
 - Imagens por IA: o pedido não repete mais "vertical 9:16" ou "horizontal 16:9"; a espera do Pollinations não segura
   as outras gerações; o pedido ao navegador não some antes de a imagem atrasada chegar.
-- IA de texto: erro passageiro do serviço (5xx) tenta de novo com espera; chave recusada vira aviso claro.
+- IA de texto por API (com chave): erro passageiro do serviço (5xx) tenta de novo com espera; chave recusada vira
+  aviso claro.
 - Instalador: o download dos modelos retoma de onde parou; os pacotes da placa têm versão fixa; instalar em pasta de
   rede para no começo com a explicação; se o teste do gravador da placa falhar, o instalador avisa e diz o que fazer
   (atualizar o driver ou mandar o diagnóstico); numa placa NVIDIA cujo gravador não funciona em nenhum ajuste, a
   instalação termina no modo PC fraco em vez de parar, e o estúdio pede para atualizar o driver e instalar de novo;
-  com duas placas NVIDIA, a conta dos requisitos usa a escolha segura; no modo PC fraco, o modelo pequeno da legenda
+  com duas placas NVIDIA, o instalador lê as duas (antes, só a primeira); no modo PC fraco, o modelo pequeno da legenda
   (cerca de 1 GB) é baixado na instalação, não mais no primeiro vídeo.
 - Atualização sem git (pelo ZIP): o PANDORA baixa e confere tudo antes de trocar; se falhar no meio, desfaz e a pasta
   volta ao que era; a cópia dos arquivos trocados fica em cache\versao_anterior_zip até a próxima atualização; o
-  arquivo que saiu da versão nova é retirado; um ZIP mais velho que a versão publicada é recusado; arquivo do programa
+  arquivo que saiu da versão nova é retirado (a partir da segunda atualização pelo ZIP); um ZIP mais velho que a versão publicada é recusado; arquivo do programa
   marcado como só leitura não trava mais a troca. Projetos, vozes e configurações nunca são trocados.
 - Placa de vídeo: se o FFmpeg falhar com a leitura do vídeo pela placa ligada, ele repete uma vez sem ela, com aviso
   no registro; na voz local, sem memória livre na placa para o revisor da narração, ele fica desligado naquele texto

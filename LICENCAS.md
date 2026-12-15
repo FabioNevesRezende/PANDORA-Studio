@@ -87,6 +87,7 @@ As 10 vozes prontas (`pacotes/vozes-prontas.zip`) são amostras do conjunto de g
 | SigLIP 2 base (google/siglip2-base-patch16-224) | Apache-2.0 | huggingface.co/google/siglip2-base-patch16-224 |
 | requests, pillow, numpy, psutil, soundfile, pyloudnorm, num2words, yt-dlp | Apache/MIT/BSD/HPND/Unlicense | pypi.org |
 | GSAP 3.14.2 e plugins (só na gratuita: a paga já traz) | GSAP Standard No Charge License (ver `licencas/GSAP.md`) | npmjs.com/package/gsap |
+| edge-tts e aiohttp (voz Edge TTS: fala com o serviço de voz da Microsoft, usado sem contrato; pode mudar ou sair do ar) | LGPL-3.0 (edge-tts) · Apache-2.0 (aiohttp) | pypi.org/project/edge-tts |
 
 ## Avisos
 
