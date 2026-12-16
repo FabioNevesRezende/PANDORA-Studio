@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import Janela from "../../casco/Janela.jsx";
 import { lerModelos, remover, salvar } from "./dados.js";
-import AvisoGemini from "./AvisoGemini.jsx";
-import AvisoGoogle from "./AvisoGoogle.jsx";
+import AvisoDaChave from "./AvisoDaChave.jsx";
+import { rotuloModelo } from "../cerebro/iasDoPc.js";
 
 // janela de chave: o campo começa vazio e a chave guardada nunca volta do servidor
 export { Janela };
@@ -15,6 +15,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
   const [chave, setChave] = useState("");
   const [extras, setExtras] = useState(() => Object.fromEntries((s.extra || []).map(([k, , ph, ops]) => [k, ops ? config[k] || ph : config[k] || ""])));
   const [modelos, setModelos] = useState(null);
+  const [gratis, setGratis] = useState([]);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   // serviço com aviso de cobrança (voz do Google): a chave só é salva depois do "entendi"
@@ -24,7 +25,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
   useEffect(() => {
     if (!["opencode", "antigravity"].includes(s.id)) return;
     let vivo = true;
-    lerModelos(s.id).then(r => { if (vivo && (r.modelos || []).length) setModelos(r.modelos); }).catch(() => {});
+    lerModelos(s.id).then(r => { if (vivo && (r.modelos || []).length) { setModelos(r.modelos); setGratis(r.gratis || []); } }).catch(() => {});
     return () => { vivo = false; };
   }, [s.id]);
 
@@ -71,14 +72,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
   return (
     <Janela titulo={s.nome} aoFechar={aoFechar} pe={pe}>
       <form id="cx-form-chave" className="cx-form" onSubmit={enviar}>
-        {s.aviso === "google" && <AvisoGoogle />}
-        {s.id === "gemini" && <AvisoGemini />}
-        {s.aviso && (
-          <label className="cx-aceite">
-            <input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} />
-            <span>Li o aviso: a cobrança é na minha conta do Google, por minha conta e risco.</span>
-          </label>
-        )}
+        <AvisoDaChave s={s} aceito={aceito} setAceito={setAceito} />
         {s.chave && (
           <label className="cx-campo"><span>Chave de API</span>
             <input className="campo" type="password" autoComplete="off" spellCheck={false} value={chave} onChange={e => setChave(e.target.value)}
@@ -96,7 +90,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
               ) : lista ? (
                 <select className="campo" value={modelos.includes(v) ? v : ""} onChange={mudar}>
                   <option value="">Padrão do programa</option>
-                  {modelos.map(m => <option key={m} value={m}>{m}</option>)}
+                  {modelos.map(m => <option key={m} value={m}>{rotuloModelo(m, gratis.includes(m))}</option>)}
                 </select>
               ) : (
                 <input className="campo" value={v} onChange={mudar} placeholder={`padrão: ${ph}`} spellCheck={false} />

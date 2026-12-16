@@ -17,7 +17,7 @@ const MOTIVO = {
   erro: "A IA respondeu com erro várias vezes seguidas.",
 };
 // quem aparece no texto do erro já falhou agora: não é oferecido como troca
-const NOME_EM = { claude: /claude|opus|sonnet|haiku|fable/i, codex: /codex/i, antigravity: /antigravity/i, opencode: /opencode|deepseek/i };
+const NOME_EM = { claude: /claude|opus|sonnet|haiku|fable/i, codex: /codex/i, antigravity: /antigravity/i, opencode: /opencode/i };
 
 // a produção parou por causa da IA de texto: diz o que houve e deixa trocar a IA principal e continuar dali mesmo
 export default function JanelaIaParou({ p, aoFechar }) {

@@ -9,6 +9,8 @@ import { api } from "../../api.js";
 import { MODELOS_CLAUDE, PROGRAMAS, confirmar, entrar, listaValidar, lojaAV, lojaLogin, nomeCer, nomeOp, useLoja, verificarLogin } from "./dados.js";
 import { lerModelos } from "../conexoes/dados.js";
 import { Breve, IaIco, useEntrada } from "./comum.jsx";
+import { planoDe, rotuloModelo } from "./iasDoPc.js";
+import { useIasDoPc } from "./useIasDoPc.js";
 
 const ESTADO_L = { conectado: ["selo-ok", "conectado"], vencido: ["selo-atraso", "login vencido"], nao_instalado: ["selo-breve", "não instalado"],
   erro: ["selo-atraso", "não respondeu"], testando: ["", "verificando…"], esperando: ["selo-atraso", "esperando você entrar…"] };
@@ -31,15 +33,17 @@ export function Login({ k }) {
 
 export default function Contas({ c, recarregar }) {
   const av = useLoja(lojaAV), login = useLoja(lojaLogin), avisar = useAvisar(), entrada = useEntrada();
+  const ias = useIasDoPc(c);
   const [validando, setValidando] = useState(false);
   const pr = c.inteligencia.programas || {};
   const [serv, setServ] = useState("opencode");
   const [lista, setLista] = useState(null);
+  const [gratis, setGratis] = useState([]);
   const [listando, setListando] = useState(false);
   const [erroLista, setErroLista] = useState("");
   const ver = async () => {
     setListando(true); setErroLista(""); setLista(null);
-    try { const r = await lerModelos(serv); setLista(r.modelos || []); }
+    try { const r = await lerModelos(serv); setLista(r.modelos || []); setGratis(r.gratis || []); }
     catch (e) { setErroLista(e.message || String(e)); }
     finally { setListando(false); }
   };
@@ -75,7 +79,7 @@ export default function Contas({ c, recarregar }) {
               <span className="cb-funcao-ico"><IaIco k={k} /></span>
               <div className="linha-texto">
                 <div className="linha-titulo">{nomeCer(k)}</div>
-                <div className="linha-meta">{pr[k] ? "encontrado neste PC" : "não instalado"}</div>
+                <div className="linha-meta">{pr[k] ? ["encontrado neste PC", planoDe(ias, k)].filter(Boolean).join(" · ") : "não instalado"}</div>
               </div>
               <div className="linha-fim cb-fim-quebra">
                 {!login[k] && (t
@@ -111,11 +115,11 @@ export default function Contas({ c, recarregar }) {
             <option value="antigravity">Antigravity</option>
           </select>
         </label>
-        <button type="button" className="bt bt-pequeno" onClick={ver} disabled={listando}>{listando ? "Buscando…" : "Ver modelos"}</button>
+        <button type="button" className="bt bt-pequeno" onClick={ver} disabled={listando}>{listando ? "procurando os modelos da sua conta..." : "Ver modelos"}</button>
       </div>
       {erroLista && <p className="texto-p cb-nota cb-nota-coral" role="alert">{erroLista}</p>}
       {lista && (lista.length
-        ? <ul className="cb-cartao-lista cb-modelos" aria-label="Modelos da conta" tabIndex={0}>{lista.map(m => <li key={m}>{m}</li>)}</ul>
+        ? <ul className="cb-cartao-lista cb-modelos" aria-label="Modelos da conta" tabIndex={0} data-fn="opencode_todos_os_modelos">{lista.map(m => <li key={m}>{rotuloModelo(m, gratis.includes(m))}</li>)}</ul>
         : <p className="texto-p cb-nota">O programa não devolveu nenhum modelo. Confira se ele está instalado e com o login feito.</p>)}
       <p className="texto-p cb-nota">O Codex não lista modelos: sem escolha, ele usa o padrão da sua conta.</p>
 

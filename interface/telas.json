@@ -36,6 +36,7 @@
     "src/telas/ajustes/Ajustes.jsx",
     "src/telas/ajustes/Aprendeu.jsx",
     "src/telas/ajustes/Atalhos.jsx",
+    "src/telas/ajustes/Configurar.jsx",
     "src/telas/ajustes/Geral.jsx",
     "src/telas/ajustes/PegarLeve.jsx",
     "src/telas/ajustes/Predefinicoes.jsx",
@@ -43,6 +44,7 @@
     "src/telas/ajustes/Sistema.jsx",
     "src/telas/ajustes/Sobre.jsx",
     "src/telas/ajustes/Suporte.jsx",
+    "src/telas/ajustes/configurar.js",
     "src/telas/ajustes/dados.js",
     "src/telas/ajustes/pecas.jsx"
    ],
@@ -98,7 +100,13 @@
     "instalar_dependencias_md": "feito",
     "instalar_ia_cria_pasta": "feito",
     "abrir_em_outra_porta": "feito",
-    "voz_api_para_pc_no_limite": "feito"
+    "voz_api_para_pc_no_limite": "feito",
+    "aj_configure_para_mim": "feito",
+    "aj_configure_ias": "feito",
+    "aj_configure_chaves": "feito",
+    "aj_configure_pagas": "feito",
+    "aj_configure_apagar": "feito",
+    "aj_configure_recomecar": "feito"
    }
   },
   "aprendeu": {
@@ -215,6 +223,7 @@
    "arquivos": [
     "src/estilo/conexoes.css",
     "src/telas/Conexoes.jsx",
+    "src/telas/conexoes/AvisoDaChave.jsx",
     "src/telas/conexoes/FlowPassos.jsx",
     "src/telas/conexoes/JanelaChave.jsx",
     "src/telas/conexoes/OutrasIAs.jsx",
@@ -602,6 +611,10 @@
    ],
    "funcoes": {
     "ce_escolher": "feito",
+    "ias_do_pc_detectadas": "feito",
+    "ia_automatico_todas_do_pc": "feito",
+    "opencode_todos_os_modelos": "feito",
+    "ia_fora_do_pc_marcada": "feito",
     "ia_automatico_com_a_ia_do_pc": "feito",
     "motion_pelo_plugue_sem_claude": "feito",
     "quadros_e_referencia_anexados": "feito",
@@ -689,16 +702,20 @@
    "arquivos": [
     "src/estilo/mini_painel.css",
     "src/telas/mini_painel/Chat.jsx",
+    "src/telas/mini_painel/Estilos.jsx",
     "src/telas/mini_painel/MiniPainel.jsx"
    ],
    "funcoes": {
     "mp_mini_painel": "feito",
+    "mini_ia_opencode": "feito",
     "mp_dica_criador": "feito",
     "mp_ia_dos_shorts": "feito",
     "mp_motores": "feito",
     "mp_conversas": "feito",
     "mp_chat": "feito",
-    "mp_chat_parar": "feito"
+    "mp_chat_parar": "feito",
+    "mp_importar_estilo": "feito",
+    "mp_estilos_importados": "feito"
    }
   },
   "novo_animado": {

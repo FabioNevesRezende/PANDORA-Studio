@@ -4,7 +4,7 @@
 
 Separação de papéis (cada um com falha própria e registro):
 - buscar(): candidatos de bancos (Wikimedia sem chave; Pexels/Pixabay com chave grátis);
-- julgar(): o Claude olha as miniaturas e classifica encaixe certo/genérico/errado,
+- julgar(): a IA de "Avaliar materiais" (Claude, Codex, Antigravity ou IA guia) olha as miniaturas e classifica encaixe certo/genérico/errado,
   qualidade e problemas (marca d'água, texto, tela, rosto famoso);
 - escolher(): ordem explícita, sem pontuação somada;
 - gerar_ia(): imagem gerada com o sufixo do estilo;

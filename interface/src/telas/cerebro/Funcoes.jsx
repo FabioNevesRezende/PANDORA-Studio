@@ -67,7 +67,8 @@ export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPrese
         </div>
       </LayoutGroup>
       <p className="texto-p cb-dica">Defina o que cada IA faz. Cada uma trabalha na função em que é melhor e, quando uma falha (cota, login ou outro erro), a reserva escolhida para a função assume.{" "}
-        <span data-fn="ia_automatico_com_a_ia_do_pc">Sem o Claude, o Automático usa a IA que você tem: o Codex, o Antigravity ou o OpenCode.</span></p>
+        <span data-fn="ia_automatico_com_a_ia_do_pc">Sem o Claude, o Automático usa a IA que você tem: o Codex, o Antigravity ou o OpenCode. </span>
+        <span data-fn="ia_automatico_todas_do_pc">O Automático usa todas as IAs achadas no PC.</span></p>
 
       <div className="cb-aviso cb-lilas em-breve" aria-disabled="true" data-fn="ce_cerebro_minimo">
         <span className="cb-aviso-ico"><Info className="ico" aria-hidden="true" /></span>
@@ -97,7 +98,7 @@ export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPrese
 
       <div className="cb-funcoes">
         <div className="cb-funcao-cab" aria-hidden="true">
-          <span className="rotulo">Função</span><span className="rotulo">Principal</span><span className="rotulo">Reserva · se a cota acabar</span><span className="rotulo">Estado</span>
+          <span className="rotulo">Função</span><span className="rotulo" data-fn="ia_fora_do_pc_marcada" title="A IA que não está no PC aparece marcada e não dá para escolher">Principal</span><span className="rotulo">Reserva · se a cota acabar</span><span className="rotulo">Estado</span>
         </div>
 
         {dir && (
@@ -109,8 +110,8 @@ export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPrese
                 <div className="linha-meta">acompanha, confere e só então libera a montagem</div>
               </div>
             </div>
-            <Seletor rotulo="Principal" aria="Principal do Diretor" value={escolhas.diretor[0]} ops={opsPara(escolhas.diretor[0])} vazio="— desligado —" onChange={v => mudar("diretor", 0, v)} />
-            <Seletor rotulo="Reserva" aria="Reserva do Diretor" value={escolhas.diretor[1]} ops={opsPara(escolhas.diretor[1])} vazio="— sem reserva —" onChange={v => mudar("diretor", 1, v)} />
+            <Seletor rotulo="Principal" aria="Principal do Diretor" value={escolhas.diretor[0]} ops={opsPara(escolhas.diretor[0], c)} vazio="— desligado —" onChange={v => mudar("diretor", 0, v)} />
+            <Seletor rotulo="Reserva" aria="Reserva do Diretor" value={escolhas.diretor[1]} ops={opsPara(escolhas.diretor[1], c)} vazio="— sem reserva —" onChange={v => mudar("diretor", 1, v)} />
             <span className="cb-funcao-estado"><Estado modelo={escolhas.diretor[0]} av={av} /></span>
             <div className="cb-diretor-pontos">
               <ol className="cb-pontos">
@@ -135,8 +136,8 @@ export default function Funcoes({ c, escolhas, mudar, tarefa, setTarefa, aoPrese
                 )}
               </div>
             </div>
-            <Seletor rotulo="Principal" aria={`Principal: ${nomeCurto(f)}`} value={escolhas[f.id][0]} ops={opsPara(escolhas[f.id][0])} onChange={v => mudar(f.id, 0, v)} selRef={i === 0 ? refPrimeiro : undefined} />
-            <Seletor rotulo="Reserva" aria={`Reserva: ${nomeCurto(f)}`} value={escolhas[f.id][1]} ops={opsPara(escolhas[f.id][1])} vazio="— sem reserva —" onChange={v => mudar(f.id, 1, v)} />
+            <Seletor rotulo="Principal" aria={`Principal: ${nomeCurto(f)}`} value={escolhas[f.id][0]} ops={opsPara(escolhas[f.id][0], c)} onChange={v => mudar(f.id, 0, v)} selRef={i === 0 ? refPrimeiro : undefined} />
+            <Seletor rotulo="Reserva" aria={`Reserva: ${nomeCurto(f)}`} value={escolhas[f.id][1]} ops={opsPara(escolhas[f.id][1], c)} vazio="— sem reserva —" onChange={v => mudar(f.id, 1, v)} />
             <span className="cb-funcao-estado"><Estado modelo={escolhas[f.id][0]} av={av} /></span>
           </motion.div>
         ))}

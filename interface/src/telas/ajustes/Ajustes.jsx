@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
-import { BookOpen, Check, CircleHelp, Folder, Info, Keyboard, LifeBuoy, Link2, Monitor, Settings2, ShieldCheck, Sparkles, UserRound, X } from "lucide-react";
+import { BookOpen, Check, CircleHelp, Folder, Info, Keyboard, LifeBuoy, Link2, Monitor, Settings2, ShieldCheck, Sparkles, UserRound, Wand2, X } from "lucide-react";
 import { estaFora } from "../../dados.js";
 import { hrefDe } from "../../rota.js";
 import { faixaAberta, guardarFaixa, projetosDa, useListas } from "./dados.js";
@@ -14,12 +14,14 @@ import Projetos from "./Projetos.jsx";
 import Atalhos from "./Atalhos.jsx";
 import Sobre from "./Sobre.jsx";
 import Suporte from "./Suporte.jsx";
+import Configurar from "./Configurar.jsx";
 import "../../estilo/ajustes.css";
 
 const SECOES = {
   geral: ["Geral", Settings2], aprendeu: ["O que a Pandora aprendeu", BookOpen], projetos: ["Projetos e pastas", Folder],
   sistema: ["Sistema", Monitor], atalhos: ["Atalhos de estúdio", Keyboard], sobre: ["Sobre", ShieldCheck],
   suporte: ["Suporte", LifeBuoy],
+  configurar: ["Configure para mim", Wand2],  // aberta pelo botão do alto, não pela lista ao lado
 };
 const FACIL = [0.2, 0.7, 0.2, 1];
 const SEM = { dados: null, erro: null, recarregar: async () => {} };
@@ -53,6 +55,10 @@ export default function Ajustes({ query, fila, config = SEM, ir }) {
           <p className="subtitulo">Deixe a Pandora do seu jeito. As regras gerais ficam aqui; o resto se ajusta dentro de cada etapa.</p>
         </div>
         <div className="fila">
+          <button type="button" className={"bt bt-pequeno" + (secao === "configurar" ? "" : " bt-principal")} data-fn="aj_configure_para_mim"
+            aria-current={secao === "configurar" ? "page" : undefined} onClick={() => ir("/ajustes?secao=configurar")}>
+            <Wand2 className="ico ico-p" aria-hidden="true" />Configure para mim
+          </button>
           <span className="texto-p aj-salvo"><Check className="ico ico-p" aria-hidden="true" />Tudo é salvo na hora, menos as pastas</span>
           {!faixa && (
             <button type="button" className="bt bt-icone bt-pequeno bt-fantasma" aria-label="O que esta tela faz" title="O que esta tela faz" onClick={() => mostrarFaixa(true)}>
@@ -104,6 +110,7 @@ export default function Ajustes({ query, fila, config = SEM, ir }) {
               {secao === "atalhos" && <Atalhos />}
               {secao === "sobre" && <Sobre />}
               {secao === "suporte" && <Suporte ir={ir} />}
+              {secao === "configurar" && <Configurar config={config} />}
             </motion.section>
           </AnimatePresence>
         </div>

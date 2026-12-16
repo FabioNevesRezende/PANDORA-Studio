@@ -36,21 +36,28 @@ REMOTO = re.compile(r"""(?:\b(?:src|href|poster|action)\s*=\s*|\burl\(\s*|@impor
 LOCAL = re.compile(r"""(?:\b(?:src|href|poster)\s*=\s*|\burl\(\s*|@import\s+(?:url\(\s*)?)["']?(/[^/"')\s][^"')\s]*)""", re.I)
 
 
-def _nome_seguro(rel: str) -> str:
+def caminho_seguro(rel: str) -> str:
+    """O caminho de um arquivo de dentro do pacote, com /; ValueError se ele sair da pasta (absoluto, letra de disco, "..")
+    ou se o Windows não gravar o nome. Não olha o tipo do arquivo (isso é do _nome_seguro)."""
     rel = rel.replace("\\", "/")
     partes = rel.split("/")
     if rel.startswith("/") or ":" in rel or any(p in ("", ".", "..") for p in partes):
         raise ValueError(f"Caminho recusado dentro do pacote: {rel[:80]}")
     if any(p[-1] in ". " or p.split(".")[0].upper() in RESERVADOS for p in partes):
         raise ValueError(f"Nome de arquivo recusado dentro do pacote: {rel[:80]}")
-    nome = partes[-1]
+    return rel
+
+
+def _nome_seguro(rel: str) -> str:
+    rel = caminho_seguro(rel)
+    nome = rel.split("/")[-1]
     if nome == MARCA or (Path(nome).suffix.lower() not in EXT_OK and nome.lower() not in SEM_EXT_OK):
         raise ValueError(f"Tipo de arquivo não aceito num estilo: {nome[:60]}")
     return rel
 
 
-def _gravar(dest: Path, rel: str, abrir, estado: dict) -> None:
-    rel = _nome_seguro(rel)
+def _gravar(dest: Path, rel: str, abrir, estado: dict, nome_ok=_nome_seguro) -> None:
+    rel = nome_ok(rel)
     estado["n"] += 1
     if rel.lower() in estado["vistos"] or estado["n"] > LIM_N:
         raise ValueError("Pacote com arquivo repetido ou com arquivos demais (máximo 600).")
@@ -69,7 +76,9 @@ def _gravar(dest: Path, rel: str, abrir, estado: dict) -> None:
             out.write(bloco)
 
 
-def _do_zip(z: Path, dest: Path) -> None:
+def extrair_zip(z: Path, dest: Path, nome_ok=_nome_seguro) -> None:
+    """Abre o .zip em dest com as travas: até 80 MB, 600 arquivos, 200 MB no total e 60 MB por arquivo, sem senha, sem
+    atalho e sem caminho que saia de dest. nome_ok confere cada caminho (o padrão também barra o tipo de arquivo)."""
     if z.stat().st_size > LIM_ZIP:
         raise ValueError("O .zip passa de 80 MB.")
     estado = {"n": 0, "total": 0, "vistos": set()}
@@ -82,7 +91,7 @@ def _do_zip(z: Path, dest: Path) -> None:
                 if stat.S_ISLNK(i.external_attr >> 16):
                     raise ValueError(f"Atalho (link) dentro do .zip: {i.filename[:80]}")
             for i in itens:
-                _gravar(dest, i.filename, lambda i=i: zf.open(i), estado)
+                _gravar(dest, i.filename, lambda i=i: zf.open(i), estado, nome_ok)
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError) as e:
         raise ValueError(f"Não consegui ler o .zip ({type(e).__name__}).") from e
 
@@ -209,7 +218,7 @@ def importar(origem: str | Path, instalar: bool = False) -> dict:
         if origem.is_dir():
             _da_pasta(origem, tmp / "c")
         elif origem.suffix.lower() == ".zip" and origem.is_file():
-            _do_zip(origem, tmp / "c")
+            extrair_zip(origem, tmp / "c")
         else:
             raise ValueError("Escolha um arquivo .zip ou o caminho de uma pasta.")
         raiz = _raiz(tmp / "c")

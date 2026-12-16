@@ -5,6 +5,8 @@ import { LayoutGroup, motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { hrefDe } from "../../rota.js";
 import { CARTOES, SELO_SO_O_APP, atual, nomeCer, soOApp } from "./dados.js";
+import { planoDe } from "./iasDoPc.js";
+import { useIasDoPc } from "./useIasDoPc.js";
 import { AbasCerebro, Breve, Carregando, ErroCarga, IaIco, useEntrada } from "./comum.jsx";
 import "../../estilo/cerebro.css";
 
@@ -13,7 +15,7 @@ function pilula(k, pr, soApp) {
   return k === "antigravity" ? ["selo-atraso", "encontrado · a validar"] : ["selo-ok", "encontrado neste PC"];
 }
 
-function CartaoIa({ k, pr, soApp, on, aoEscolher, i, breve }) {
+function CartaoIa({ k, pr, soApp, on, aoEscolher, i, breve, ias }) {
   const entrada = useEntrada();
   const [q, li] = CARTOES[k];
   const [cls, txt, dica] = pilula(k, pr, soApp);
@@ -25,6 +27,7 @@ function CartaoIa({ k, pr, soApp, on, aoEscolher, i, breve }) {
       <IaIco k={k} />
       <b className="cb-cartao-nome">{nomeCer(k)}</b>
       <span className="texto-p">{q}</span>
+      {pr[k] && planoDe(ias, k) && <span className="texto-p" data-fn="ias_do_pc_detectadas">{planoDe(ias, k)}</span>}
       {breve ? <Breve /> : k === "codex" ? (
         <span className="cb-cel" data-fn="codex_fora_do_lugar_padrao"><span className="cb-cel" data-fn="codex_do_aplicativo_da_loja">{selo}</span></span>
       ) : selo}
@@ -37,6 +40,7 @@ export default function Cerebro({ config }) {
   const entrada = useEntrada();
   const [sel, setSel] = useState(null);
   const c = config.dados;
+  const ias = useIasDoPc(c);
   if (!c) return <div className="cb-col">{config.erro ? <ErroCarga erro={config.erro} aoTentar={config.recarregar} /> : <Carregando />}</div>;
   if (!c.inteligencia) return <div className="cb-col"><ErroCarga erro="A resposta do servidor não trouxe as escolhas de inteligência." aoTentar={config.recarregar} /></div>;
 
@@ -44,7 +48,7 @@ export default function Cerebro({ config }) {
   const escolhido = sel || atual(c);
   const pronto = ["claude", "codex", "antigravity", "opencode"].includes(escolhido);
   const nome = nomeCer(escolhido);
-  const props = { pr, soApp, aoEscolher: setSel };
+  const props = { pr, soApp, aoEscolher: setSel, ias };
 
   return (
     <div className="cb-col">

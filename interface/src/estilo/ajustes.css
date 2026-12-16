@@ -130,3 +130,20 @@ label.aj-opcao-titulo { cursor: pointer; }
 }
 .aj-sobre-licenca { padding: var(--e1) 0; }
 .aj-sobre-licenca h3 { margin: 0 0 var(--e1); }
+/* Configure para mim: as bolhas e o rosto são os da conversa (.msg-*, conversa.css); aqui só o encaixe na seção */
+.aj-cf { display: flex; flex-direction: column; gap: var(--e2); max-width: 760px; padding-bottom: var(--e8); }  /* folga para o botão flutuante da Pandora */
+.aj-cf-feito, .aj-cf-pedido { display: flex; flex-direction: column; gap: var(--e1); }
+.aj-cf-ias { list-style: none; margin: var(--e1) 0; padding: 0; display: grid; gap: 4px; }
+.aj-cf-ias li { display: flex; align-items: baseline; gap: var(--e1); color: var(--texto-3); }
+.aj-cf-ias li.tem { color: inherit; }
+.aj-cf-ias .ico { flex: none; transform: translateY(2px); }
+.aj-cf-ias .cb-login { display: flex; margin-top: 4px; }  /* o Verificar login numa linha só, embaixo da frase */
+.aj-cf-como summary { cursor: pointer; color: var(--texto-2); }
+.aj-cf-como p { margin-top: 4px; font-size: 13px; color: var(--texto-2); }
+.aj-cf-passos { margin: var(--e1) 0 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.aj-cf-passos a { display: inline-flex; align-items: center; gap: 4px; }
+.aj-cf-campo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1); margin-left: var(--msg-recuo); }
+.aj-cf-campo .campo { flex: 1 1 260px; min-width: 0; }
+.aj-cf-erro { margin-left: var(--msg-recuo); color: var(--coral); }
+.aj-cf-recomecar { justify-content: flex-start; }
+.aj-cf [tabindex="-1"]:focus { outline: none; }  /* o foco vai para o Pronto! só para o leitor de tela e o teclado */

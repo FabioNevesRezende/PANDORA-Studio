@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 """Tela Inteligência (/chat): confirmação visual de cada cérebro.
 
-- POST /api/inteligencia/confirmar  {funcao, modelo?}: teste real e curtíssimo da IA principal (ou da indicada)
+- GET  /api/ias-do-pc               (?novo=1 relê a conta): as IAs achadas no PC, o plano e os modelos (FREE marcados)
+- POST /api/inteligencia/confirmar {funcao, modelo?}: teste real e curtíssimo da IA principal (ou da indicada)
                                     → {ok, msg: "✓ Antigravity confirmado como Roteirista! (respondeu em 4,2 s)" | "✗ ...", abrir}
 - POST /api/inteligencia/abrir      {programa: claude|codex|antigravity|opencode}: abre o login do programa numa janela própria
 - POST /api/inteligencia/login      {programa}: "Verificar login" → {estado: conectado|vencido|nao_instalado|erro, msg}
@@ -12,7 +13,7 @@ from __future__ import annotations
 import os
 import subprocess
 
-from .. import llm
+from .. import ias_do_pc, llm
 
 
 LOGIN = {"claude": "claude", "codex": "codex", "antigravity": "antigravity", "opencode": "opencode"}  # programa → modelo do teste
@@ -77,6 +78,12 @@ def verificar_login(programa: str) -> dict:
     if r.get("motivo") == "não instalado":
         return {"estado": "nao_instalado", "msg": f"{nome} não instalado neste PC"}
     return {"estado": "erro", "msg": r["msg"].lstrip("✗ ")}
+
+
+def GET(partes, dados, h):
+    if partes == ["api", "ias-do-pc"]:
+        return {"ias": ias_do_pc.detectar(com_modelos=True, novo=dados.get("novo") in ("1", "true"))}
+    return None
 
 
 def POST(partes, dados, h):

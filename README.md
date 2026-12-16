@@ -27,7 +27,7 @@ Agora você produz quantos vídeos quiser direto no seu PC — limitado apenas p
 
 Estúdio local que transforma uma ideia em vídeo longo (16:9) pronto: pesquisa, roteiro, narração, direção, motion e montagem. O programa roda no seu computador; o texto (roteiro e direção) é escrito pela IA da sua conta.
 
-Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-16 · versão 1.2.0. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
+Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-16 · versão 1.3.0. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
 
 **Quer instalar já?** Vá para [Como instalar e abrir, em 3 passos](#como-instalar-e-abrir-em-3-passos). Mas leia a página antes: tem muita coisa aqui dentro que você não espera de um programa gratuito.
 
@@ -254,6 +254,9 @@ O 19º é o **História de palito**, em **Vídeo 100% animado**: o vídeo longo 
 Três motores de vídeo vertical 9:16: **Apresentador + mundo real**, **História chibi** e **Mundo de cubos** (os vídeos 4, 7 e 18 da lista dos motores, mais abaixo). Você escolhe o motor, conta a ideia e conversa com a sua IA dos Shorts: o Claude Code, o Codex ou o Antigravity instalado no seu PC, usando o seu próprio plano. Ela trabalha escondida, pergunta o que precisa e o vídeo aparece na conversa. A narração sai com a voz que você escolheu no PANDORA.
 
 - Os motores fazem exatamente o que você pedir: quanto melhor a sua descrição, melhor o vídeo.
+- **Importar estilo:** a skill que você já tem (a pasta com o SKILL.md, zipada inteira) vira um estilo do Mini Painel.
+  A sua IA faz 1 quadro de teste e, com ele pronto, você conversa com esse estilo como com os 3 motores. O estilo fica
+  só no seu PC.
 - Nenhum motor gasta créditos de vídeo de site nenhum.
 - O Mundo de cubos grava dentro do próprio Minecraft Java: é preciso ter o jogo comprado e instalado. Ele tem licença
   própria: grátis, sem vender nem cobrar acesso, e cópia só pelo GitHub (quem repassar o PANDORA em outro lugar tira a

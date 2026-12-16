@@ -4,6 +4,51 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.3.0
+- O PANDORA procura sozinho as IAs instaladas no seu PC (Claude Code, Codex, Antigravity e OpenCode) e mostra em
+  todos os painéis de conexão o que achou. Ele só procura os programas: não abre o seu login e não gasta cota.
+- O plano de cada uma aparece junto. O Antigravity e o OpenCode mostram os modelos liberados na sua conta. O Claude
+  Code e o Codex não listam os modelos (o PANDORA não abre o seu login): vale o modelo escolhido no PANDORA ou, sem
+  escolha, o padrão da sua conta.
+- Automático com todas as suas IAs: antes ele usava o Claude e o Codex. Agora todas as IAs achadas no PC entram na fila
+  de cada função, e a que já respondeu neste PC vai na frente. Se uma parar (limite do plano, login), a próxima assume.
+  A que não faz a etapa passa a vez sozinha: o OpenCode, por exemplo, não olha imagens.
+- O OpenCode não fica mais preso ao DeepSeek grátis. Sem escolha, vale o modelo padrão do seu OpenCode. Em Conexões, na
+  linha do OpenCode, você escolhe qualquer modelo do seu plano, pago ou grátis. Os grátis, que dão tokens de graça, aparecem com
+  a etiqueta (FREE): servem para quem tem o plano grátis do OpenCode e também para quem paga o plano.
+- Mini Painel de Shorts: o OpenCode agora pode ser a sua IA dos Shorts. Ele edita os arquivos do motor e roda os
+  comandos sozinho, com o seu plano.
+- Nas listas de escolha da IA de cada função (Inteligência), o programa que não está no seu PC aparece
+  marcado com "não está no PC" e não dá para escolher. Em Conexões › Programas de IA no PC, o Codex ganhou a linha dele.
+- Conserto: em Conexões › Quem atende cada área, a opção do Juiz visual dizia "Claude olha as imagens", e quem usa o
+  Codex achava que não podia ligar. O juiz sempre usou a IA escolhida em "Avaliar materiais", a linha de cima da mesma
+  tabela: o Claude Code, o Codex, o Antigravity ou a IA guia. Agora a opção diz "Ligado: a IA de Avaliar materiais
+  olha as imagens". Desligou o juiz por causa disso? Ligue de novo: ele confere se cada imagem combina com a fala.
+
+## 1.2.2
+- Ajustes › Configure para mim: um chat com a Pandora que deixa o PANDORA pronto com você. Primeiro ela mostra as IAs
+  que achou no seu PC (Claude Code, Codex, Antigravity e OpenCode), cada uma com o Verificar login. Depois pede as
+  chaves de API uma por uma: diz para que serve cada uma, manda o site e o link de criar a chave, e você cola a chave
+  no chat. Ela guarda, testa e diz se funcionou. Não quer alguma? Clique em "Pular chave API".
+- As chaves grátis vêm primeiro (Gemini, Groq, Pixabay, Unsplash, Europeana e Mapillary). As pagas ou por assinatura
+  só entram se você quiser, e cada uma cobra na sua conta do próprio site.
+- A chave fica só no seu PC, no arquivo de configuração do PANDORA, e só vai para o próprio site dela. No chat ela
+  aparece só com os 4 últimos caracteres. Pulou alguma? Volte em Ajustes › Configure para mim quando quiser.
+- Conserto: em Conexões e APIs, o teste da chave do OpenRouter dizia que funcionou com qualquer texto colado. Agora ele
+  confere a chave de verdade, e quando o site está fora do ar ele pede para tentar de novo em vez de recusar a chave.
+
+## 1.2.1
+- Mini Painel de Shorts › Estilos: use a skill que você já tem. Zipe a pasta inteira dela (com o SKILL.md na raiz do
+  ZIP ou numa pasta), clique em "Importar estilo" e a sua IA dos Shorts segue o SKILL.md e faz 1 quadro de teste. Com o
+  quadro pronto, o estilo aparece com a miniatura e você conversa com ele como com os 3 motores. Se o teste não passar,
+  o motivo aparece na tela, com "Testar de novo" e "Tirar o estilo".
+- O estilo importado fica só na sua pasta de dados, fora do código: continua no seu PC quando o PANDORA se atualiza, e
+  a conferência do repositório segue barrando motor novo. Vale só para o Mini Painel; o vídeo longo não usa.
+- A IA segue o que o SKILL.md mandar, inclusive rodar programas no seu PC: importe só skill de quem você confia. O ZIP
+  tem até 80 MB e 600 arquivos, e ao abrir o ZIP nenhum arquivo é gravado fora da pasta do estilo.
+- Uma IA do Mini Painel por vez: enquanto ela trabalha numa conversa ou no teste de um estilo, o PANDORA não começa
+  outra. Espere ela terminar (ou pare ela) e importe, teste ou converse de novo.
+
 ## 1.2.0
 - Mini Painel de Shorts (na barra lateral e no Início): três motores de vídeo vertical 9:16, Apresentador no mundo
   real, História chibi e Mundo de cubos. Você escolhe o motor, conta a ideia e conversa com a sua IA dos Shorts: ela

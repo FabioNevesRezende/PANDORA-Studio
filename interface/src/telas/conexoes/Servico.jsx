@@ -6,6 +6,7 @@ import { ROT_T } from "./servicos.js";
 
 // mesma regra da pílula da tela atual
 function estado(s, C, T) {
+  if (s.sem_teste) return ((C.inteligencia || {}).programas || {})[s.id] ? ["achado neste PC", "selo-ok"] : ["não está no PC", "selo-breve"];
   const r = (s.testes || []).map(t => T[t]).filter(Boolean);
   if (r.includes("testando")) return ["testando…", ""];
   if (r.length) {
@@ -19,6 +20,7 @@ function estado(s, C, T) {
 }
 
 function ultimo(s, T) {
+  if (s.sem_teste) return "o login se confere em Contas e chaves (Verificar login)";
   const r = (s.testes || []).map(t => T[t]).filter(x => x && x !== "testando");
   if (!r.length) return s.pendente || s.falta ? "—" : "nunca testado nesta sessão";
   return `hoje ${r[0].quando} · ${r.map(x => x.msg).join(" · ")}`;

@@ -6,15 +6,19 @@
  "arquivos": [
   "src/telas/mini_painel/MiniPainel.jsx",
   "src/telas/mini_painel/Chat.jsx",
+  "src/telas/mini_painel/Estilos.jsx",
   "src/estilo/mini_painel.css"
  ],
  "funcoes": {
   "mp_mini_painel": "feito",
+  "mini_ia_opencode": "feito",
   "mp_dica_criador": "feito",
   "mp_ia_dos_shorts": "feito",
   "mp_motores": "feito",
   "mp_conversas": "feito",
   "mp_chat": "feito",
-  "mp_chat_parar": "feito"
+  "mp_chat_parar": "feito",
+  "mp_importar_estilo": "feito",
+  "mp_estilos_importados": "feito"
  }
 }
