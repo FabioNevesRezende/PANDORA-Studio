@@ -89,7 +89,7 @@ def _codex_exe() -> str:
     return c
 
 
-OPENCODE_PADRAO = "opencode/deepseek-v4.1-flash-free"  # DeepSeek grátis do próprio OpenCode; troque em Conexões
+OPENCODE_PADRAO = "opencode/deepseek-v4.1-flash-free"  # só o leve grátis da tarefa simples (_leve); sem escolha, vale o padrão do OpenCode
 
 
 def _opencode_candidatos() -> list[Path]:
@@ -239,7 +239,7 @@ def capacidades(modelo: str) -> set[str]:
         return {"imagens", "web"}
     if modelo.split(":")[0] == "antigravity":  # o agy abre sozinho a imagem copiada para a pasta dele (testado 10/11 com Gemini)
         return {"imagens", "web"}  # e pesquisa na web com a ferramenta própria (testado 17/11 com Gemini 4 Hydrogen)
-    if modelo.split(":")[0] == "opencode":  # só texto: sem permissão de ferramentas (o OpenCode roda sem --auto)
+    if modelo.split(":")[0] == "opencode":  # só texto: o OpenCode das etapas roda sem --auto (o do Mini Painel tem --auto)
         return set()
     if _provedor(modelo):
         return set()
@@ -280,12 +280,12 @@ CLAUDES = ("fable", "sonnet", "opus", "haiku")  # fable (o programa Claude aceit
 
 def _leve(m: str, projeto) -> str:
     """O modelo leve conhecido da mesma IA; "" = não há um (fica o forte). Nunca inventa nome: só o rápido do Claude
-    (modelo_llm_rapido) e o grátis do próprio OpenCode, se a conta ainda o tiver."""
+    (modelo_llm_rapido) e o grátis do próprio OpenCode, se a conta ainda o tiver (escolha vazia = o padrão do programa)."""
     if m in CLAUDES:
         return cfg().get("modelo_llm_rapido") or "haiku"
-    if (programa(m) == "opencode" and (m.partition(":")[2] or cfg().get("opencode_modelo") or OPENCODE_PADRAO) != OPENCODE_PADRAO
-            and _modelo_do_plano("opencode", OPENCODE_PADRAO, projeto, "o modelo de sempre na tarefa simples.")):
-        return "opencode:" + OPENCODE_PADRAO
+    if programa(m) == "opencode" and (m.partition(":")[2] or cfg().get("opencode_modelo") or "") != OPENCODE_PADRAO:
+        tem = modelos_da_conta("opencode")  # sem aviso: a pessoa não escolheu este modelo (lista vazia = confia no nome)
+        return "opencode:" + OPENCODE_PADRAO if not tem or OPENCODE_PADRAO in tem else ""
     return ""
 
 
@@ -615,7 +615,7 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
                         projeto, etapa: str) -> dict:
     """OpenCode Desktop (`opencode-cli run --format json`): uma linha JSON por evento; o texto vem nos eventos "text".
     Cada pedido vira uma conversa "PANDORA · <etapa>" no histórico do OpenCode (é assim que ele guarda)."""
-    exe, modelo = _opencode_exe(), _modelo_do_plano("opencode", nome or cfg().get("opencode_modelo") or OPENCODE_PADRAO, projeto)
+    exe, modelo = _opencode_exe(), _modelo_do_plano("opencode", nome or cfg().get("opencode_modelo") or "", projeto)
     texto = (f"{sistema or SISTEMA_CURTO}\n\n{prompt}\n\nResponda SÓ com um objeto JSON válido, com as chaves e os textos entre "
              f"aspas duplas, neste formato (JSON Schema): {json.dumps(schema, ensure_ascii=False)}")
     pasta = RAIZ / "cache" / "opencode"  # a "pasta da conversa" que o Desktop pede: fora das pastas do projeto
@@ -667,7 +667,7 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
             log(f"  LLM {etapa} (OpenCode): {ultimo[:160]}, tentativa {n}/{tentativas}")
             continue
         if projeto is not None:
-            projeto.custo(etapa, {"modelo": f"opencode:{modelo}", "segundos": round(time.time() - t0, 1),
+            projeto.custo(etapa, {"modelo": f"opencode:{modelo or 'padrão'}", "segundos": round(time.time() - t0, 1),
                                   "obs": "conta do OpenCode no PC; o custo, se houver, é o do modelo escolhido nele"})
         return dados
     raise ErroLLM(f"OpenCode falhou em '{etapa}' após {tentativas} tentativas: {ultimo}")
@@ -677,7 +677,7 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
 PAPEIS = {"escrita": "Roteirista", "direcao": "Diretor de cena", "motion": "Motion", "busca": "Busca de mídia",
           "visao": "Olhar imagens", "mimico": "Mímico", "diretor": "Diretor"}
 ABRIR = {"claude": "Claude", "codex": "Codex", "antigravity": "Antigravity", "opencode": "OpenCode"}  # programas que a tela abre para entrar
-PROGRAMA_DA_IA = {"claude": _exe, "codex": _codex_exe, "antigravity": _antigravity_exe}  # Mini Painel: dá o executável ou ErroAusente
+PROGRAMA_DA_IA = {"claude": _exe, "codex": _codex_exe, "antigravity": _antigravity_exe, "opencode": _opencode_exe}  # Mini Painel: dá o executável ou ErroAusente
 
 
 def programa(modelo: str) -> str:
@@ -771,6 +771,8 @@ def modelos_da_conta(ia: str, novo: bool = False) -> list[str]:
 
 def _modelo_do_plano(ia: str, escolhido: str, projeto, vale: str = "o padrão do programa. Escolha outro em Conexões.") -> str:
     """O modelo escolhido, se a conta ainda o tem; senão "" = o padrão do próprio programa, com aviso."""
+    if not escolhido:  # sem escolha vale o padrão do programa: nem lista a conta (o "models" leva segundos)
+        return escolhido
     tem = modelos_da_conta(ia)
     if not escolhido or not tem or escolhido in tem:
         return escolhido

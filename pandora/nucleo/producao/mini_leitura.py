@@ -6,6 +6,8 @@ Cada programa fala de um jeito (formatos conferidos em 16/12/2026 com cada um ro
 - Claude Code (-p --output-format stream-json): "assistant" com blocos de texto e de ferramenta; "result" no fim.
 - Codex (exec --json): "thread.started", "item.completed" com agent_message, "turn.completed" ou "turn.failed".
 - Antigravity (agy -p --output-format stream-json): "init", "step_update" com pedaços de texto, "result" no fim.
+- OpenCode (run --format json): "text" com a resposta, "tool_use" com a ferramenta, "step_finish" e "error"; todos com
+  o sessionID. O fim é o último evento ser "text" ou um "step_finish" que não é de "tool-calls".
 """
 from __future__ import annotations
 
@@ -15,7 +17,8 @@ import json
 FAZENDO = {"Bash": "rodando um comando", "Write": "escrevendo um arquivo", "Edit": "mudando um arquivo",
            "Read": "lendo o motor", "Glob": "lendo o motor", "Grep": "lendo o motor", "WebFetch": "lendo uma página",
            "WebSearch": "pesquisando", "command_execution": "rodando um comando", "file_change": "mudando arquivos",
-           "web_search": "pesquisando"}
+           "web_search": "pesquisando", "write": "escrevendo um arquivo", "edit": "mudando um arquivo", "shell": "rodando um comando",
+           "read": "lendo o motor", "glob": "lendo o motor", "grep": "lendo o motor"}  # de "write" em diante: nomes do OpenCode
 
 
 def _fazendo(nome: str) -> str:
@@ -86,7 +89,31 @@ def _antigravity(ev: dict, t: dict) -> None:
             t["erro"] = str(r.get("response") or r.get("status"))
 
 
-LEITORES = {"claude": _claude, "codex": _codex, "antigravity": _antigravity}
+def _erro_do_opencode(erro) -> str:
+    """O erro vem como objeto ({"name", "data": {"message"}}), como llm._perguntar_opencode já trata: a frase, não o dicionário."""
+    if isinstance(erro, dict):
+        dados = erro.get("data") if isinstance(erro.get("data"), dict) else {}
+        return str(dados.get("message") or erro.get("message") or erro.get("name") or "a IA parou com erro")
+    return str(erro or "a IA parou com erro")
+
+
+def _opencode(ev: dict, t: dict) -> None:
+    tipo, parte = ev.get("type"), ev.get("part") or {}
+    if ev.get("sessionID"):
+        t["sessao"] = ev["sessionID"]
+    if tipo == "text" and str(parte.get("text") or "").strip():
+        t["mensagens"].append(parte["text"].strip())
+    elif tipo == "tool_use":
+        t["atividade"] = _fazendo(parte.get("tool"))
+    elif tipo == "error":
+        t["erro"] = _erro_do_opencode(ev.get("error"))
+    if tipo == "step_finish":
+        t["fim"] = parte.get("reason") != "tool-calls"
+    elif tipo != "error":  # o turno real acaba num "text" sem step_finish; qualquer evento depois reabre o turno
+        t["fim"] = tipo == "text"
+
+
+LEITORES = {"claude": _claude, "codex": _codex, "antigravity": _antigravity, "opencode": _opencode}
 
 
 def ler_turno(ia: str, texto: str) -> dict:

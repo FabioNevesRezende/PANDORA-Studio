@@ -4,6 +4,26 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.3.0
+- O PANDORA procura sozinho as IAs instaladas no seu PC (Claude Code, Codex, Antigravity e OpenCode) e mostra em
+  todos os painéis de conexão o que achou. Ele só procura os programas: não abre o seu login e não gasta cota.
+- O plano de cada uma aparece junto. O Antigravity e o OpenCode mostram os modelos liberados na sua conta. O Claude
+  Code e o Codex usam o modelo padrão da sua conta.
+- Automático com todas as suas IAs: antes ele usava o Claude e o Codex. Agora todas as IAs achadas no PC entram na fila
+  de cada função, e a que já respondeu neste PC vai na frente. Se uma parar (limite do plano, login), a próxima assume.
+  A que não faz a etapa passa a vez sozinha: o OpenCode, por exemplo, não olha imagens.
+- O OpenCode não fica mais preso ao DeepSeek grátis. Sem escolha, vale o modelo padrão do seu OpenCode. Em Conexões, na
+  linha do OpenCode, você escolhe qualquer modelo do seu plano, pago ou grátis. Os grátis, que dão tokens de graça, aparecem com
+  a etiqueta (FREE): servem para quem tem o plano grátis do OpenCode e também para quem paga o plano.
+- Mini Painel de Shorts: o OpenCode agora pode ser a sua IA dos Shorts. Ele edita os arquivos do motor e roda os
+  comandos sozinho, com o seu plano.
+- Nas listas de escolha da IA de cada função (Inteligência), o programa que não está no seu PC aparece
+  marcado com "não está no PC" e não dá para escolher. Em Conexões › Programas de IA no PC, o Codex ganhou a linha dele.
+- Conserto: em Conexões › Quem atende cada área, a opção do Juiz visual dizia "Claude olha as imagens", e quem usa o
+  Codex achava que não podia ligar. O juiz sempre usou a IA escolhida em "Avaliar materiais", a linha de cima da mesma
+  tabela: o Claude Code, o Codex, o Antigravity ou a IA guia. Agora a opção diz "Ligado: a IA de Avaliar materiais
+  olha as imagens". Desligou o juiz por causa disso? Ligue de novo: ele confere se cada imagem combina com a fala.
+
 ## 1.2.2
 - Ajustes › Configure para mim: um chat com a Pandora que deixa o PANDORA pronto com você. Primeiro ela mostra as IAs
   que achou no seu PC (Claude Code, Codex, Antigravity e OpenCode), cada uma com o Verificar login. Depois pede as

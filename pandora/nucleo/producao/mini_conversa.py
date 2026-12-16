@@ -1,7 +1,7 @@
 # PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-"""Chat do Mini Painel de Shorts (pedido de 16/12/2026): a IA programadora da própria pessoa (Claude Code, Codex ou
-Antigravity, no plano dela) roda escondida na cópia do motor e segue o manual dele; a tela mostra só a conversa.
+"""Chat do Mini Painel de Shorts (pedido de 16/12/2026): a IA programadora da própria pessoa (Claude Code, Codex, Antigravity
+ou OpenCode, no plano dela) roda escondida na cópia do motor e segue o manual dele; a tela mostra só a conversa.
 
 Cada conversa mora em mini_painel/conversas/<id>/: conversa.json (o que a pessoa disse em cada turno e o processo do
 turno) e turno_<n>.jsonl (a saída da IA, gravada direto em arquivo). A tela relê esses arquivos a cada consulta, então
@@ -28,11 +28,12 @@ from .mini_leitura import ler_turno
 from .motores_mini import MOTORES, PASTA
 
 DADOS = RAIZ / "mini_painel"
-IAS = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+IAS = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity", "opencode": "OpenCode"}
 SAIDA = "video_final.mp4"
 IMAGEM = (".png", ".jpg", ".jpeg", ".webp")  # o que o chat mostra quando a IA escreve o caminho sozinho numa linha
 TRAVA = threading.Lock()
 SEM_API = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")  # com elas a IA cobraria na API
+# vale também para o OpenCode: ele usa o login próprio, mas pega essas chaves do ambiente quando elas existem e cobraria na API
 OCUPADA = ("A sua IA dos Shorts ainda está trabalhando em outra conversa ou no teste de um estilo. Espere ela terminar "
            "ou pare ela (Parar a IA, na conversa, ou Parar o teste, na aba Estilos).")
 
@@ -122,7 +123,7 @@ def _ambiente(pasta: Path) -> dict:
 
 
 def comando(ia: str, exe: str, sessao: str | None) -> list[str]:
-    """A linha de comando de um turno; o texto vai pela entrada padrão (Claude e Codex) ou no fim (agy, que é .exe)."""
+    """A linha de comando de um turno; o texto vai pela entrada padrão (Claude e Codex) ou no fim (agy e OpenCode, que são .exe)."""
     if ia == "claude":
         return [exe, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
                 "--allowedTools", "Bash", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch", "WebSearch",
@@ -130,6 +131,9 @@ def comando(ia: str, exe: str, sessao: str | None) -> list[str]:
     if ia == "codex":
         base = [exe, "exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "-s", "danger-full-access"]
         return base + (["resume", sessao, "-"] if sessao else ["-"])
+    if ia == "opencode":  # --auto aprova sozinho o que não foi proibido (editar arquivos e rodar comandos); sem -m, o padrão dele
+        return [exe, "run", "--format", "json", "--auto", "--title", "PANDORA · Shorts", *(["-s", sessao] if sessao else []),
+                *(["-m", cfg()["opencode_modelo"]] if cfg().get("opencode_modelo") else [])]
     return [exe, "--output-format", "stream-json", "--mode", "accept-edits", "--dangerously-skip-permissions",
             *(["--conversation", sessao] if sessao else []), "-p"]
 
@@ -138,9 +142,10 @@ def abrir_ia(ia: str, sessao: str | None, cwd: Path, base: Path, enviado: str) -
     """Roda a IA escondida em cwd com o texto enviado; a saída vai para <base>.jsonl e <base>.err, e o vídeo (se sair)
     para a pasta de base. Devolve {pid, criado}, o que vivo() confere."""
     cmd = comando(ia, programa(ia), sessao)
-    pela_entrada = ia != "antigravity"
+    pela_entrada = ia in ("claude", "codex")
     if not pela_entrada:
-        cmd.append(enviado)
+        # texto que começa com "-" viraria opção do programa: o espaço na frente deixa ele ser só a mensagem
+        cmd.append(" " + enviado if enviado.startswith("-") else enviado)  # o maior texto (4000 da conversa ou o pedido de abertura) fica longe dos 32 mil da linha do Windows
     with open(f"{base}.jsonl", "wb") as saida, open(f"{base}.err", "wb") as erros:
         p = subprocess.Popen(cmd, cwd=cwd, env=_ambiente(base.parent), stdin=subprocess.PIPE if pela_entrada else subprocess.DEVNULL,
                              stdout=saida, stderr=erros, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

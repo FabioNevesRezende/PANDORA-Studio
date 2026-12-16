@@ -974,12 +974,14 @@ def _testar_servico(nome: str) -> dict:
             r = ytdlp("--version", timeout=30)
             return {"ok": r.returncode == 0, "msg": f"yt-dlp {r.stdout.strip()}" if r.returncode == 0 else r.stderr[-150:]}
         if nome == "opencode":  # abre o motor do OpenCode Desktop e confere se o modelo escolhido existe; não pergunta nada
-            from ..llm import OPENCODE_PADRAO, _opencode_exe
+            from ..llm import _opencode_exe
             r = subprocess.run([_opencode_exe(), "models"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=60, cwd=str(RAIZ), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            modelos, m = r.stdout.split(), c.get("opencode_modelo") or OPENCODE_PADRAO
+            modelos, m = r.stdout.split(), c.get("opencode_modelo") or ""
             if r.returncode != 0:
                 return {"ok": False, "msg": (r.stderr or r.stdout).strip()[-150:] or f"código {r.returncode}"}
+            if not m:
+                return {"ok": bool(modelos), "msg": f"{len(modelos)} modelos; sem modelo escolhido vale o padrão do OpenCode"}
             return {"ok": m in modelos, "msg": f"{len(modelos)} modelos; {m} {'disponível' if m in modelos else 'não está na lista (escolha outro)'}"}
         if nome == "antigravity":  # o agy lista os modelos da conta; confere se o escolhido existe, sem perguntar nada
             from ..llm import _antigravity_exe
@@ -1072,6 +1074,7 @@ def _inteligencia() -> dict:
     """Tela 29: funções com a lista efetiva de IAs e o que cada uma precisa, as predefinições e os programas no PC."""
     from ..llm import (CLAUDE_SO_DO_APP, FUNCOES, PRESETS, SEM_ETAPA, ErroLLM, _antigravity_exe, claude_do_app, _codex_exe, _opencode_exe, cadeia_da_area, selo_cerebro)
     from ..ia_aplicativos import antigravity_so_o_app
+    from .. import ias_do_pc
 
     def tem(f):
         try:
@@ -1086,6 +1089,7 @@ def _inteligencia() -> dict:
             "presets": PRESETS, "preset": cfg().get("ia_preset") or "",
             "selo": selo_cerebro(),  # o selo "é o cérebro" da abertura e da conversa (o texto sai daqui, testado)
             "programas": {"claude": (claude := _claude_ok()), "codex": codex, "antigravity": antigravity, "opencode": tem(_opencode_exe)},
+            "ias_do_pc": ias_do_pc.detectar(),  # cada IA achada no PC: o que faz, o plano e o modelo (rápido, sem listar modelos)
             # nota (c) de um testador: só o claude.exe do app desktop, que não tem login próprio; a tela explica o que instalar
             "claude_so_do_app": CLAUDE_SO_DO_APP if not claude and claude_do_app() else None,
             "antigravity_so_o_app": antigravity_so_o_app(cfg().get("antigravity_exe"))}  # só o editor do Antigravity, sem o agy
@@ -1834,8 +1838,10 @@ def _post_desligar(h, partes, dados):  # só o atalho usa, para trocar um servid
 
 
 def _post_config_modelos(h, partes, dados):  # só os modelos que o plano da conta tem hoje (a tela não mostra outro)
+    from ..ias_do_pc import gratis
     from ..llm import modelos_da_conta
-    h._json({"modelos": modelos_da_conta(str(dados.get("servico") or ""), novo=True)})
+    modelos = modelos_da_conta(str(dados.get("servico") or ""), novo=True)
+    h._json({"modelos": modelos, "gratis": [m for m in modelos if gratis(m)]})
 
 
 def _post_editar_cena(h, partes, dados, f):

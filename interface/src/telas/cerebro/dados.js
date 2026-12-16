@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../../api.js";
 import { estaFora } from "../../dados.js";
+import { prog } from "./iasDoPc.js";
 
 export const U = encodeURIComponent;
 
@@ -26,14 +27,14 @@ export const CARTOES = {
   claude: ["Claude Code · sua assinatura", ["já funciona hoje", "ótimo em roteiro longo"]],
   codex: ["Codex · a sua conta", ["bom em código de motion", "revisa o roteiro"]],
   antigravity: ["abro o seu Antigravity", ["agente do Google", "lê pastas e repositórios"]],
-  opencode: ["OpenCode + DeepSeek", ["modelo aberto", "roda sem assinatura"]],
+  opencode: ["OpenCode · os modelos da sua conta, pagos ou grátis", ["os modelos grátis levam a marca (FREE)", "usa o plano que você tem"]],
 };
 export const PROGRAMAS = ["claude", "codex", "antigravity", "opencode"];
 // uma IA como principal de tudo o que ela faz, o Claude de reserva (a tela Configurar e a janela "a IA parou a produção")
 export const corpoUmaIA = ia => ia === "claude" ? { ia_preset: "tudo_claude" }
   : { ia_preset: "personalizado", ...Object.fromEntries(PARA[ia].map(f => ["ia_" + f, [ia, "claude"]])) };
 
-export const prog = m => !m ? "" : ["claude", "fable", "sonnet", "opus", "haiku"].includes(m) ? "claude" : m.split(":")[0];
+export { prog };
 // os modelos do Claude que podem ser o padrão (os mesmos de MODELOS_CLAUDE no servidor)
 export const MODELOS_CLAUDE = OPS_IA.filter(o => o[0] !== "claude" && prog(o[0]) === "claude");
 export const nomeOp = m => { const o = OPS_IA.find(x => x[0] === m); return o ? o[1] : m; };

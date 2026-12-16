@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
 import { ChevronDown, Info, X } from "lucide-react";
 import { hrefDe } from "../../rota.js";
 import { CER, OPS_IA, nomeOp } from "./dados.js";
+import { foraDoPc } from "./iasDoPc.js";
 
 // entrada em cascata curta das listas; some quando a pessoa pede menos movimento
 export function useEntrada() {
@@ -19,7 +20,9 @@ export function IaIco({ k }) {
   return <span className="cb-ia-ico" style={{ "--cc": cc }} aria-hidden="true">{ic}</span>;
 }
 
-export const opsPara = v => (!v || OPS_IA.some(o => o[0] === v) ? OPS_IA : [...OPS_IA, [v, nomeOp(v)]]);
+// o 3º campo marca a IA que não está no PC: aparece desabilitada, e o valor já escolhido continua selecionado
+export const opsPara = (v, config) => (!v || OPS_IA.some(o => o[0] === v) ? OPS_IA : [...OPS_IA, [v, nomeOp(v)]])
+  .map(([k, n]) => (foraDoPc(config, k) ? [k, n + " · não está no PC", true] : [k, n]));
 
 export function Seletor({ rotulo, aria, value, onChange, ops, vazio, disabled, selRef }) {
   return (
@@ -28,7 +31,7 @@ export function Seletor({ rotulo, aria, value, onChange, ops, vazio, disabled, s
       <span className="cb-seletor-caixa">
         <select ref={selRef} className="campo" value={value} aria-label={aria} disabled={disabled} onChange={e => onChange(e.target.value)}>
           {vazio !== undefined && <option value="">{vazio}</option>}
-          {ops.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          {ops.map(([k, n, fora]) => <option key={k} value={k} disabled={!!fora}>{n}</option>)}
         </select>
         <ChevronDown className="ico" aria-hidden="true" />
       </span>

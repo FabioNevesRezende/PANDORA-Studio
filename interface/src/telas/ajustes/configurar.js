@@ -3,6 +3,7 @@
 // "Configure para mim" (pedido de 16/12/2026): o roteiro fixo do chat, sem tela nem servidor (testes/test_configurar.py).
 // A lista das chaves é a mesma da tela Conexões e APIs (servicos.js); aqui só a ordem, o que falta e o que o chat responde.
 import { S, TODOS } from "../conexoes/servicos.js";
+import { planoDe } from "../cerebro/iasDoPc.js";
 
 // as IAs que trabalham pelo plano da pessoa, sem chave; quais estão no PC vem de config.inteligencia.programas.
 // Os nomes também estão em ALVOS (conexoes/servicos.js) e em dadosCerebros.js: mudou o que uma faz, confira lá.
@@ -10,7 +11,7 @@ export const IAS = [
   ["claude", "Claude Code", "escreve o roteiro, conversa com a Pandora e faz os Shorts do Mini Painel"],
   ["codex", "Codex", "escreve e revisa o roteiro, faz os Shorts do Mini Painel e pode operar o PANDORA"],
   ["antigravity", "Antigravity", "escreve o roteiro, faz os Shorts do Mini Painel e pode operar o PANDORA"],
-  ["opencode", "OpenCode", "escreve o roteiro e pode ser a IA guia que produz o vídeo pelo PANDORA"],
+  ["opencode", "OpenCode", "escreve o roteiro, faz os Shorts do Mini Painel e pode ser a IA guia que produz o vídeo pelo PANDORA"],
 ];
 // quando só existe a versão que não serve (o Claude de dentro do app, o editor do Antigravity sem o agy), o servidor explica
 // o que instalar (com o comando); o chat mostra antes uma frase curta
@@ -73,12 +74,13 @@ export function roteiro(config, pulados) {
   };
 }
 
-export function iasNoPc(config) {
+// ias: a lista de useIasDoPc, com os modelos da conta (sem ela, o plano rápido do config)
+export function iasNoPc(config, ias = config) {
   const ia = (config && config.inteligencia) || {};
   const p = ia.programas || {};
   return IAS.map(([id, nome, faz]) => {
     const aviso = (!p[id] && ia[SO_O_APP[id]]) || "";
-    return { id, nome, faz, tem: !!p[id], aviso, curto: aviso ? SO_O_APP_CURTO[id] : "" };
+    return { id, nome, faz, tem: !!p[id], aviso, curto: aviso ? SO_O_APP_CURTO[id] : "", plano: p[id] ? planoDe(ias, id) : "" };
   });
 }
 

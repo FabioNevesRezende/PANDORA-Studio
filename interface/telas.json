@@ -611,6 +611,10 @@
    ],
    "funcoes": {
     "ce_escolher": "feito",
+    "ias_do_pc_detectadas": "feito",
+    "ia_automatico_todas_do_pc": "feito",
+    "opencode_todos_os_modelos": "feito",
+    "ia_fora_do_pc_marcada": "feito",
     "ia_automatico_com_a_ia_do_pc": "feito",
     "motion_pelo_plugue_sem_claude": "feito",
     "quadros_e_referencia_anexados": "feito",
@@ -703,6 +707,7 @@
    ],
    "funcoes": {
     "mp_mini_painel": "feito",
+    "mini_ia_opencode": "feito",
     "mp_dica_criador": "feito",
     "mp_ia_dos_shorts": "feito",
     "mp_motores": "feito",

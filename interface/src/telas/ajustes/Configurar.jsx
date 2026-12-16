@@ -8,6 +8,7 @@ import { remover, salvar, useConexoes } from "../conexoes/dados.js";
 import { S } from "../conexoes/servicos.js";
 import AvisoDaChave from "../conexoes/AvisoDaChave.jsx";
 import { Login } from "../cerebro/Contas.jsx";
+import { useIasDoPc } from "../cerebro/useIasDoPc.js";
 import { Cab } from "./pecas.jsx";
 import { contar, ehGratis, fimDaChave, gravarPulados, iasNoPc, lerPulados, paraQue, passo3, resposta, roteiro, siteDe, veredito } from "./configurar.js";
 
@@ -18,6 +19,7 @@ const nomes = l => l.map(s => s.nome).join(", ");
 
 export default function Configurar({ config: casco }) {
   const cx = useConexoes(casco);
+  const iasPc = useIasDoPc(cx.config);
   const [pulados, setPulados] = useState(lerPulados);
   const [fila, setFila] = useState(null);  // os ids a pedir, na ordem; nasce no Começar e cresce se a pessoa quiser as pagas
   const [pagas, setPagas] = useState(null);  // null: ainda não perguntei; "sim" / "nao"
@@ -35,7 +37,7 @@ export default function Configurar({ config: casco }) {
   if (!cx.config) return <p className="texto-p" role="status">Carregando…</p>;
 
   const r = roteiro(cx.config, pulados);
-  const ias = iasNoPc(cx.config);
+  const ias = iasNoPc(cx.config, iasPc);
   const naFila = id => !!fila && fila.includes(id);
   const atual = fila && fila.find(id => !feitos.some(f => f.id === id));
   const pagasFaltam = r.faltam.filter(s => !ehGratis(s) && !naFila(s.id));
@@ -76,7 +78,7 @@ export default function Configurar({ config: casco }) {
               <li key={ia.id} className={ia.tem ? "tem" : ""}>
                 {ia.tem ? <CheckCircle2 className="ico ico-p" aria-hidden="true" /> : <CircleDashed className="ico ico-p" aria-hidden="true" />}
                 <span>
-                  <strong>{ia.nome}</strong>: {ia.tem ? ia.faz : ia.curto || "não achei"}
+                  <strong>{ia.nome}</strong>: {ia.tem ? ia.faz : ia.curto || "não achei"}{ia.plano && <> · <span>{ia.plano}</span></>}
                   {ia.tem && <Login k={ia.id} />}
                   {ia.aviso && <details className="aj-cf-como"><summary>Como resolver</summary><p>{ia.aviso}</p></details>}
                 </span>

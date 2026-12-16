@@ -21,12 +21,13 @@ export const GRUPOS = [
      extra: [["edge_voz", "Voz do Edge TTS (ex.: pt-BR-FranciscaNeural)", "pt-BR-AntonioNeural"]]}]],
   ["No seu computador", [
     {id: "claude", nome: "Claude Code", q: "sua assinatura · roteiro, direção, conversa", testes: ["claude"], rot: "⟳ Conferir"},
+    {id: "codex", nome: "Codex", q: "a sua conta · escreve e revisa o roteiro, usa o modelo padrão dela", sem_teste: true},
     {id: "vozlab", nome: "Motor de voz do PANDORA", q: "narração na placa de vídeo", testes: ["vozlab"]},
     {id: "whisper", nome: "Whisper", q: "transcrição na placa de vídeo", testes: ["whisper"],
      extra: [["whisper_modelo", "Modelo do Whisper (placa de 4 GB: openai/whisper-small)", "openai/whisper-large-v3-turbo"]]},
     {id: "local", nome: "Modelo local", q: "Ollama / LM Studio · texto no seu PC", testes: ["local"], extra: [["local_llm_url", "Endereço", "http://127.0.0.1:11434/v1"], ["local_modelo", "Modelo", "qwen2.5:14b"]]},
     {id: "opencode", nome: "OpenCode", q: "o OpenCode Desktop do PC · com a conta e o modelo dele", testes: ["opencode"],
-     extra: [["opencode_modelo", "Modelo (só os da sua conta)", "opencode/deepseek-v4.1-flash-free"]]},
+     extra: [["opencode_modelo", "Modelo (só os da sua conta, pagos ou grátis)", "o do seu OpenCode"]]},
     {id: "antigravity", nome: "Antigravity", q: "o Antigravity do PC · com a conta e o modelo dele (o esforço vem no nome)", testes: ["antigravity"],
      extra: [["antigravity_modelo", "Modelo (só os do plano da sua conta)", "o do programa"]]}]],
   ["Vozes por API", [
@@ -66,7 +67,7 @@ export const OPS = {
               ["externo", "Extensão do navegador (sua conta nos sites)"], ["desligado", "Desligado"]],
   voz_motor: [["vozlab", "Local: OmniVoice na placa"], ["fish", "Fish Audio (API)"], ["elevenlabs", "ElevenLabs (API)"], ["epidemic", "Epidemic Sound (API)"], ["google_tts", "Google Text-to-Speech (API)"], ["gemini_tts", "Gemini (grátis, chave do Google AI Studio)"], ["edge", "Edge TTS (nuvem)", "voz_nuvem"]],
   youtube: [["off", "Desligado"], ["cc", "Creative Commons primeiro; outros canais só na reserva (até 7 s, sem o áudio)"], ["fair_use", "Uso justo: até 7 s, sem o áudio, transformado"]],
-  juiz_visual: [["true", "Claude olha as imagens"], ["false", "Desligado"]],
+  juiz_visual: [["true", "Ligado: a IA de Avaliar materiais olha as imagens"], ["false", "Desligado"]],
 };
 
 export const ALVOS = [["claude", "Claude Code", "sua assinatura · é quem conversa aqui"], ["codex", "Codex", "revisa o roteiro e pode operar o PANDORA"], ["antigravity", "Antigravity", "pode operar o PANDORA"]];

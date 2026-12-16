@@ -92,8 +92,8 @@ def montar(medida: dict | None = None, recomendado: dict | None = None, win: dic
         passos.append({"texto": f"Só {disco:g} GB livres: libere espaço (cada vídeo longo usa alguns GB)."})
     if not w["64bits"]:
         passos.insert(0, {"texto": "O PANDORA precisa do Windows 10 ou 11 de 64 bits."})
-    passos.append({"texto": "Sem IA de texto, nada sai: abra o PANDORA e siga a faixa da tela Início. O OpenCode, com o "
-                            "DeepSeek grátis, serve para quem não tem o Claude."})
+    passos.append({"texto": "Sem IA de texto, nada sai: abra o PANDORA e siga a faixa da tela Início. O OpenCode, com os "
+                            "modelos grátis dele, serve para quem não tem o Claude."})
     return {"veredito": veredito, "frase": VEREDITO[veredito], "medidas": medidas, "passos": passos, "aplicar": aplicar}
 
 

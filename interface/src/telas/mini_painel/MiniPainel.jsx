@@ -14,7 +14,7 @@ import "../../estilo/fila.css";
 import "../../estilo/mini_painel.css";
 
 const SUB = "Vídeos verticais 9:16 feitos pela sua própria IA, seguindo um dos 3 motores do PANDORA ou um estilo que você importou.";
-const FAIXA = "faz Shorts conversando com a sua IA dos Shorts (Claude Code, Codex ou Antigravity, no seu plano). Você escolhe o motor, conta a ideia e responde o que ela perguntar; ela trabalha escondida no seu PC e o vídeo aparece na conversa.";
+const FAIXA = "faz Shorts conversando com a sua IA dos Shorts (Claude Code, Codex, Antigravity ou OpenCode, no seu plano). Você escolhe o motor, conta a ideia e responde o que ela perguntar; ela trabalha escondida no seu PC e o vídeo aparece na conversa.";
 const ICONES = { "apresentador-mundo-real": UserRound, "historia-chibi": Drama, "mundo-de-blocos": Blocks };
 const ABAS = [{ id: "motores", nome: "Motores", ico: Blocks }, { id: "estilos", nome: "Estilos", ico: FileArchive }];
 
@@ -25,7 +25,7 @@ function SuaIa({ d }) {
     return (
       <section className="cartao mp-ia mp-ia-falta" aria-labelledby="mp-ia" data-fn="mp_ia_dos_shorts">
         <h2 id="mp-ia" className="titulo-secao"><AlertTriangle className="ico" />Falta escolher a sua IA dos Shorts</h2>
-        <p className="texto-p">Os motores são seguidos por uma IA programadora sua, instalada neste PC e usada pelo seu plano: Claude Code, Codex ou Antigravity. Sem ela os motores não começam.</p>
+        <p className="texto-p">Os motores são seguidos por uma IA programadora sua, instalada neste PC e usada pelo seu plano: <span data-fn="mini_ia_opencode">Claude Code, Codex, Antigravity ou OpenCode.</span> Sem ela os motores não começam.</p>
         {trocar}
       </section>
     );
