@@ -24,6 +24,7 @@ CONFIG_EDITAVEL = {"pixabay_chave": str, "pexels_chave": str, "openai_chave": st
                    # tela 29: lista de IAs por função (principal, reservas); ia_diretor vazio = diretor desligado
                    **{f"ia_{a}": list for a in ("escrita", "direcao", "motion", "busca", "visao", "mimico", "diretor")},
                    "ia_preset": ("pre_selecionado", "tudo_claude", "economizar", "economica", "personalizado"),
+                   "ia_shorts": ("", "claude", "codex", "antigravity"),  # Mini Painel: a IA programadora da pessoa que roda os motores
                    "modelo_pela_tarefa": bool,  # tarefa simples no modelo leve, produção no mais forte (llm.pela_tarefa)
                    "roteiro_modelo_fixo": ("", "claude-sonnet-5-5"),  # chave da tela Inteligência: roteiro do vídeo longo sempre no Sonnet ("" = a lista da tela)
                    # Vozes por API (17/11): Fish Audio e ElevenLabs; o motor padrão vale para projeto sem escolha

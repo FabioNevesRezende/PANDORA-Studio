@@ -21,7 +21,6 @@ Fluxo por cena:
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -33,21 +32,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..config import cfg
-from ..util import RUNTIME, exe_valido, ffmpeg_exe, leitura_pela_placa, log
+from ..util import exe_valido, ffmpeg_exe, leitura_pela_placa, log
 
 FILTRO_CC = "EgIwAQ%253D%253D"  # filtro "Creative Commons" da busca do YouTube
-NODES = ([str(RUNTIME / "node" / "node.exe"), r"C:\Program Files\nodejs\node.exe"] if os.name == "nt"
-         else [str(RUNTIME / "node" / "bin" / "node")])  # Linux: o Node que o instalador baixa
 
 
 def _js_runtime() -> list[str]:
-    """O YouTube exige um motor JavaScript; usa o configurado ou um Node já existente na máquina."""
+    """O YouTube exige um motor JavaScript: o configurado, o Node do motor das animações (motor_html.node) ou o do PATH."""
     rt = cfg().get("youtube_js_runtime")
     if rt:
         return ["--js-runtimes", rt]
-    for n in NODES:
-        if exe_valido(n):
-            return ["--js-runtimes", f"node:{n}"]
+    from ..motion.motor_html import node
+    try:
+        return ["--js-runtimes", f"node:{node()}"]
+    except RuntimeError:
+        pass
     if exe_valido(shutil.which("node")):
         return ["--js-runtimes", "node"]
     return []

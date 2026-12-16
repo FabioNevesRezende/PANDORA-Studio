@@ -1,79 +1,82 @@
 # PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
-"""Ajuste do codificador de vídeo no Linux (passo 8 do instalador): grava no config.json o que de
-VERDADE funciona nesta máquina — nunca o que a teoria promete.
+"""Os ajustes do instalador do Linux que gravam no config.json, com um gravador só: ele muda só os campos pedidos e
+nunca recomeça o arquivo do zero (isso apagaria as chaves e as escolhas da pessoa). No Windows não é chamado.
 
-Testa o codificador que util.codificador() devolve com 3 quadros de verdade, com o FFmpeg que o PANDORA
-vai usar (o de dentro do pacote). Não abre? Tenta o FFmpeg do sistema (Mesa/VAAPI costuma estar nele e
-não no binário empacotado) e grava "ffmpeg_exe" no config.json. Nenhum dos dois? Grava
-"codificador_linux": "cpu" (o vídeo sai codificado no processador, com o aviso honesto no relatório;
-o cálculo de cena, voz e juiz continuam na placa). No Windows este módulo não é chamado.
+Sem argumento (passo 8): grava no config.json o codificador de vídeo que de VERDADE funciona nesta máquina, nunca o que
+a teoria promete. Prova o caminho de hardware da placa (sistema.codificador_linux) com a mesma prova do modo PC fraco
+(pc_fraco.grava: 3 quadros em 1080p) no FFmpeg que o PANDORA vai usar (o de dentro do pacote). Não grava? Tenta o FFmpeg
+do sistema (Mesa/VAAPI costuma estar nele e não no binário empacotado) e grava "ffmpeg_exe". Nenhum dos dois? Grava
+"codificador_linux": "cpu" (o vídeo sai codificado no processador, com o aviso honesto no relatório; o cálculo de cena,
+voz e juiz continuam na placa).
 
-Uso: <python do ambiente principal> instalador_linux/linux_ajustar.py
+"configurar" (passo 7, e de novo no 8 se o PyTorch não rodar na placa): a placa, se ela é compatível e o modo PC fraco,
+pelas variáveis PLACA_JSON, COMPAT_JSON ("1" ou "0") e AVISO_JSON que o instalar_linux.sh passa.
+
+Uso: <python do ambiente principal> instalador_linux/linux_ajustar.py [configurar]
 """
 from __future__ import annotations
 
 import json
-import subprocess
+import os
 import sys
-import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
-from pandora.nucleo import util  # noqa: E402
+from pandora.nucleo import pc_fraco, sistema, util  # noqa: E402
 
 
-def testar(ffmpeg: str, args: list[str]) -> bool:
-    """3 quadros de teste (a mesma prova de pc_fraco._grava), com os argumentos exatos do codificador."""
-    try:
-        r = subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                            "-i", "color=c=black:s=640x360:r=30", "-frames:v", "3", "-pix_fmt", "nv12",
-                            *args, "-f", "null", "-"], capture_output=True, timeout=60)
-        return r.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
-def gravar_config(campo: str, valor) -> None:
+def ler_config() -> dict:
     arq = util.RAIZ / "config.json"
     try:
-        c = json.loads(arq.read_text(encoding="utf-8-sig")) if arq.exists() else {}
-    except (OSError, ValueError):
-        c = {}
-    if valor is None:
-        c.pop(campo, None)
-    else:
-        c[campo] = valor
-    arq.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+        return json.loads(arq.read_text(encoding="utf-8-sig")) if arq.exists() else {}
+    except ValueError as e:
+        raise SystemExit(f"o config.json não abre ({e}): conserte o arquivo (ou tire-o da pasta) e rode o instalador de novo") from e
 
 
-def main() -> int:
+def gravar_config(**campos) -> None:
+    """Muda só os campos dados; None tira o campo (o padrão do PANDORA volta a valer)."""
+    c = ler_config()
+    for campo, valor in campos.items():
+        if valor is None:
+            c.pop(campo, None)
+        else:
+            c[campo] = valor
+    (util.RAIZ / "config.json").write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def configurar() -> None:
+    compat = os.environ["COMPAT_JSON"] == "1"
+    campos = {"beta": True, "placa": os.environ["PLACA_JSON"], "placa_compativel": compat,
+              "placa_aviso": os.environ["AVISO_JSON"], "modo_pc_fraco": not compat, "juiz_gpu": compat}
+    if not compat and ler_config().get("voz_motor", "vozlab") == "vozlab":
+        campos["voz_motor"] = "gemini_tts"  # a voz local só roda na placa
+    gravar_config(**campos)
+
+
+def ajustar_codificador() -> int:
     placa = util.placa()
-    if sys.platform == "win32":
-        print("  (só roda no Linux; nada a fazer no Windows)")
-        return 0
     if not placa:
         print("  (sem placa: o vídeo sai no processador, modo PC fraco; nada a testar)")
-        gravar_config("codificador_linux", "cpu")
+        gravar_config(codificador_linux="cpu")
         return 0
-    pl = util.PLACAS_LINUX[placa]  # sempre o caminho de HARDWARE: rodar de novo depois de atualizar o driver retesta
-    args = [*pl["pre"], "-c:v", pl["h264"], *pl["args"]]
+    # sempre o caminho de HARDWARE (sem_hardware=False): rodar de novo depois de atualizar o driver retesta
+    args = sistema.codificador_linux(placa, "h264", None, False, pc_fraco.PROCESSADOR)
+    modo = "vaapi" if "-vaapi_device" in args else "hardware"
+    nome = sistema.PLACAS_LINUX[placa]["h264"]
     import imageio_ffmpeg
-    do_pacote = str(Path(imageio_ffmpeg.get_ffmpeg_exe()))
-    if testar(do_pacote, args):  # o do pacote primeiro: autocontido, não depende do sistema
-        print(f"  ✓ o FFmpeg do pacote grava na placa ({pl['h264']})")
-        gravar_config("codificador_linux", "vaapi" if "-vaapi_device" in args else "hardware")
-        gravar_config("ffmpeg_exe", None)  # sem override de outra rodada: o do pacote ganha
+    if pc_fraco.grava(args, str(Path(imageio_ffmpeg.get_ffmpeg_exe()))):  # o do pacote primeiro: autocontido
+        print(f"  ✓ o FFmpeg do pacote grava na placa ({nome})")
+        gravar_config(codificador_linux=modo, ffmpeg_exe=None)  # sem override de outra rodada: o do pacote ganha
         return 0
     do_sistema = "/usr/bin/ffmpeg"
-    if Path(do_sistema).is_file() and testar(do_sistema, args):
-        print(f"  ✓ o FFmpeg do sistema grava na placa ({pl['h264']}); gravado no config.json")
-        gravar_config("ffmpeg_exe", do_sistema)
-        gravar_config("codificador_linux", "vaapi" if "-vaapi_device" in args else "hardware")
+    if Path(do_sistema).is_file() and pc_fraco.grava(args, do_sistema):
+        print(f"  ✓ o FFmpeg do sistema grava na placa ({nome}); gravado no config.json")
+        gravar_config(ffmpeg_exe=do_sistema, codificador_linux=modo)
         return 0
-    gravar_config("codificador_linux", "cpu")
+    gravar_config(codificador_linux="cpu")
     print("  ⚠ nem o FFmpeg do pacote nem o do sistema gravaram nesta placa: o vídeo sai codificado no PROCESSADOR "
           "(o cálculo de cena, voz e juiz continuam na placa). Rode o instalador de novo depois de atualizar o driver "
           "da placa de vídeo.")
@@ -81,4 +84,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(configurar() if sys.argv[1:] == ["configurar"] else ajustar_codificador())

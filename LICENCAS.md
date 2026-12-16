@@ -1,4 +1,4 @@
-# Licenças do PANDORA Gratuito 2026-12-15 · versão 1.1.0
+# Licenças do PANDORA Gratuito 2026-12-16 · versão 1.2.0
 
 O código próprio do PANDORA nesta pasta segue a licença do `LICENSE.md`. Cada peça de terceiros segue a licença do dono, com o crédito ao autor original abaixo. Textos das licenças: `licencas/MIT.md`, `licencas/Apache-2.0.txt` e os arquivos `OFL-*.txt` ao lado de cada fonte.
 
@@ -36,6 +36,8 @@ O código próprio do PANDORA nesta pasta segue a licença do `LICENSE.md`. Cada
 
 - Motor de voz `omnivoice_motor/` (código k2-fsa/OmniVoice): Apache-2.0, texto em `omnivoice_motor/LICENSE`.
 - Motor de animação História de palito (`motores/palito-historia/motor/`), do Vídeo 100% animado: código do dono dos motores, incluído nesta versão com a autorização dele. Dentro dele: three.js r170 (MIT, texto em `motores/palito-historia/motor/vendor/LICENSE-three.txt`) e as fontes Open Sans, Kalam, JetBrains Mono, Inter e Oswald (SIL OFL 1.1, avisos e texto em `motores/palito-historia/motor/fonts/FONTS-LICENSE.txt`).
+- Motores do Mini Painel de Shorts (`mini_motores/`), incluídos nesta versão com a autorização do dono dos motores: Apresentador no mundo real e História chibi, licença MIT (texto em `LICENSE.txt` na pasta de cada um); Mundo de cubos, licença própria do motor (`mini_motores/mundo-de-blocos/LICENSE`): uso e mudança livres e de graça, sem vender nem cobrar acesso, e cópia publicada só no GitHub. O Minecraft Java não vem junto: é da pessoa, com a conta dela, e as peças que o motor baixa na primeira vez seguem a licença de cada dono. Dentro deles: as fontes Montserrat e Rubik (SIL OFL 1.1, aviso ao lado de cada fonte) e o gradle-wrapper do Gradle (Apache-2.0, no motor Mundo de cubos).
+- Animação por código dos motores do Mini Painel: o Remotion (remotion.dev), que a IA dos Shorts instala na pasta do motor na primeira vez. Ele é grátis para uso individual e para empresas de até 3 pessoas; empresas maiores precisam da licença de empresa do Remotion.
 - Interface montada (`pandora/web/nova`): React e React DOM (MIT), Motion (MIT), lucide-react (ISC).
 - Fontes da interface e do Oráculo: Pinyon Script e Plus Jakarta Sans, licença SIL OFL 1.1 (texto em `OFL-*.txt` ao lado de cada fonte).
 - Desenho interativo do pipeline (`docs/pipeline-geral.html`): página gerada com o Archify 3.3.4 (github.com/tt-a1i/archify; Copyright (c) 2026 tt-a1i, Copyright (c) 2025 Cocoon AI), licença Apache-2.0 (`licencas/Apache-2.0.txt`). O visualizador dele vai dentro do arquivo, com os avisos das peças que usa (entre elas a fonte JetBrains Mono, SIL OFL 1.1). O texto e o desenho do pipeline são do PANDORA.

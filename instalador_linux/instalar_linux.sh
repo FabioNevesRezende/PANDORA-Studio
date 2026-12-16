@@ -66,14 +66,21 @@ trap 'fail_traps "$BASH_COMMAND" "$LINENO"' ERR
 exec > >(tee -a "$LOG") 2>&1
 
 mkdir -p "$RT" "$DOWN"
+# uma instalação por vez nesta pasta: duas juntas baixam o mesmo modelo e uma tira o .parcial da outra (o
+# FileNotFoundError "intermitente" do baixar_modelos.py). A trava some sozinha quando este instalador termina.
+if command -v flock >/dev/null; then
+    exec 9>"$RT/instalar.trava"
+    flock -n 9 || parar "Já tem um instalador do PANDORA rodando nesta pasta. Espere ele terminar (ou feche o outro terminal) e rode de novo."
+fi
 echo "== PANDORA — instalação Linux, $(date '+%F %H:%M') — $RAIZ"
-echo "== SO: $(uname -sr); $(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-?}")"
+SO_NOME=$( (. /etc/os-release && echo "${PRETTY_NAME:-?}") 2>/dev/null || echo "?")  # num subshell: o os-release não mexe nas variáveis daqui
+echo "== SO: $(uname -sr); $SO_NOME"
 
 # ---------------------------------------------------------------- 1. ambiente e placa de vídeo
 passo "O PC e a placa de vídeo"
 [ "$(id -u)" -eq 0 ] && parar "Não rode como root (sudo): a PANDORA instala tudo dentro da pasta dela, sem precisar de administrador. Rode como seu usuário."
 [ "$(id -g)" -eq 0 ] && parar "Não rode com o grupo root."
-[ "$(bash --version | head -1 | sed -E 's/.*version ([0-9]+).*/\1/')" -lt 4 ] && parar "Precisa de Bash 4 ou mais novo."
+[ "${BASH_VERSINFO[0]}" -lt 4 ] && parar "Precisa de Bash 4 ou mais novo."  # o --version sai traduzido ("versão") e o sed não achava
 
 for ferr in curl tar xz; do command -v "$ferr" >/dev/null || FALTANDO="${FALTANDO:-}$ferr "; done
 if [ -n "${FALTANDO:-}" ]; then
@@ -124,10 +131,13 @@ if [ -z "$PLACA" ]; then
     COMPATIVEL=0; MOTIVO="o sistema não mostra nenhuma placa NVIDIA nem AMD Radeon neste PC."; PLACA=nenhuma
 elif [ "$PLACA" = nvidia ]; then
     if command -v nvidia-smi >/dev/null; then
-        DRIVER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]')
-        CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]')
-        VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d '[:space:]')
-        if [[ "$DRIVER" =~ ^[0-9]+\.[0-9]+$ ]] && awk -v d="$DRIVER" 'BEGIN{exit !(d>=551.76)}'; then
+        # o nvidia-smi falha com o módulo fora do kernel (kernel novo, Secure Boot) e o driver antigo não conhece o compute_cap:
+        # vazio cai no "driver antigo ou não achado" logo abaixo (modo PC fraco), em vez de parar a instalação
+        DRIVER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]' || true)
+        CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '[:space:]' || true)
+        VRAM_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d '[:space:]' || true)
+        # driver com dois ou três números (595.112.07): compara o 1º e o 2º como números, não o texto inteiro
+        if [[ "$DRIVER" =~ ^[0-9]+(\.[0-9]+)+$ ]] && awk -v d="$DRIVER" 'BEGIN{split(d, v, "."); exit !(v[1] > 551 || (v[1] == 551 && v[2] >= 76))}'; then
             ok "NVIDIA, driver $DRIVER"
         else
             COMPATIVEL=0; MOTIVO="o driver da NVIDIA (${DRIVER:-não achado}) é antigo ou não foi achado: o PANDORA precisa do 551.76 ou mais novo."
@@ -193,11 +203,18 @@ if [ -z "$PYBASE" ]; then
     python312_ok "$PYBASE" || parar "O Python baixado não abriu (arquivo estragado?); rode o instalador de novo."
     ok "Python 3.12.16 instalado em runtime/python312"
 fi
+pip_instalar() {  # $1 = o Python; o resto vai para o pip, sempre com as mesmas opções
+    "$1" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check "${@:2}"
+}
 "$PYBASE" -m ensurepip --upgrade >/dev/null 2>&1 || true
-"$PYBASE" -m pip install --quiet --no-cache-dir --disable-pip-version-check --no-warn-script-location --upgrade pip
+pip_instalar "$PYBASE" --upgrade pip
 
 # ---------------------------------------------------------------- 3. PyTorch da placa
 passo "PyTorch para ${PLACA} (o maior download: ~2,7 GB na NVIDIA, ~2,5 GB na AMD, ~0,2 GB no processador)"
+# a versão testada no Linux (Fedora 45 com RX 7600 XT; Ubuntu 26.04 com RTX 3060), do índice oficial do PyTorch.
+# O Windows segue a 2.9.1 (com o ROCm 7.2.1 da AMD); DEPENDENCIAS.md diz as duas (testes/test_sistema_linux.py confere).
+TORCH_V="2.10.0"
+VISION_V="0.25.0"
 INDICE="cpu"; SUFIXO="cpu"
 if [ -z "$LEVE" ]; then
     if [ "$PLACA" = nvidia ]; then INDICE="cu128"; SUFIXO="cu128"; [ -n "${ANTIGA:-}" ] && { INDICE="cu126"; SUFIXO="cu126"; }
@@ -205,7 +222,7 @@ if [ -z "$LEVE" ]; then
 fi
 TEM=$("$PYBASE" -c "import importlib.metadata as m; print(m.version('torch'))" 2>/dev/null || echo "-")
 TEM=${TEM:--}
-if [ "$TEM" = "2.10.0+$SUFIXO" ]; then
+if [ "$TEM" = "$TORCH_V+$SUFIXO" ]; then
     ok "o PyTorch desta placa já está instalado nesta pasta: nada a baixar"
 else
     # pega do índice oficial do PyTorch o endereço e o SHA256 do wheel exato (o índice publica os dois),
@@ -219,11 +236,11 @@ else
         url=${url%%#sha256=*}
         baixar "$url" "$nome" "$sha"
     }
-    RODA_TORCH=$(wheel_do_indice torch "torch-2.10.0+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
-    RODA_TV=$(wheel_do_indice torchvision "torchvision-0.25.0+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
-    RODA_TA=$(wheel_do_indice torchaudio "torchaudio-2.10.0+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
+    RODA_TORCH=$(wheel_do_indice torch "torch-$TORCH_V+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
+    RODA_TV=$(wheel_do_indice torchvision "torchvision-$VISION_V+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
+    RODA_TA=$(wheel_do_indice torchaudio "torchaudio-$TORCH_V+$SUFIXO-cp312-cp312-manylinux_2_28_x86_64.whl")
     echo "  instalando os três (torch $SUFIXO; as dependências vêm do PyPI)…"
-    "$PYBASE" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check "$RODA_TORCH" "$RODA_TV" "$RODA_TA"
+    pip_instalar "$PYBASE" "$RODA_TORCH" "$RODA_TV" "$RODA_TA"
 fi
 
 # ---------------------------------------------------------------- 4. ambientes do PANDORA
@@ -235,18 +252,18 @@ venv_ok() { "$1" -c "import sys" >/dev/null 2>&1 && "$1" -m pip --version >/dev/
 if ! venv_ok "$PYMAIN"; then rm -rf "$RAIZ/.venv"; "$PYBASE" -m venv "$RAIZ/.venv"; fi
 ok "ambiente principal pronto"
 echo "  instalando o ambiente principal (interface e ferramentas)…"
-"$PYMAIN" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check -r "$RAIZ/requirements.txt"
+pip_instalar "$PYMAIN" -r "$RAIZ/requirements.txt"
 echo "  instalando o ambiente da placa de vídeo (legenda, rostos e texto nas imagens)…"
 if ! venv_ok "$PYGPU"; then rm -rf "$RT/venv_gpu"; "$PYBASE" -m venv --system-site-packages "$RT/venv_gpu"; fi
-"$PYGPU" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check -r "$RAIZ/instalador/requisitos_gpu.txt"
+pip_instalar "$PYGPU" -r "$RAIZ/instalador/requisitos_gpu.txt"
 echo "  instalando o detector de rostos…"
-"$PYGPU" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check --no-deps "facenet-pytorch==2.6.0"
+pip_instalar "$PYGPU" --no-deps "facenet-pytorch==2.6.0"
 if [ -n "$LEVE" ]; then
     aviso "modo PC fraco: o ambiente da voz local é pulado; ela só roda na placa"
 else
     echo "  instalando o ambiente da voz (é o mais demorado: pode levar vários minutos)…"
     if ! venv_ok "$PYVOZ"; then rm -rf "$RT/venv_omnivoice"; "$PYBASE" -m venv --system-site-packages "$RT/venv_omnivoice"; fi
-    "$PYVOZ" -m pip install --quiet --no-cache-dir --no-warn-script-location --disable-pip-version-check -r "$RAIZ/instalador/requisitos_omnivoice.txt"
+    pip_instalar "$PYVOZ" -r "$RAIZ/instalador/requisitos_omnivoice.txt"
 fi
 # Linux: sem DirectML (é do Windows); a detecção de cabeças fica sem caminho na placa por enquanto (aviso no passo 8)
 
@@ -300,18 +317,10 @@ fi
 
 # ---------------------------------------------------------------- 7. configuração (sem chaves: cada pessoa usa o login da própria IA)
 passo "Configuração"
-COMPAT_JSON=$COMPATIVEL AVISO_JSON="$MOTIVO" LEVE_JSON="${LEVE:-}" PLACA_JSON="$PLACA" \
-"$PYMAIN" -c "
-import json, os, pathlib, sys
-a = pathlib.Path(sys.argv[1])
-c = json.loads(a.read_text(encoding='utf-8-sig')) if a.exists() else {}
-compat = os.environ['COMPAT_JSON'] == '1'
-c.update(beta=True, placa=os.environ['PLACA_JSON'], placa_compativel=compat, placa_aviso=os.environ['AVISO_JSON'],
-         modo_pc_fraco=not compat, juiz_gpu=compat)
-if not compat and c.get('voz_motor', 'vozlab') == 'vozlab':
-    c['voz_motor'] = 'gemini_tts'
-a.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding='utf-8')
-" "$RAIZ/config.json"
+gravar_placa() {  # $1: 1 = compatível, 0 = não; o config.json tem um gravador só (linux_ajustar.py configurar)
+    COMPAT_JSON="$1" AVISO_JSON="$MOTIVO" PLACA_JSON="$PLACA" "$PYMAIN" "$RAIZ/instalador_linux/linux_ajustar.py" configurar
+}
+gravar_placa "$COMPATIVEL"
 ok "config.json com a placa ($PLACA, compatível=$COMPATIVEL)"
 if [ -f "$RAIZ/pacotes/vozes-prontas.zip" ]; then  # versão grátis: as vozes vêm no repositório (não é download)
     if "$PYMAIN" -c "from pandora.nucleo.voz.omnivoice import vozes; print('  vozes prontas novas na biblioteca:', vozes.importar_prontas())" 2>&1; then
@@ -340,7 +349,7 @@ if [ -n "$LEVE" ]; then
     (cd "$RAIZ" && "$PYMAIN" -c "from pandora.nucleo.pc_fraco import gravador; print('  ✓ modo PC fraco: o vídeo grava no', gravador()['nome'])")
 else
     SEM_PLACA=""
-    for py in "$PYGPU" ${PYVOZ:+"$PYVOZ"}; do
+    for py in "$PYGPU" "$PYVOZ"; do
         SAIDA=$("$py" "$RAIZ/instalador/sonda_placa.py" 2>&1) && COD=0 || COD=$?
         echo "$SAIDA" | tail -1
         if [ "$COD" != 0 ]; then SEM_PLACA=1; fi
@@ -348,13 +357,7 @@ else
     if [ -n "$SEM_PLACA" ]; then
         MOTIVO="${MOTIVO} O PyTorch instalado não conseguiu rodar nesta placa."
         COMPATIVEL=0
-        COMPAT_JSON=0 AVISO_JSON="$MOTIVO" PLACA_JSON="$PLACA" "$PYMAIN" -c "
-import json, os, pathlib, sys
-a = pathlib.Path(sys.argv[1])
-c = json.loads(a.read_text(encoding='utf-8-sig')) if a.exists() else {}
-c.update(placa_compativel=False, placa_aviso=os.environ['AVISO_JSON'], modo_pc_fraco=True, juiz_gpu=False)
-a.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding='utf-8')
-" "$RAIZ/config.json"
+        gravar_placa 0
         aviso "o PyTorch não roda nesta placa: o PANDORA liga o modo PC fraco (grava sem a placa, bem mais devagar)"
     else
         echo "  ✓ o PyTorch roda na placa (kernel de teste ok)"
@@ -418,7 +421,7 @@ if [ -n "$TEM_IA" ]; then
 fi
 {
 echo "== RELATÓRIO DA INSTALAÇÃO — $(date '+%F %H:%M')"
-echo "SO: $(uname -sr) — ${PRETTY_NAME:-?}; Python: $("$PYMAIN" -V 2>&1 | head -1) em $RAIZ/.venv"
+echo "SO: $(uname -sr) — $SO_NOME; Python: $("$PYMAIN" -V 2>&1 | head -1) em $RAIZ/.venv"
 echo "Placa: $PLACA (compatível=$COMPATIVEL; ${VRAM_MB:-?} MB) — codificador: $(grep -o '"codificador_linux": "[a-z]*"' "$RAIZ/config.json" 2>/dev/null | head -1 || echo 'hardware (padrão do sistema)')"
 echo "Backend do PyTorch: ${SUFIXO:-?} — torch $TEM"
 echo "Pendências: $( [ -n "$LEVE" ] && echo 'modo PC fraco; ' )$( [ -n "${SEM_PLACA:-}" ] && echo 'sonda da placa falhou; ' )$( [ -n "${TEM_IA:-}" ] && echo "IA de texto ausente ($TEM_IA); " )DirectML (cabeças) é do Windows — sem caminho na placa no Linux"

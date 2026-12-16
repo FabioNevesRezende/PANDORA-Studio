@@ -19,19 +19,23 @@ from pathlib import Path
 
 from ..idioma_tela import _ESCRITA, _PALAVRAS, _TAMBEM_ES, foi_escolhido
 
-# palavras comuns que só o português tem ("não", "você", "uma", "muito"...); "pelo" e "pela" também são palavras do espanhol
-_SO_PORTUGUES = _PALAVRAS - _TAMBEM_ES - {"pelo", "pela", "pelos", "pelas"}
+# palavras comuns que só o português tem ("não", "você", "uma", "muito"...); "pelo" e "pela" também são palavras do espanhol.
+# Entram as de ligação ("com", "em", "ao") e as formas sem acento ("nao", "tambem"): sem elas, 1 em cada 100 trechos de 150
+# palavras de roteiros em português (1 em cada 10, digitados sem acento) parecia outra língua e parava a produção
+_SO_PORTUGUES = (_PALAVRAS - _TAMBEM_ES - {"pelo", "pela", "pelos", "pelas"}) | frozenset(
+    "com em ao aos num numa seu seus ela eles elas mesmo tem foram pode fazer faz tudo outro outra quase "
+    "nao voces sao tambem entao estao".split())
 
 # O motor de voz fala 646 idiomas e recebe o código curto. Aqui estão os que a tela de voz oferece (voz.js, IDIOMAS): para
 # cada código, os começos do nome sem acento em português, em inglês e na própria língua (o idioma do projeto é texto livre).
 # A lista é só da FALA; os textos da tela do vídeo continuam com os 8 idiomas de idioma_tela.codigo.
-_NOMES = {"pt": ("port",), "en": ("ingl", "engl"), "es": ("espan", "span", "castel"), "fr": ("fran", "fren"), "de": ("alem", "germ", "deut"),
+_NOMES = {"pt": ("port", "brasil", "brazil"), "en": ("ingl", "engl"), "es": ("espan", "span", "castel"), "fr": ("fran", "fren"), "de": ("alem", "germ", "deut"),
           "it": ("ital",), "ja": ("japo", "japa", "nihon"), "zh": ("chin", "mandar"), "ko": ("core", "kore"), "ru": ("russ",),
           "ar": ("arab",), "hi": ("hind",), "nl": ("holand", "neerland", "dutch", "nederl"), "pl": ("polon", "polish", "polsk"),
-          "tr": ("turc", "turk"), "sv": ("suec", "swed", "svensk"), "no": ("norueg", "norw", "norsk"), "da": ("dinamarq", "danish", "dansk"),
+          "tr": ("turc", "turk"), "sv": ("suec", "swed", "svens"), "no": ("norueg", "norw", "norsk"), "da": ("dinamarq", "danish", "dansk"),
           "fi": ("finland", "finn", "suomi"), "uk": ("ucran", "ukrain"), "el": ("greg", "greek", "ellin"), "cs": ("tchec", "chec", "czech", "cest"),
-          "he": ("hebr", "ivrit"), "id": ("indones",), "vi": ("vietnam",), "th": ("tailand", "thai"), "fa": ("pers", "farsi"),
-          "ro": ("romen", "roman"), "ms": ("malai", "malay", "melayu"), "sw": ("suaili", "swahili", "kiswahili")}
+          "he": ("hebr", "ivrit"), "id": ("indones", "bahasa indo"), "vi": ("vietnam", "tieng viet"), "th": ("tailand", "thai"), "fa": ("pers", "farsi"),
+          "ro": ("romen", "roman"), "ms": ("malai", "malay", "melayu", "bahasa mel"), "sw": ("suaili", "swahili", "kiswahili")}
 _LETRAS = (*_ESCRITA, ("ru", ("русск",)), ("uk", ("україн",)), ("ar", ("العربية", "عربي")), ("hi", ("हिन्दी", "हिंदी")),
            ("el", ("ελλην",)), ("he", ("עברית",)), ("th", ("ไทย",)), ("fa", ("فارسی",)))
 
@@ -71,6 +75,35 @@ def do_roteiro(entrada: dict | None, texto: str | None = None) -> str | None:
     if str(texto or "").strip() and not roteiro_em_portugues(texto):
         return None
     return "pt"
+
+
+def da_lista(entrada: dict | None) -> str | None:
+    """O código do idioma do projeto quando é um dos que a tela de voz oferece (a transcrição conhece todos); senão None."""
+    cod = do_roteiro(entrada)
+    return cod if cod in _NOMES else None
+
+
+SEM_IDIOMA = ("O roteiro não parece estar em português, mas o Idioma do vídeo deste projeto está em Português (Brasil): a voz "
+              "leria o texto como português. Abra a etapa Ideia, escolha o idioma do roteiro em Idioma do vídeo e produza de novo. "
+              "Se o roteiro está em português, escolha Português (Portugal) para seguir.")
+
+
+def exigir_idioma(entrada: dict | None, texto: str | None, idioma: str) -> None:
+    """Antes de narrar: roteiro em outra língua num projeto que ficou em português para aqui. Sem isto a narração inteira
+    era feita lendo como português (em blocos, todas as narrações saem na frente) e o erro só vinha depois. Pede 150
+    palavras: medido em roteiros de verdade, nenhum trecho em português desse tamanho fica sem as palavras da lista.
+    Português (Brasil) é o padrão e nunca conta como escolhido: por isso a mensagem dá a saída por Português (Portugal)."""
+    if idioma == "pt" and sem_idioma(entrada, texto, 150):
+        raise RuntimeError(SEM_IDIOMA)
+
+
+def sem_idioma(entrada: dict | None, texto: str | None, minimo: int = 40) -> bool:
+    """O roteiro não é português e ninguém escolheu o idioma do projeto: a fala e a transcrição iriam em português.
+    Só julga com 40 palavras ou mais: texto curto em português ("Teste de voz") pode não ter palavra que só o português tem.
+    Japonês e chinês não separam as palavras: ali valem 60 letras."""
+    t = str(texto or "")
+    bastante = len(re.findall(r"[^\W\d_]+", t)) >= minimo or len(re.findall(r"[぀-ヿ一-鿿]", t)) >= 60
+    return not foi_escolhido(entrada) and bastante and not roteiro_em_portugues(t)
 
 
 def acertar_projeto(entrada: dict, pasta) -> None:

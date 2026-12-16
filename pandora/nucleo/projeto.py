@@ -199,6 +199,17 @@ class Projeto:
             gravar_json(self.arq, self.m)
             self._base = json.dumps(self.m)
 
+    def esquecer_rodando(self, etapas) -> list:
+        """Tira do manifesto as etapas dadas que ficaram "rodando" de um processo que morreu. Só quem produz o projeto
+        chama (um processo por projeto): o "rodando" que sobrou é velho e nada mais o fecha."""
+        with _TRAVA:
+            velhas = [e for e in etapas if (self.m["etapas"].get(e) or {}).get("status") == "rodando"]
+            for e in velhas:
+                del self.m["etapas"][e]
+            if velhas:
+                self.salvar()
+        return velhas
+
     def caminho(self, *partes: str) -> Path:
         c = self.pasta.joinpath(*partes)
         c.parent.mkdir(parents=True, exist_ok=True)

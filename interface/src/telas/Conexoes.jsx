@@ -250,6 +250,7 @@ export default function Conexoes({ config: casco }) {
           <div className="fila cx-espaco">
             <a className="bt bt-pequeno" href={hrefDe("/inteligencia")} title="Roteiro, direção, busca e as outras funções">Trocar quem faz cada função</a>
             <a className="bt bt-fantasma bt-pequeno" href={hrefDe("/conexoes/cerebros")}>IAs conectadas</a>
+            <a className="bt bt-fantasma bt-pequeno" href={hrefDe("/conexoes/shorts")} data-fn="cx_ia_shorts_porta">IA dos Shorts</a>
           </div>
         </div>
       </section>

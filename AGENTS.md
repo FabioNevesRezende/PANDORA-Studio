@@ -33,7 +33,9 @@ por chamada) e devolvem o andamento numa linha; se voltarem com o estado `rodand
 2. `criar_projeto` — título/tema, e se houver: ideia (o que contar), roteiro pronto, estilo do canal, tamanho em
    CARACTERES COM ESPAÇOS (nunca em minutos; os minutos são só estimativa), voz e `formato`: "16:9" (vídeo longo; é o único formato desta versão). Por padrão para no roteiro.
 3. `aguardar` — acompanha o andamento. Se aparecerem tarefas da IA guia, resolva todas (`pegar_tarefa` →
-   `responder_tarefa`) e volte a aguardar. A produção fica parada esperando suas respostas.
+   `responder_tarefa`) e volte a aguardar. A produção fica parada esperando suas respostas. Enquanto o estado for
+   `rodando`, não encerre a sua vez nem escreva resumo para a pessoa: chame `aguardar` de novo com a `volta` que o
+   PRÓXIMO PASSO der. Só pare em `pronto` ou `falhou`.
 4. `ver_projeto` / `ler_roteiro` — confira o resultado. Mostre ao dono o que for decisão dele.
 5. `aprovar_roteiro` — só com o roteiro conferido (fatos com fonte, tamanho perto da meta).
 6. `produzir` com `ate` = `miniatura` para fazer o resto (voz, tempos, direção, mídia, legenda, render, montagem,
@@ -69,4 +71,7 @@ JSON exatamente nesse formato (todos os campos `required`). Regras:
 - Serviço ausente vira pendência visível; nunca diga que algo funcionou sem ver o resultado.
 - Todo pacote/modelo/som novo registra origem e licença comercial.
 - Chaves de API ficam em `config.json`: nunca as leia, mostre ou envie.
+- Motores fixos: esta versão tem o História de palito (`motores/palito-historia`) e os 3 motores do Mini Painel de Shorts
+  (`mini_motores/`: Apresentador no mundo real, História chibi e Mundo de cubos). Não importe, crie nem registre motor
+  novo: a conferência `ferramentas/auditar_separacao.py` barra. O resto do código pode ser adaptado.
 - Publicar, comprar ou enviar mensagens: só com o "sim" do dono.

@@ -84,18 +84,23 @@ def barrar(script: str) -> None:
         exigir_placa_ok(so_placa=True)
 
 
-@functools.lru_cache(maxsize=None)
-def _grava(cod: str, args: tuple) -> bool:
+def grava(args: list[str], ffmpeg: str | None = None) -> bool:
     """O chip grava de verdade? O FFmpeg lista os gravadores que conhece, não os que o PC tem: 3 quadros de teste,
-    no tamanho do vídeo (um chip que aceita quadro pequeno e recusa 1080p só falharia no meio da montagem)."""
+    no tamanho do vídeo (um chip que aceita quadro pequeno e recusa 1080p só falharia no meio da montagem). `args`:
+    os do gravador, com o -c:v; `ffmpeg`: outro FFmpeg (o instalador do Linux prova o do pacote e o do sistema)."""
     from .util import ffmpeg_exe
     try:
-        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=30",
-                            "-frames:v", "3", "-pix_fmt", "nv12", "-c:v", cod, *args, "-f", "null", "-"],
+        r = subprocess.run([ffmpeg or ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1920x1080:r=30",
+                            "-frames:v", "3", "-pix_fmt", "nv12", *args, "-f", "null", "-"],
                            capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.TimeoutExpired):
         return False
     return r.returncode == 0
+
+
+@functools.lru_cache(maxsize=None)
+def _grava(cod: str, args: tuple) -> bool:
+    return grava(["-c:v", cod, *args])
 
 
 def _args(g: dict, codec: str = "h264") -> list[str]:

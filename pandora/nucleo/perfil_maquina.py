@@ -15,6 +15,7 @@ import re
 import shutil
 import time
 
+from .sistema import nome_do_processador
 from .util import RAIZ, RAM_FOLGA_GB, RAM_POR_SCRIPT
 
 REFERENCIA = {"ram_gb": 32, "fisicos": 6, "vram_mb": 8192}  # o PC onde os prazos e limites foram medidos
@@ -32,20 +33,6 @@ def piso_de_memoria(repo: str) -> int:
     return int(1.2 * 2**30) if pequeno else 3 * 2**30
 
 
-def _nome_do_processador() -> str | None:
-    """O nome do processador: pelo /proc no Linux, pelo registro no Windows; None se não der para ler."""
-    if os.name != "nt":
-        from .sistema import nome_do_processador
-        return nome_do_processador()
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", 0,
-                            winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as k:
-            return str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip() or None
-    except (ImportError, OSError):
-        return None
-
-
 def medir() -> dict:
     """RAM, processador (nome e núcleos), placa (fabricante, nome, VRAM total) e disco (livre e total) da pasta dos dados."""
     import psutil
@@ -57,7 +44,7 @@ def medir() -> dict:
         util.vram_livre_mb()  # lê o total pelo registro do driver (o Win32_VideoController para em 4 GB; só no Windows)
     disco = shutil.disk_usage(RAIZ)
     return {"ram_gb": round(psutil.virtual_memory().total / 2**30, 1),
-            "processador_nome": _nome_do_processador(),
+            "processador_nome": nome_do_processador(),
             "fisicos": psutil.cpu_count(logical=False), "logicos": psutil.cpu_count(),
             "placa_fabricante": fab, "placa_nome": next((n for n in cand if re.search(r"RX|RTX|GTX", n)), cand[0] if cand else None),
             "placas_windows": list(nomes),

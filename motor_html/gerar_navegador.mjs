@@ -24,19 +24,17 @@ const ctx = await chromium.launchPersistentContext(job.perfil, { executablePath:
          "--disable-blink-features=AutomationControlled"] })  // sem o sinal de automação (medido 13/12: sem ele o
 // Cloudflare desafia a página toda e a sessão do perfil nunca é vista; é o mesmo espírito da faixa removida acima)
   .catch(e => sair({ ok: false, erro: `não consegui abrir o navegador com o perfil do PANDORA (feche a janela de login, se estiver aberta): ${String(e).slice(0, 200)}` }, 7));
-const pag = ctx.pages()[0] || await ctx.newPage();
+let pag = ctx.pages()[0] || await ctx.newPage();  // let: no Flow o editor pode abrir noutra aba
 const fechar = async (o, cod) => { await ctx.close().catch(() => {}); sair(o, cod); };
 await pag.goto(job.site, { waitUntil: "domcontentloaded", timeout: 120000 });
 
-// sinal de sessão em cada site. O ChatGPT de hoje (12/2026) tem a caixa de prompt como contenteditable e a mostra
-// até DESLOGADO: o que distingue a sessão é NÃO haver botão "Log in"/"Sign up". O Flow: o botão de projeto novo.
-const caixa_prompt = job.provedor === "chatgpt" ? pag.locator("#prompt-textarea, [contenteditable=true]").first()
-  : pag.locator("button, a, div[role=button]").filter({ hasText: /novo projeto|new project/i }).first();
-const sem_login = job.provedor === "chatgpt" ? pag.locator("button, a").filter({ hasText: /^log ?in$|^sign ?up$|^entrar$/i }).first() : null;
-const sessao_ok = async () => {
-  if (!(await caixa_prompt.count())) return false;
-  return !sem_login || !(await sem_login.count());
-};
+// sinal de sessão aberta em cada site. O ChatGPT de hoje (12/2026) tem a caixa de prompt como contenteditable e a mostra
+// até DESLOGADO: o que distingue a sessão é NÃO haver botão "Log in"/"Sign up" (medido nos dois estados). No Flow, a
+// conta Google no alto da página (a tela nova tirou o botão "novo projeto" da tela inicial, e o login dava "sem login" com a conta entrada)
+const logado = job.provedor === "chatgpt" ? pag.locator("#prompt-textarea, [contenteditable=true]").first()
+  : pag.locator("[aria-label^='Google Account' i], [aria-label*='Conta do Google' i]").first();
+const tem_login = job.provedor === "chatgpt" ? pag.locator("button, a").filter({ hasText: /^log ?in$|^sign ?up$|^entrar$/i }).first() : null;
+
 const semLogin = async () => {  // onde a página parou: é o que a tela mostra quando o login não pegou
   if (avisou_robo.sim)  // o desafio ficou na frente: a solução é na JANELA ABERTA, não em entrar de novo
     return `${NOME} pediu verificação de robô ("Just a moment…"): na janela que o PANDORA abriu, resolva o desafio (clique na caixa). ` +
@@ -45,24 +43,47 @@ const semLogin = async () => {  // onde a página parou: é o que a tela mostra 
   return `${NOME} sem login neste perfil: a página parou em ${u.host}${u.pathname} ("${(await pag.title().catch(() => "")).slice(0, 80)}"). ` +
     `Em Conexões, clique em "Entrar no ${NOME}" e entre na janela que o PANDORA abrir`;
 };
-// o desafio de robô ("Just a moment…" do Cloudflare, caixa de verificação…) aparece na JANELA ABERTA: nunca contorna —
-// quem está na frente da janela resolve, e a conferência/generação continuam quando a página passa (a mesma regra do projeto)
-const robo = async () => /captcha|unusual activity|verify you are human|não sou um robô|just a moment/i.test(await pag.content());
 const avisou_robo = { sim: false };
 
-if (job.conferir) {
-  // conferir: até 4 min — o desafio do site se resolve na janela aberta, por quem está na frente dela
-  const fim = Date.now() + 240000;
-  let ok = false;
-  for (; Date.now() < fim && !ok;) {
-    ok = await sessao_ok();
-    if (!ok && await robo()) avisou_robo.sim = true;  // segue esperando: a solução é na janela, à mão
-    if (!ok) await pag.waitForTimeout(3000);
+// verificação de robô de verdade: o aviso que a pessoa VÊ ou o desafio aberto (janela de captcha visível e grande), a
+// mesma regra da extensão (extensao/content.js, checarBloqueio). O HTML inteiro não serve: o Flow traz
+// ".grecaptcha-badge{visibility:hidden}" no CSS e o selo pequeno do reCAPTCHA no canto, e toda imagem parava (16/12/2026).
+// O pedido sai do texto antes: a conversa do ChatGPT mostra o prompt, que pode ter a frase
+const robo = () => pag.evaluate(p => {
+  let texto = ((document.body && document.body.innerText) || "").replace(/(?:protegid[oa]|protected)\s+(?:pel[oa]|by)\s+re?captcha/gi, " ");
+  if (p) texto = texto.split(p).join(" ");
+  if (/verify you are human|verifique se você é humano|unusual activity|atividade incomum|não sou um robô|i'?m not a robot|confirme que você não é um robô/i.test(texto)) return true;
+  return [...document.querySelectorAll("iframe")].some(f => {
+    if (!/captcha|challenge|turnstile/i.test(f.src || "") || f.closest(".grecaptcha-badge") || getComputedStyle(f).visibility === "hidden") return false;
+    const r = f.getBoundingClientRect();
+    return r.width > 120 && r.height > 60;
+  });
+}, job.prompt || "").catch(() => false);
+// o primeiro seletor da lista que existe na página, na ordem da lista (a lista com vírgula pegaria o primeiro da página)
+const primeiro = async (...seletores) => {
+  for (const s of seletores) {
+    const l = pag.locator(s).first();
+    if (await l.count()) return l;
   }
-  await fechar(ok ? { ok: true, logado: true } : { ok: false, erro: await semLogin() }, ok ? 0 : 3);
-}
-if (!job.conferir && !(await sessao_ok().catch(() => false)))
-  await fechar({ ok: false, erro: await semLogin() }, 3);
+  return null;
+};
+const entrarNoFlow = async () => {  // o cartão "Create Image" da tela nova (ou o "novo projeto" de antes); pode abrir noutra aba
+  const botoes = pag.locator("button, a, [role=button]");
+  let alvo = null;
+  for (const l of [botoes.filter({ hasText: /create image|criar imagem/i }), pag.getByText(/^\s*(create image|criar imagem)\s*$/i),
+    botoes.filter({ hasText: /novo projeto|new project/i })]) {
+    if (!alvo && await l.first().count()) alvo = l.first();
+  }
+  if (!alvo) await fechar({ ok: false, erro: "Flow: não achei o botão de criar imagem nem o de projeto novo (a página do Flow mudou)" }, 6);
+  const novaAba = ctx.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  await alvo.click();
+  const aba = await novaAba;
+  if (aba) {
+    pag = aba;
+    await pag.waitForLoadState("domcontentloaded").catch(() => {});
+  }
+};
+
 const espera = (job.espera_s || 240) * 1000;
 const anexar = async () => {  // imagens de referência pelo campo de arquivo da página; sem campo, falha (nunca gera sem ela)
   if (!(job.referencia || []).length) return;
@@ -77,20 +98,41 @@ const anexar = async () => {  // imagens de referência pelo campo de arquivo da
 };
 const grandes = () => pag.evaluate(() => [...document.images].filter(i => i.naturalWidth >= 700 && i.complete).map(i => i.src));
 
+if (job.conferir) {
+  // conferir: até 4 min — o desafio do site se resolve na janela aberta, por quem está na frente dela (nunca contorna)
+  const fim = Date.now() + 240000;
+  let ok = false;
+  for (; Date.now() < fim && !ok;) {
+    ok = (await logado.count()) > 0 && !(tem_login && (await tem_login.count()));
+    if (!ok && await robo()) avisou_robo.sim = true;  // segue esperando: a solução é na janela, à mão
+    if (!ok) await pag.waitForTimeout(3000);
+  }
+  await fechar(ok ? { ok: true, logado: true } : { ok: false, erro: await semLogin() }, ok ? 0 : 3);
+}
+if (!job.conferir && tem_login && (await tem_login.count()))  // sem sessão não gera: o ChatGPT anônimo não entrega imagem
+  await fechar({ ok: false, erro: await semLogin() }, 3);
+
 try {
-  const antes = new Set(await grandes());
-  let caixa = caixa_prompt;
+  let caixa = logado;
   if (job.provedor === "flow") {
-    await caixa_prompt.click();
-    caixa = pag.locator("textarea, div[contenteditable=true]").first();
-    await caixa.waitFor({ timeout: 60000 });
+    await entrarNoFlow();
+    await pag.locator("textarea, div[contenteditable=true]").first().waitFor({ timeout: 60000 });
+    caixa = await primeiro("[contenteditable=true][aria-label='Describe the image you want']", "[contenteditable=true][aria-label*='Descreva' i]",
+      "[contenteditable=true][aria-label='Create an ad']", "textarea, div[contenteditable=true]");
+
   }
   await anexar();
+  // o que já está na tela fica de fora: os banners da tela inicial do Flow e a imagem de referência anexada
+  const antes = new Set(await grandes());
   await caixa.click();
   await pag.keyboard.type(job.provedor === "chatgpt"
     ? `Gere uma imagem ${job.retrato ? "vertical 9:16" : "horizontal 16:9"} com este prompt, sem alterar nada e sem texto na imagem: ${job.prompt}`
     : job.prompt + (job.retrato ? " (vertical 9:16)" : ""));
-  await pag.keyboard.press("Enter");
+  // na tela nova do Flow o Enter não envia: o envio é o botão "Start generation" (Enter só se nenhum botão for achado)
+  const enviar = job.provedor === "flow" ? await primeiro("button[aria-label*='Start generation' i]", "button[aria-label*='Iniciar geração' i]",
+    "button[aria-label*='Generate' i]", "button[aria-label*='Gerar' i]") : null;
+  if (enviar) await enviar.click();
+  else await pag.keyboard.press("Enter");
   let src = null;
   for (const fim = Date.now() + espera; Date.now() < fim && !src;) {
     await pag.waitForTimeout(3000);

@@ -40,7 +40,7 @@ pasta é o atalho do PANDORA na área de trabalho.**
 | O que | Para que serve |
 |---|---|
 | Python 3.12 (o do computador não é usado) | Roda o programa. |
-| PyTorch 2.9.1 para a sua placa (CUDA na NVIDIA, ROCm na AMD) | A IA roda na placa de vídeo. |
+| PyTorch para a sua placa (CUDA na NVIDIA, ROCm na AMD): 2.9.1 no Windows, 2.10.0 no Linux | A IA roda na placa de vídeo. |
 | FFmpeg (vem junto com os pacotes do Python) | Monta e codifica o vídeo na placa (NVENC na NVIDIA, AMF na AMD). |
 | Node.js 22, motor de motion e navegador sem janela | Gravam os quadros dos estilos de motion. |
 | GSAP 3.14.2 | Biblioteca de animação dos estilos. |

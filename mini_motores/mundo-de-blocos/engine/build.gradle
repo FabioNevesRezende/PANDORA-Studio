@@ -1,0 +1,33 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base { archivesName = 'scene-engine' }
+
+repositories {}
+
+// This project only BUILDS the mod (./gradlew build -> build/libs/). The game is never started from Gradle (no dev
+// "runClient"): it always opens through the official Minecraft launcher, with the person's own account.
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// Flashback does the recording. It is called, never bundled: `scene.py setup` puts Flashback-*.jar in jogo/mods.
+	compileOnly fileTree(dir: "jogo/mods", include: "Flashback-*.jar")
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") { expand "version": version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar { from("LICENSE") }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { api } from "../../api.js";
 import { U } from "../../projeto.js";
+import { IDIOMAS as IDIOMAS_DA_VOZ } from "../vozes/comum.js";
 
 // campos da ideia: [chave, rótulo, exemplo, máximo] (os mesmos de CAMPOS em longo.js)
 export const CAMPOS = [["titulo", "Tema", "Ex.: o cão que virou soldado", 160], ["texto", "Ângulo", "o que você quer contar, em uma ou duas frases", 2000],
@@ -13,7 +14,10 @@ export const CAMPOS = [["titulo", "Tema", "Ex.: o cão que virou soldado", 160],
 export const TIPOS = [["noticia", "Notícia ou curiosidade", "filmagem e fotos reais do assunto, edição por cima; câmera no padrão"],
   ["animacao", "Animação por IA", "cenas criadas do zero: motion e imagens geradas, câmera dinâmica"]];
 
-export const IDIOMAS = ["Português (Brasil)", "Português (Portugal)", "Espanhol", "Inglês"];
+// os idiomas que a tela de voz oferece (sem o "Automático" e o "Português" sozinho), com as duas variantes do português na frente
+// fora da lista: idiomas cujas letras a legenda ainda não escreve (a fonte não tem, ou a escrita vai da direita para a esquerda)
+const SEM_LEGENDA = ["ar", "fa", "he", "hi", "th", "vi"];
+export const IDIOMAS = ["Português (Brasil)", "Português (Portugal)", ...IDIOMAS_DA_VOZ.slice(2).filter(([c]) => !SEM_LEGENDA.includes(c)).map(([, nome]) => nome)];
 
 export const valoresDe = e => ({
   ...Object.fromEntries(CAMPOS.map(([k]) => [k, e[k] || (k === "idioma" ? "Português (Brasil)" : "")])),

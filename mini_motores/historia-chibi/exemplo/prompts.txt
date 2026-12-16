@@ -1,0 +1,12 @@
+# One image per line: name | description. Plates end "EMPTY, NO PEOPLE."; characters and props end with the green line.
+bg_moinho | Inside a rustic stone windmill: round wooden beams, a big millstone on the floor at the right, flour dust in a ray of light from a small window, sacks along the wall. EMPTY, NO PEOPLE.
+bg_trono | A small imperial throne room: a purple carpet down the middle, two stone pillars, a gold throne at the back, red curtains, torches on the walls. EMPTY, NO PEOPLE.
+ch_moleiro_preocupado | THE MILLER, full body, front view, worried: eyebrows raised and slanted, mouth a small wobbly line, both hands clasped under the chin. Isolated on a flat pure green #00FF00 background.
+ch_moleiro_piscando | THE MILLER, full body, front view, sly and proud: one eyebrow up, a small smirk, one eye closed in a wink, one hand pointing at his own temple. Isolated on a flat pure green #00FF00 background.
+ch_imperador_bravo | THE EMPEROR, full body, front view, angry: eyebrows sharply down, mouth open shouting, one fist raised. Isolated on a flat pure green #00FF00 background.
+ch_imperador_mordendo | THE EMPEROR, full body, front view, holding a round loaf of bread up to his mouth and biting it, cheeks puffed, eyes wide. Isolated on a flat pure green #00FF00 background.
+ch_imperador_dente | THE EMPEROR, full body, front view, in pain: eyes squeezed shut with small tears, mouth open showing a gap, both hands holding his cheeks. Isolated on a flat pure green #00FF00 background.
+pr_pao | One round loaf of bread with a golden crust and a cut mark on top, drawn big and simple. Isolated on a flat pure green #00FF00 background.
+pr_saco | One tied flour sack with a small white patch, slightly slumped, drawn big and simple. Isolated on a flat pure green #00FF00 background.
+pr_dente | One single white tooth with a small crack, drawn big and simple. Isolated on a flat pure green #00FF00 background.
+fg_trigo | A big bunch of wheat stalks seen very close, for the foreground edge of the frame. Isolated on a flat pure green #00FF00 background.

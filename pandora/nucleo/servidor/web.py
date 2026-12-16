@@ -30,7 +30,7 @@ from ..projeto import ORDEM, Projeto, ordem_de, so_o_que_a_versao_faz
 from ..producao import blocos, edicao
 from ..motion import motion_estilos, pacotes
 from ..producao.ritmo import validar as validar_ritmo
-from .sinal_de_vida import CPU_VISTA, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+from .sinal_de_vida import CPU_VISTA, andamento_dos_blocos, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
 from ..producao.roteiro import chars_por_minuto, normalizar_skills
 from .. import gavetas
 from ..util import PROGRAMA, RAIZ, ler_json
@@ -71,6 +71,9 @@ def _resumo(pasta: Path) -> dict:
     estado = "rodando" if rodando else ("falhou" if falhou else ("pronto" if pronto else "parado"))
     dur = (ler_json(pasta / "audio" / "voz.json", {}) or {}).get("duracao")  # tempo real da narração, quando já existe (achado T028)
     frac, passo = andamento_etapa(pasta, atual) if rodando and atual else (0.0, "")
+    if rodando and (b := andamento_dos_blocos(pasta, ordem, etapas)):  # em blocos o principal só marca o roteiro (relato de 15/12)
+        frac = 0.0 if atual == "render_cenas" else frac  # na junção os blocos já contam o render deles: a barra voltava
+        feitas, atual, passo = feitas + b["feitas"], atual or b["etapa"], passo or b["passo"]
     return {"nome": pasta.name, "titulo": m.get("nome_exibicao") or e.get("titulo", pasta.name), "estilo": e.get("estilo"), "minutos": round(dur / 60, 2) if dur else e.get("duracao_min"),
             "criado": m.get("criado"), "estado": estado, "etapa_atual": atual, "passo_atual": passo, "falhou_em": falhou,
             "sem_sinal_min": max(0, int((time.time() - ultimo_sinal(pasta, pid)) // 60)) if rodando else None,
@@ -188,7 +191,7 @@ def _revisao(m: dict, pasta: Path, d: dict) -> list[dict]:
     rel = d.get("relatorio") or {}
     itens = [
         ("Coerência com a fala", ok("direcao"), conta("MOTION_SEM_EVIDENCIA", "ROTEIRO_PENDENCIA"), "dado sem evidência ou pendência no roteiro"),
-        ("Origem dos materiais", ok("midia"), conta("IA_REPROVADA", "DOWNLOAD_FALHOU", "IMAGEM_IA_FALHOU", "BANCO_INDISPONIVEL", "YOUTUBE_FALHOU"), "material trocado ou reprovado"),
+        ("Origem dos materiais", ok("midia"), conta("IA_REPROVADA", "DOWNLOAD_FALHOU", "IMAGEM_IA_FALHOU", "YOUTUBE_FALHOU"), "material trocado ou reprovado"),
         ("Legendas e tempos", ok("legenda") and ok("tempos"), conta("TEMPOS_FRACOS"), "tempos estimados demais"),
         ("Equilíbrio do áudio", ok("voz"), 0 if d.get("voz") and abs((d["voz"].get("lufs") or -14) + 14) <= 1.5 else 1, "volume fora de -14 LUFS"),
         ("Arquivo final", ok("montagem") or bool(d.get("video")), sum(1 for v in (rel.get("criterios") or {}).values() if not v), "critério reprovado"),
@@ -335,6 +338,11 @@ def _campos(d: dict, base: dict | None = None) -> dict:
         from ..idioma_tela import IDIOMA_PADRAO
         # shortcut: o padrão enviado sem mexer conta como não escolhido; quem escolhe português de propósito perde para o áudio
         out["idioma_escolhido"] = out["idioma"].lower() not in ("", IDIOMA_PADRAO.lower())
+        from ..voz.idioma_fala import do_roteiro
+        # nome que a voz não reconhece (sairia lido como português, sem aviso) ou código de 3 letras (a transcrição recusa)
+        if out["idioma_escolhido"] and len(do_roteiro(out) or "") != 2:
+            raise ValueError(f'O PANDORA não reconhece o idioma "{out["idioma"]}". Escolha um idioma da lista ou digite o código '
+                             'dele, com duas letras (por exemplo, "ca" para catalão).')
     if "tipo_video" in d:  # Tipo de vídeo (06/11): a 1ª escolha da criação; os padrões da classe vêm de _padrao_do_tipo
         if d["tipo_video"] not in (None, "", *TIPOS_VIDEO):
             raise ValueError("Tipo de vídeo inválido.")
@@ -1912,18 +1920,11 @@ _ROTAS_POST = [
 
 
 def pasta_downloads() -> Path:
-    """Pasta Downloads real do usuário (pode ter sido movida): no Windows, pelo registro; no Linux, pelo xdg-user-dirs."""
+    """Pasta Downloads: a do config.json ou a real do sistema (pode ter sido movida; sistema.pasta_downloads)."""
     if cfg().get("pasta_downloads"):
         return Path(cfg()["pasta_downloads"])
-    if os.name != "nt":
-        from ..sistema import pasta_downloads_linux
-        return pasta_downloads_linux()
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") as k:
-            return Path(winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
-    except (ImportError, OSError):
-        return Path.home() / "Downloads"
+    from ..sistema import pasta_downloads as do_sistema
+    return do_sistema()
 
 
 RE_BAIXADA = re.compile(r"pandora__([\w\-]+)__(cena_\d{1,4})(?: \(\d+\))?\.(png|jpe?g|webp|mp4|webm|mov)$", re.I)  # vídeo do Flow também
@@ -1973,19 +1974,10 @@ def tamanho_da_janela(largura_tela: int, altura_tela: int) -> tuple[int, int]:
 
 def _candidatos_janela() -> list[str]:
     """Chromiums que abrem modo aplicativo. No Windows, o do config e os caminhos de instalação de sempre;
-    no Linux, os mesmos navegadores pelo PATH (o do config pode ser um caminho)."""
+    no Linux, o do config, o padrão do sistema e os outros do PATH (sistema.navegadores_chromium_linux)."""
     if os.name != "nt":
-        achados = []
-        for n in (cfg().get("janela_navegador"), "brave", "chromium-browser", "chromium",
-                  "google-chrome-stable", "google-chrome", "microsoft-edge"):
-            if not n:
-                continue
-            if os.path.dirname(n):  # caminho do config ("janela_navegador")
-                if Path(n).is_file():
-                    achados.append(n)
-            elif shutil.which(n):
-                achados.append(shutil.which(n))
-        return achados
+        from ..sistema import navegadores_chromium_linux
+        return navegadores_chromium_linux(cfg().get("janela_navegador"))
     return [cfg().get("janela_navegador"), os.path.join(os.environ.get("LOCALAPPDATA", ""),
             r"BraveSoftware\Brave-Browser\Application\brave.exe"), *NAVEGADORES_APP]
 

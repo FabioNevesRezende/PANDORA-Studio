@@ -1,0 +1,38 @@
+.mp-tela { display: flex; flex-direction: column; gap: var(--e3); min-width: 0; }
+.mp-dica { display: flex; flex-direction: column; gap: var(--e1); border-color: rgba(167, 139, 250, .35); }
+.mp-dica .titulo-secao, .mp-ia .titulo-secao, .mp-motor .titulo-secao, .mp-chat .titulo-secao { display: flex; align-items: center; gap: var(--e1); }
+.mp-ia { display: flex; flex-direction: column; gap: var(--e1); align-items: flex-start; }
+.mp-ia-falta { border-color: var(--destaque-brilho); background: rgba(239, 170, 69, .06); }
+.mp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--e2); align-items: start; }
+.mp-motor { display: flex; flex-direction: column; gap: var(--e1); min-width: 0; }
+.mp-precisa { font-size: 13px; }
+.mp-motor textarea, .mp-enviar textarea { width: 100%; resize: vertical; min-height: 64px; }
+.mp-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--e1); }
+.mp-conversa { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: var(--e1); border: 1px solid var(--borda); border-radius: 10px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mp-conversa.ativo { border-color: var(--coral); }
+.mp-primeira { overflow-wrap: anywhere; opacity: .8; }
+/* a conversa: as mensagens rolam dentro do cartão; a caixa de resposta fica embaixo */
+.mp-chat { display: flex; flex-direction: column; gap: var(--e2); border-color: rgba(111, 220, 155, .30); }
+.mp-chat .cartao-cab { display: flex; align-items: center; gap: var(--e1); flex-wrap: wrap; }
+.mp-chat-acoes { margin-left: auto; display: flex; gap: var(--e1); }
+.mp-mensagens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e1); max-height: 60vh; overflow-y: auto; }
+.mp-msg { display: flex; flex-direction: column; gap: 2px; max-width: 85%; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--borda); }
+.mp-msg-voce { align-self: flex-end; background: rgba(167, 139, 250, .12); }
+.mp-msg-ia { align-self: flex-start; background: rgba(128, 128, 128, .08); }
+.mp-msg-pandora { align-self: center; max-width: 100%; border-style: dashed; font-size: 13px; }
+.mp-msg-quem { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--texto-2); }
+.mp-msg-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: flex; gap: 6px; align-items: flex-start; }
+.mp-gira { flex: none; margin-top: 3px; animation: mp-gira 1.2s linear infinite; }
+@keyframes mp-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mp-gira { animation: none; } }
+.mp-video-pronto { display: flex; flex-direction: column; gap: var(--e1); align-items: flex-start; }
+/* vídeo em pé: a altura manda e a largura acompanha */
+.mp-video { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; max-height: 520px; object-fit: contain; border-radius: 10px; background: #000; border: 1px solid var(--borda); }
+.mp-enviar { display: flex; flex-direction: column; gap: var(--e1); align-items: flex-end; }
+.mp-enviar .rotulo { align-self: flex-start; }
+.mp-motor textarea:focus-visible, .mp-enviar textarea:focus-visible, .mp-conversa:focus-visible, .mp-chat .bt:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.mp-imagens { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 4px; }
+.mp-imagens img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--borda); background: #000; }
+.mp-imagens a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.mp-msg:has(.mp-imagens) { max-width: 100%; }

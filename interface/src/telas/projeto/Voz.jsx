@@ -97,23 +97,27 @@ export default function Voz({ params, fila, config, ir }) {
   }
 
   const e = s.e;
-  const usarBib = v => executar("voz:" + v.id, async () => { await usarVoz(id, e, v); avisar(`${v.name} vai narrar.`); setVendo(""); await recarregar(); });
-  const usarEl = v => executar("el:" + v.id, async () => { await usarEleven(id, v.id, v.nome); avisar(`${v.nome} (ElevenLabs) vai narrar.`); setVendo(""); await recarregar(); });
-  const usarEp = v => executar("ep:" + v.id, async () => { await usarEpidemic(id, v.id, v.nome); avisar(`${v.nome} (Epidemic) vai narrar.`); setVendo(""); await recarregar(); });
-  const usarGo = v => executar("go:" + v.id, async () => { await usarGoogle(id, v.id, v.nome); avisar(`${v.nome} (Google) vai narrar.`); setVendo(""); await recarregar(); });
-  const usarGe = v => executar("ge:" + v.id, async () => { await usarGemini(id, v.id); avisar(`${v.nome} (Gemini) vai narrar.`); setVendo(""); await recarregar(); });
+  // com a produção rodando o servidor recusa trocar a voz: a escolha trava e a nota diz que não falta nada (relato de 15/12)
+  const trava = ocupado || (s.rodando ? "rodando" : "");
+  // escolher só grava a voz: a narração começa no botão, não na escolha (relato de 15/12: "escolho uma e não sai dos 10%")
+  const vaiNarrar = frase => avisar(`${frase} ${p.voz ? "Clique em Narrar de novo para trocar a narração pronta." : "Clique em Narrar o roteiro para começar."}`);
+  const usarBib = v => executar("voz:" + v.id, async () => { await usarVoz(id, e, v); vaiNarrar(`${v.name} vai narrar.`); setVendo(""); await recarregar(); });
+  const usarEl = v => executar("el:" + v.id, async () => { await usarEleven(id, v.id, v.nome); vaiNarrar(`${v.nome} (ElevenLabs) vai narrar.`); setVendo(""); await recarregar(); });
+  const usarEp = v => executar("ep:" + v.id, async () => { await usarEpidemic(id, v.id, v.nome); vaiNarrar(`${v.nome} (Epidemic) vai narrar.`); setVendo(""); await recarregar(); });
+  const usarGo = v => executar("go:" + v.id, async () => { await usarGoogle(id, v.id, v.nome); vaiNarrar(`${v.nome} (Google) vai narrar.`); setVendo(""); await recarregar(); });
+  const usarGe = v => executar("ge:" + v.id, async () => { await usarGemini(id, v.id); vaiNarrar(`${v.nome} (Gemini) vai narrar.`); setVendo(""); await recarregar(); });
   const escolherMotor = m => {
     // ElevenLabs, Epidemic, Google ou Gemini sem voz escolhida: mostra a lista antes de gravar
     if (m === "elevenlabs" && !(e.voz_eleven || {}).id) { setVendo("elevenlabs"); setEleven(null); return; }
     if (m === "epidemic" && !(e.voz_epidemic || {}).id) { setVendo("epidemic"); setEpidemic(null); return; }
     if (m === "google_tts" && !(e.voz_google || {}).id) { setVendo("google_tts"); setGoogle(null); return; }
     if (m === "gemini_tts" && !(e.voz_gemini || {}).id) { setVendo("gemini_tts"); setGemini(null); return; }
-    executar("motor", async () => { await mudarMotor(id, m); setVendo(""); avisar(AVISO_MOTOR[m]); await recarregar(); });
+    executar("motor", async () => { await mudarMotor(id, m); setVendo(""); vaiNarrar(AVISO_MOTOR[m]); await recarregar(); });
   };
   const pedirNuvem = () => setPergunta({
     titulo: "Usar a voz da nuvem (Edge TTS)?", sim: "Sim, usar a voz da nuvem",
     textos: ["O texto do roteiro é enviado a um serviço da Microsoft pela internet. É uma voz pronta (não é a sua voz clonada) e a qualidade é menor que a do motor da placa."],
-    acao: async () => { await usarNuvem(id); avisar("A voz da nuvem vai narrar."); setVendo(""); await recarregar(); }
+    acao: async () => { await usarNuvem(id); vaiNarrar("A voz da nuvem vai narrar."); setVendo(""); await recarregar(); }
   });
   // voz por API ou da nuvem: a confirmação diz para onde vai o texto (e quem cobra), não "usa a placa de vídeo"
   const nuvem = NUVEM[s.motor];
@@ -169,14 +173,15 @@ export default function Voz({ params, fila, config, ir }) {
         </div>
 
         <div className="audio-grade">
-          <VozQuem motorTela={motorTela} aoMotor={escolherMotor} ocupado={ocupado} edge={s.edge} aoNuvem={pedirNuvem}
+          <VozQuem motorTela={motorTela} aoMotor={escolherMotor} ocupado={trava} edge={s.edge} aoNuvem={pedirNuvem}
             podeImportar={s.podeImportar} motivo={s.motivo} aoImportar={() => setImportar(true)}>
+            {s.rodando && <p className="voz-nota voz-motivo" role="status">A produção está rodando: não precisa escolher nada aqui. Para trocar a voz, cancele a produção primeiro e depois escolha outra.</p>}
             {mostraEleven
-              ? <ListaEleven e={e} eleven={eleven} aoRecarregar={() => setEleven(null)} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarEl} />
-              : mostraEpidemic ? <ListaEpidemic e={e} epidemic={epidemic} aoRecarregar={() => setEpidemic(null)} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarEp} />
-              : mostraGoogle ? <><AvisoGoogle /><ListaGoogle e={e} google={google} aoRecarregar={() => setGoogle(null)} ocupado={ocupado} aoUsar={usarGo} /></>
-              : mostraGemini ? <><AvisoGemini /><ListaGemini e={e} gemini={gemini} aoRecarregar={() => setGemini(null)} ocupado={ocupado} aoUsar={usarGe} /></>
-              : <ListaBiblioteca e={e} bib={bib} busca={busca} aoBusca={setBusca} aoRecarregar={lerVozes} tocando={tocando} aoOuvir={ouvir} ocupado={ocupado} aoUsar={usarBib} />}
+              ? <ListaEleven e={e} eleven={eleven} aoRecarregar={() => setEleven(null)} tocando={tocando} aoOuvir={ouvir} ocupado={trava} aoUsar={usarEl} />
+              : mostraEpidemic ? <ListaEpidemic e={e} epidemic={epidemic} aoRecarregar={() => setEpidemic(null)} tocando={tocando} aoOuvir={ouvir} ocupado={trava} aoUsar={usarEp} />
+              : mostraGoogle ? <><AvisoGoogle /><ListaGoogle e={e} google={google} aoRecarregar={() => setGoogle(null)} ocupado={trava} aoUsar={usarGo} /></>
+              : mostraGemini ? <><AvisoGemini /><ListaGemini e={e} gemini={gemini} aoRecarregar={() => setGemini(null)} ocupado={trava} aoUsar={usarGe} /></>
+              : <ListaBiblioteca e={e} bib={bib} busca={busca} aoBusca={setBusca} aoRecarregar={lerVozes} tocando={tocando} aoOuvir={ouvir} ocupado={trava} aoUsar={usarBib} />}
           </VozQuem>
           <div className="pilha">
             <VozNarrar p={p} id={id} s={s} ocupado={ocupado} aoPrevia={pedirPrevia} aoNarrar={pedirNarrar} />

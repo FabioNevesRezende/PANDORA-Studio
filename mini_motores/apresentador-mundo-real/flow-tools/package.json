@@ -1,0 +1,7 @@
+{
+  "name": "apresentador-mundo-real-flow-tools",
+  "private": true,
+  "type": "module",
+  "description": "Drive Google Flow to generate and download still images (no video clips) for the Apresentador no mundo real engine",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}

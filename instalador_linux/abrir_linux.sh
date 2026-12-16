@@ -30,25 +30,17 @@ except Exception:
 " 2>/dev/null
 }
 
-vivo_nosso() {  # o PID gravado é mesmo um servidor do PANDORA desta pasta? (nunca matar de outro programa)
-    [ -r "$PID_ARQ" ] || return 1
-    local pid; pid=$(cat "$PID_ARQ" 2>/dev/null); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
-    [ -d "/proc/$pid" ] || return 1
-    tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q "pandora web" || return 1
-    [ "$(readlink "/proc/$pid/cwd" 2>/dev/null)" = "$RAIZ" ]
+. "$RAIZ/instalador_linux/comum.sh"  # vivo_nosso e parar_nosso: as mesmas do desinstalador
+
+ja_ligado_abre() {  # já ligado (por este lançador, pelo atalho ou por outro terminal): só abre a interface
+    e_o_pandora || return 1
+    echo "O PANDORA já está ligado em $URL — abrindo a interface."
+    xdg-open "$URL" 2>/dev/null || echo "  sem navegador para abrir; o endereço é $URL"
 }
 
 case "${1:-abrir}" in
     stop)
-        if vivo_nosso; then
-            PID=$(cat "$PID_ARQ")
-            echo "Parando o PANDORA (PID $PID)…"
-            kill "$PID" 2>/dev/null || true
-            for _ in $(seq 1 20); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
-            kill -9 "$PID" 2>/dev/null || true
-            rm -f "$PID_ARQ"
-            echo "✓ PANDORA parado."
-        else
+        if ! parar_nosso; then
             echo "Nenhum servidor aberto por este lançador (o atalho ou um terminal aberto por ele é quem guarda o PID)."
             echo "Servidor em primeiro plano: encerre no terminal dele (Ctrl+C). Servidor de outro programa nesta porta: mate pelo nome."
         fi
@@ -60,10 +52,7 @@ case "${1:-abrir}" in
         ;;
     --segundo-plano)
         mkdir -p "$RAIZ/runtime" "$RAIZ/cache/logs"
-        if e_o_pandora; then echo "O PANDORA já está ligado em $URL — abrindo a interface."
-            xdg-open "$URL" 2>/dev/null || echo "  sem navegador para abrir; o endereço é $URL"
-            exit 0
-        fi
+        ja_ligado_abre && exit 0
         nohup setsid "$PY" -m pandora web >> "$RAIZ/cache/logs/servidor.log" 2>&1 &
         echo $! > "$PID_ARQ"
         for _ in $(seq 1 60); do
@@ -73,11 +62,7 @@ case "${1:-abrir}" in
         echo "✗ O estúdio não ligou em 30 s. Veja o motivo em cache/logs/servidor.log"; exit 1
         ;;
     abrir|""|--sem-navegador)
-        if e_o_pandora; then
-            echo "O PANDORA já está ligado em $URL — abrindo a interface."
-            xdg-open "$URL" 2>/dev/null || echo "  sem navegador para abrir; o endereço é $URL"
-            exit 0
-        fi
+        ja_ligado_abre && exit 0
         if [ "${1:-}" = "--sem-navegador" ]; then exec "$PY" -m pandora web --sem-navegador
         else exec "$PY" -m pandora web; fi  # o servidor é este processo: Ctrl+C encerra tudo, sem órfãos
         ;;

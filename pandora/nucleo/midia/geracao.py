@@ -261,20 +261,14 @@ SITES_NAV = {"chatgpt": "https://chatgpt.com/", "flow": "https://flow.google.com
 
 
 def _navegador() -> str:
-    """O Chromium que abre o ChatGPT/Flow e guarda a sessão do perfil do PANDORA. No Linux, os mesmos
-    navegadores pelo PATH (o do config pode ser um caminho); a automação é Chromium (Playwright), por isso
-    o Firefox não serve aqui — o estúdio em si abre em qualquer navegador."""
+    """O Chromium que abre o ChatGPT/Flow e guarda a sessão do perfil do PANDORA. No Linux, a mesma escolha da janela
+    do PANDORA (sistema.navegadores_chromium_linux); a automação é Chromium (Playwright), por isso o Firefox não serve
+    aqui — o estúdio em si abre em qualquer navegador."""
     if os.name != "nt":
-        import shutil
-        for n in (cfg().get("navegador_ia"), "brave", "brave-browser-stable", "brave-browser", "chromium-browser",
-                  "chromium", "google-chrome-stable", "google-chrome", "microsoft-edge"):
-            if not n:
-                continue
-            if os.path.dirname(n):
-                if Path(n).exists():
-                    return n
-            elif w := shutil.which(n):
-                return w
+        from ..sistema import navegadores_chromium_linux
+        achados = navegadores_chromium_linux(cfg().get("navegador_ia"))
+        if achados:
+            return achados[0]
         raise RuntimeError("Navegador para ChatGPT/Flow não encontrado: instale o Brave, o Chrome, o Chromium ou o Edge "
                            "(ou configure 'navegador_ia' em config.json com o caminho do Chromium que você usa)")
     for n in (cfg().get("navegador_ia"), r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",

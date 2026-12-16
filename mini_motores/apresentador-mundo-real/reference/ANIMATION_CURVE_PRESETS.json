@@ -1,0 +1,46 @@
+{
+ "reference_ease_21pt": [0.0, 0.0307, 0.0693, 0.11, 0.1626, 0.248, 0.2981, 0.3501, 0.394, 0.4392, 0.5183, 0.591, 0.6409, 0.6762, 0.6998, 0.8019, 0.8732, 0.9101, 0.9252, 0.9544, 1.0],
+ "opening_punch_out": {
+  "from_zoom": 1.335,
+  "to_zoom": 1.0,
+  "frames": 6,
+  "note": "first 0.2 s of the film; holds after"
+ },
+ "seek_jerk": {
+  "horizontal_shudder_px_1080": [5, 14],
+  "push_over_shot": 0.06,
+  "note": "play unsmoothed"
+ },
+ "impact_shake": {
+  "amp_px": [10, 30],
+  "decay_s": [0.6, 1.6],
+  "freq": "sin 71 / cos 53 rad/s"
+ },
+ "pushes": [
+  {"zoom_end": 1.063, "seconds": 2.5},
+  {"zoom_end": 1.043, "seconds": 2.87},
+  {"zoom_end": 1.103, "seconds": 2.33},
+  {"zoom_end": 1.083, "seconds": 2.73},
+  {"zoom_end": 1.037, "seconds": 2.27},
+  {"zoom_end": 1.112, "seconds": 2.8},
+  {"zoom_end": 1.042, "seconds": 3.07},
+  {"zoom_end": 1.143, "seconds": 2.53},
+  {"zoom_end": 1.324, "seconds": 3.67},
+  {"zoom_end": 1.694, "seconds": 3.5},
+  {"zoom_end": 1.089, "seconds": 3.1},
+  {"zoom_end": 1.097, "seconds": 1.4}
+ ],
+ "pans_px_1080": {
+  "narrow_corridor": 286,
+  "crowd": 182,
+  "machine_room": 654
+ },
+ "subject_moves": {
+  "door_walk_out_px": 420,
+  "boat_lower_px": 800,
+  "group_lower_px": 900,
+  "exit_right_s": 0.45,
+  "crowd_entrance_stagger_s": 0.8
+ },
+ "smoothing": "7-tap gaussian [.05,.1,.2,.3,.2,.1,.05] on every camera curve except seek/jerk shots"
+}

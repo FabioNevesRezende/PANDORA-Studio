@@ -87,6 +87,30 @@ def abrir_pasta_linux(caminho) -> bool:
     return True
 
 
+# navegador padrão do sistema (xdg-settings) → os nomes do programa no PATH; só os da família Chromium abrem a janela
+_PADRAO_CHROMIUM = {"google-chrome": ("google-chrome-stable", "google-chrome"), "brave-browser": ("brave-browser-stable", "brave-browser", "brave"),
+                    "brave_brave": ("brave",), "chromium": ("chromium", "chromium-browser"), "chromium_chromium": ("chromium",),
+                    "chromium-browser": ("chromium-browser", "chromium"), "microsoft-edge": ("microsoft-edge-stable", "microsoft-edge")}
+_CHROMIUMS = ("brave", "brave-browser-stable", "brave-browser", "chromium-browser", "chromium", "google-chrome-stable",
+              "google-chrome", "microsoft-edge")
+
+
+def navegadores_chromium_linux(do_config: str | None) -> list[str]:
+    """Chromiums no Linux, na ordem: o do config.json (nome ou caminho: "janela_navegador" para a janela do PANDORA,
+    "navegador_ia" para o ChatGPT/Flow), o navegador padrão do sistema (a escolha que a pessoa já fez) e os outros, com
+    os do snap por último (antes, o primeiro do PATH: abria o Brave do snap de quem nem usa o Brave). Só a família
+    Chromium: a janela abre em modo aplicativo e a automação do Flow é Chromium."""
+    try:
+        padrao = subprocess.run(["xdg-settings", "get", "default-web-browser"], capture_output=True, text=True,
+                                timeout=5).stdout.strip().removesuffix(".desktop")
+    except (OSError, subprocess.SubprocessError):
+        padrao = ""
+    meu = shutil.which(do_config) if do_config else None  # nome ou caminho: o which só devolve o que existe e roda
+    padrao_do_pc = [shutil.which(n) for n in _PADRAO_CHROMIUM.get(padrao, ())]
+    outros = sorted((shutil.which(n) for n in _CHROMIUMS), key=lambda c: bool(c) and c.startswith("/snap/"))
+    return list(dict.fromkeys(c for c in (meu, *padrao_do_pc, *outros) if c))
+
+
 def fonte_linux(nomes: list[str]) -> str:
     """Arquivo .ttf/.otf para desenhar texto no Linux: o fontconfig acha a família pedida (ou
     uma equivalente). Nunca devolve caminho de arquivo que não existe: quem desenha (render,
@@ -122,6 +146,18 @@ def winreg():
     return winreg
 
 
+def pasta_downloads() -> Path:
+    """A pasta Downloads de verdade (pode ter sido movida): pelo registro no Windows, pelo xdg-user-dirs fora dele."""
+    reg = winreg()
+    if reg is None:
+        return pasta_downloads_linux()
+    try:
+        with reg.OpenKey(reg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") as k:
+            return Path(reg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
+    except OSError:
+        return Path.home() / "Downloads"
+
+
 def pasta_downloads_linux() -> Path:
     """A pasta Downloads de verdade no Linux: o que o ambiente do usuário diz (xdg-user-dirs),
     e não a aposta ~/Downloads (a pasta pode ter outro nome, ex. "Transferências")."""
@@ -144,7 +180,15 @@ def pasta_downloads_linux() -> Path:
 
 
 def nome_do_processador() -> str | None:
-    """O nome do processador pelo /proc (o registro do Windows é que é o exótico aqui); None se não der para ler."""
+    """O nome do processador: pelo registro no Windows, pelo /proc fora dele; None se não der para ler."""
+    reg = winreg()
+    if reg is not None:
+        try:
+            with reg.OpenKey(reg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", 0,
+                             reg.KEY_READ | reg.KEY_WOW64_64KEY) as k:
+                return str(reg.QueryValueEx(k, "ProcessorNameString")[0]).strip() or None
+        except OSError:
+            return None
     try:
         for linha in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
             if linha.lower().startswith("model name") and ":" in linha:
@@ -153,6 +197,16 @@ def nome_do_processador() -> str | None:
     except OSError:
         pass
     return None
+
+
+PLACAS = {  # Windows: o único lugar que sabe a diferença entre AMD e NVIDIA (codificador e nome do PyTorch da placa)
+    "amd": {"nome": "AMD (ROCm + AMF)", "h264": "h264_amf", "hevc": "hevc_amf",
+            # vbr_peak no modo quality: 229 fps medidos na RX 7600 e respeita a taxa (hqvbr fazia pré-análise lenta)
+            "args": ["-quality", "quality", "-rc", "vbr_peak"]},
+    "nvidia": {"nome": "NVIDIA (CUDA + NVENC)", "h264": "h264_nvenc", "hevc": "hevc_nvenc",
+               # p5 + hq: equilíbrio velocidade/qualidade recomendado pela NVIDIA; vbr respeita -b:v/-maxrate
+               "args": ["-preset", "p5", "-tune", "hq", "-rc", "vbr"]},
+}
 
 
 PLACAS_LINUX = {  # o que de verdade grava vídeo no Linux (o instalador testa com 3 quadros e grava no config.json):
@@ -168,11 +222,8 @@ PLACAS_LINUX = {  # o que de verdade grava vídeo no Linux (o instalador testa c
 
 
 def placas_de() -> dict:
-    """O dicionário da placa DESTE sistema: AMF/NVENC no Windows; VAAPI (AV1)/NVENC no Linux (PLACAS_LINUX)."""
-    if os.name != "nt":
-        return PLACAS_LINUX
-    from .util import PLACAS  # a tabela do Windows mora no util: importada aqui dentro para os dois módulos não se cruzarem
-    return PLACAS
+    """O dicionário da placa DESTE sistema: AMF/NVENC no Windows (PLACAS); VAAPI (AV1)/NVENC no Linux (PLACAS_LINUX)."""
+    return PLACAS if os.name == "nt" else PLACAS_LINUX
 
 
 def codificador_linux(placa: str, codec: str, args_do_perfil, sem_hardware: bool, processador: dict) -> list[str]:
@@ -225,4 +276,25 @@ def fonte(nomes: list[str]) -> str:
         if (pasta / n).exists():
             return str(pasta / n)
     return str(pasta / "arial.ttf")
+
+
+def python_do_venv(venv: Path) -> Path:
+    """O Python de um ambiente (venv): Scripts/python.exe no Windows, bin/python fora dele (cada instalador cria o seu)."""
+    return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+# o instalador que a pessoa roda neste sistema e o que dele, se mudar numa atualização, pede para rodá-lo de novo
+# (cada sistema só olha o seu: mudança no de Linux não manda quem está no Windows instalar de novo)
+INSTALADOR = "INSTALAR_PANDORA.bat" if os.name == "nt" else "INSTALAR_PANDORA_LINUX.sh"
+ARQUIVOS_DO_INSTALADOR = (INSTALADOR,) if os.name == "nt" else ("instalador_linux", INSTALADOR)
+
+
+def mostrar_no_gerenciador(item) -> bool:
+    """Mostra `item` (arquivo ou pasta) no gerenciador de arquivos: selecionado no Explorador (em dois argumentos: num
+    só, caminho com espaço abre "Documentos"); fora do Windows, a pasta-mãe aberta (o xdg-open não seleciona).
+    False sem gerenciador: quem chama avisa (nada calado de erro)."""
+    if os.name == "nt":
+        subprocess.Popen(["explorer", "/select,", str(item)])  # noqa: S603,S607  só abre o Explorador
+        return True
+    return abrir_pasta_linux(Path(item).parent)
 
