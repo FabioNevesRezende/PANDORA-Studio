@@ -3,17 +3,14 @@
 """Configuração local. `config.json` (fora do git) sobrepõe os padrões abaixo."""
 from __future__ import annotations
 
-import os
-
+from .sistema import python_do_venv
 from .util import PROGRAMA, RAIZ, ler_json
 
 
 def python_gpu_padrao() -> str:
     """Python do ambiente da placa dentro de runtime/. Cada sistema guarda o seu: venv do Windows
     em Scripts/, venv do Linux em bin/ (o instalador de cada um cria o seu; a chave do config.json vence)."""
-    if os.name == "nt":
-        return str(RAIZ / "runtime" / "venv_gpu" / "Scripts" / "python.exe")
-    return str(RAIZ / "runtime" / "venv_gpu" / "bin" / "python")
+    return str(python_do_venv(RAIZ / "runtime" / "venv_gpu"))
 
 
 PADRAO = {

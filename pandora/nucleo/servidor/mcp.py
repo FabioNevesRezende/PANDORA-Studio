@@ -30,6 +30,7 @@ _FORMATO = ({"type": "string", "enum": ["16:9", "9:16"], "description": "16:9 v�
             if modulo("etapas_pagas") else {"type": "string", "enum": ["16:9"], "description": "16:9 vídeo longo"})
 
 _cliente = {"nome": "IA guia"}
+_voltas: dict[str, int] = {}  # número da volta do 'aguardar' por projeto: a chamada nunca repete igual
 _saida = None  # stdout real: só o protocolo pode sair por ele
 _token = [None]  # progressToken do pedido em curso: com ele o cliente mostra o andamento numa linha só, sobrescrita
 ESPERA_S, ESPERA_MAX_S = 240, 900  # quanto uma ferramenta segura a resposta de uma etapa longa (padrão e teto)
@@ -150,8 +151,9 @@ def _proximo(nome: str, d: dict, pendentes: list) -> str:
     if pendentes:
         return f"há {len(pendentes)} tarefa(s) para você: pegar_tarefa → responder_tarefa; depois aguardar de novo"
     estado = d.get("estado")
-    if estado == "rodando":
-        return "ainda produzindo: chame aguardar de novo (não chame produzir)"
+    if estado == "rodando":  # o OpenCode 1.x pede licença à pessoa na 3ª chamada idêntica e a produção parava até ela digitar (16/12)
+        _voltas[nome] = _voltas.get(nome, 0) + 1
+        return f"ainda produzindo: chame aguardar de novo (não chame produzir) com volta={_voltas[nome]}; não encerre a sua vez nem escreva para a pessoa: só a sua chamada faz a produção andar"
     if estado == "falhou" and str(d.get("erro") or "").startswith("no bloco "):  # refazer=true refaria a etapa em TODOS os blocos
         return (f"falhou num bloco, em '{d.get('falhou_em')}': leia o campo erro; corrija, se for o caso, e chame produzir com "
                 "ate='miniatura' sem refazer (os blocos prontos são reaproveitados e só o que falhou é feito de novo)")
@@ -167,15 +169,19 @@ def _esperar(nome: str, max_segundos: int = ESPERA_S) -> dict:
     """Segura a resposta até a etapa terminar, aparecer tarefa para a IA guia ou dar o teto. Antes a IA tinha de chamar
     'aguardar' várias vezes, e cada volta trazia 15 linhas de registro: agora volta uma linha de andamento (e, para o
     cliente que pede, o mesmo andamento ao vivo, sobrescrito, pelo aviso de progresso do protocolo)."""
-    ini = time.time()
+    ini = dito = vivo = time.time()
     teto = max(0, min(int(max_segundos), ESPERA_MAX_S))
     dita = None
     while True:
         d = _api(f"/api/projetos/{nome}")
         linha = _andamento(d)
-        if linha != dita:
-            _progresso(time.time() - ini, teto, linha)
-            dita = linha
+        agora = time.time()
+        if linha != dita or agora - dito >= 15:  # o mesmo andamento de 15 em 15 s: cliente que conta o prazo pelo aviso não desiste
+            _progresso(agora - ini, teto, linha)
+            dita, dito = linha, agora
+        if agora - vivo >= 60:  # a IA parada aqui está viva: sem isso, em 3 min a tela dizia "desconectada" (16/12)
+            ia_guia.registrar_conexao(_cliente["nome"])
+            vivo = agora
         pend = [t for t in ia_guia.pendentes() if t.get("projeto") in (nome, None)]
         if pend or d.get("estado") != "rodando" or time.time() - ini >= teto:
             out = {"estado": d.get("estado"), "etapa_atual": d.get("etapa_atual"), "progresso": linha,
@@ -361,8 +367,10 @@ FERRAMENTAS = {
     "produzir": (t_produzir, "Roda o projeto até a etapa 'ate' (refazer=true refaz essa etapa) e já espera: volta quando terminar, "
                  "quando houver tarefa para você ou no tempo máximo.",
                  {"nome": {"type": "string"}, "ate": {"type": "string"}, "refazer": {"type": "boolean"}, "esperar_segundos": ESPERA}, ["nome"]),
-    "aguardar": (t_aguardar, "Acompanha a produção; volta quando terminar, quando houver tarefa para você ou no tempo máximo.",
-                 {"nome": {"type": "string"}, "max_segundos": {"type": "integer"}}, ["nome"]),
+    "aguardar": (t_aguardar, "Acompanha a produção; volta quando terminar, quando houver tarefa para você ou no tempo máximo. "
+                 "Enquanto o estado for 'rodando', não encerre a sua vez nem escreva para a pessoa: só a sua chamada faz a produção andar.",
+                 {"nome": {"type": "string"}, "max_segundos": {"type": "integer"},
+                  "volta": {"type": "integer", "description": "a volta que o PRÓXIMO PASSO deu (1, 2, 3...): a chamada nunca repete igual"}}, ["nome"]),
     "aprovar_roteiro": (t_aprovar_roteiro, "Aprova o roteiro (opcionalmente com o texto editado) e libera a narração.",
                         {"nome": {"type": "string"}, "texto": {"type": "string"}}, ["nome"]),
     "listar_vozes": (t_listar_vozes, "Vozes da biblioteca (favoritas primeiro).",
@@ -427,6 +435,7 @@ TRILHO = {  # ferramenta: (próximo passo, armadilhas)
     "produzir": ("aguardar", ("não reenvie com o estado 'rodando': o servidor recusa; use aguardar",
                               "refazer=true refaz a etapa pedida e as que dependem dela: gasta tempo e placa de vídeo")),
     "aguardar": ("produzir a etapa que falta", ("voltou no tempo máximo com o estado 'rodando': chame aguardar de novo, não produzir",
+                                                "não encerre a sua vez nem escreva para a pessoa: só a sua chamada faz a produção andar",
                                                 "tarefa pendente segura a produção até você responder")),
     "aprovar_roteiro": ("produzir com ate='midia' (voz, tempos, direção e mídia); depois ver_mistura e produzir com ate='miniatura'",
                         ("aprovar libera a narração (minutos de placa de vídeo): só com o roteiro conferido",

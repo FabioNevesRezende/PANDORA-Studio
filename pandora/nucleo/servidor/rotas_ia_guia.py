@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import time
@@ -17,6 +16,7 @@ from pathlib import Path
 
 from .. import ia_guia
 from ..config import cfg
+from ..sistema import python_do_venv
 from ..util import PROGRAMA, RAIZ
 
 AREAS = ("modelo_roteiro", "modelo_direcao", "modelo_avaliacao")
@@ -25,9 +25,7 @@ CASA = Path.home()
 
 
 def comando() -> tuple[str, list[str]]:
-    if os.name == "nt":
-        return str(RAIZ / ".venv" / "Scripts" / "python.exe"), [str(LANCADOR)]
-    return str(RAIZ / ".venv" / "bin" / "python"), [str(LANCADOR)]  # o venv de Linux: bin/, não Scripts/
+    return str(python_do_venv(RAIZ / ".venv")), [str(LANCADOR)]
 
 
 def _arquivos(casa: Path = CASA) -> dict:

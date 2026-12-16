@@ -63,6 +63,7 @@ export default function Cerebros() {
           IAs conectadas
           <motion.span layoutId="cb-aba-risco" className="aba-risco" />
         </a>
+        <a href={hrefDe("/conexoes/shorts")} className="aba">IA dos Shorts</a>
       </nav>
 
       <div className="cb-faixa">

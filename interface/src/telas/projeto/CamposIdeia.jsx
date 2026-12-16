@@ -1,5 +1,6 @@
 // PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
+import { useState } from "react";
 import { Feather, Lightbulb, Sparkles } from "lucide-react";
 import Segmentos from "./Segmentos.jsx";
 import { IDIOMAS, TIPOS } from "./dados.js";
@@ -9,6 +10,11 @@ const OPCOES_TIPO = TIPOS.map(([v, rotulo, dica]) => ({ v, rotulo, dica }));
 // o miolo do cartão "A ideia": serve ao criar (sem projeto) e na etapa Ideia (grava ao sair de cada linha)
 export default function CamposIdeia({ v, mudar, sair = () => {}, canais, canaisErro, aoTentarCanais, tipo, aoTipo, ocupado, pedido, temaRef, nota, erroTema }) {
   const campo = k => ({ value: v[k] || "", onChange: ev => mudar(k, ev.target.value), onBlur: () => sair(k) });
+  // idioma fora da lista (digitado num projeto antigo, ou "Outro idioma" agora): a caixa de digitar aparece embaixo da lista.
+  // `antes` guarda o idioma que estava escolhido enquanto a pessoa digita: é ele que volta se a caixa ficar vazia
+  const [antes, setAntes] = useState(null);
+  const idioma = v.idioma || IDIOMAS[0];
+  const outro = antes !== null || !IDIOMAS.includes(idioma);
   return (
     <>
       <div className="bloco-cab">
@@ -51,8 +57,17 @@ export default function CamposIdeia({ v, mudar, sair = () => {}, canais, canaisE
         </div>
         <div className="campo-bloco" data-fn="nv_idioma">
           <label className="rotulo" htmlFor="c-idioma">Idioma do vídeo</label>
-          <input className="campo" id="c-idioma" type="text" list="c-idiomas" maxLength={40} placeholder="Português (Brasil)" {...campo("idioma")} />
-          <datalist id="c-idiomas">{IDIOMAS.map(i => <option key={i} value={i} />)}</datalist>
+          <select className="campo" id="c-idioma" data-fn="nv_idioma_lista_e_outra_lingua" value={outro ? "" : idioma}
+            onChange={ev => { const x = ev.target.value; setAntes(x ? null : idioma); mudar("idioma", x); if (x) sair("idioma", x); }}>
+            {IDIOMAS.map(i => <option key={i} value={i}>{i}</option>)}
+            <option value="">Outro idioma (digitar)</option>
+          </select>
+          {outro && (
+            <input className="campo" type="text" maxLength={40} aria-label="Outro idioma" placeholder="Código do idioma, ex.: ca para catalão" value={v.idioma || ""}
+              autoFocus={antes !== null} onChange={ev => mudar("idioma", ev.target.value)} onFocus={() => setAntes(a => a ?? idioma)}
+              onBlur={() => { const t = (v.idioma || "").trim() || antes || IDIOMAS[0]; setAntes(null); mudar("idioma", t); sair("idioma", t); }} />
+          )}
+          <span className="campo-nota">O roteiro, a voz e a legenda saem neste idioma.</span>
         </div>
         <div className="campo-bloco" data-fn="nv_canal">
           <label className="rotulo" htmlFor="c-canal">Canal associado</label>

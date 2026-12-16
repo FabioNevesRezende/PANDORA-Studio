@@ -15,7 +15,7 @@ from PIL import Image
 
 from .legenda import estilo_legenda
 from ..projeto import Projeto
-from ..util import PLACAS, RAIZ, gravar_json, info_video, ler_json, placa, sha, sha_arquivo
+from ..util import RAIZ, gravar_json, info_video, ler_json, placa, placas_de, sha, sha_arquivo
 
 PASTA_PROJETOS = RAIZ / "projetos"
 
@@ -302,7 +302,7 @@ def registro_tecnico(pasta: Path) -> dict:
             "ia": [{"area": a, "modelo": mo, "chamadas": n} for (a, mo), n in llm.items()],
             "voz": {k: voz.get(k) for k in ("provedor", "perfil", "engine", "partes", "duracao")} if voz else None,
             "materiais": provedores, "estilo_motion": (e.get("motion") or {}).get("estilo"),
-            "gpu": f"{(PLACAS.get(placa() or '') or {}).get('nome', 'sem placa compatível')} · Whisper/áudio em PyTorch",
+            "gpu": f"{(placas_de().get(placa() or '') or {}).get('nome', 'sem placa compatível')} · Whisper/áudio em PyTorch",
             "skills": e.get("skills"), "revisao": e.get("revisao", "pendencias")}
 
 

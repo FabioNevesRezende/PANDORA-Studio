@@ -4,6 +4,58 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.2.0
+- Mini Painel de Shorts (na barra lateral e no Início): três motores de vídeo vertical 9:16, Apresentador no mundo
+  real, História chibi e Mundo de cubos. Você escolhe o motor, conta a ideia e conversa com a sua IA dos Shorts: ela
+  trabalha escondida no seu PC, pergunta o que precisa e o vídeo aparece na conversa, para assistir e baixar.
+- IA dos Shorts (Conexões › IA dos Shorts): escolha o Claude Code, o Codex ou o Antigravity instalado no seu PC. Ela
+  usa o seu próprio plano (cada vídeo gasta um pedaço da cota). Ela roda comandos sozinha, sem pedir licença a cada
+  passo, e o manual do motor manda ela trabalhar só na pasta dele. "Parar a IA" fecha também o que ela deixou aberto.
+- A narração dos motores sai com a voz que você escolheu no PANDORA, e a legenda anda junto com cada palavra.
+- Mundo de cubos: grava dentro do próprio Minecraft Java. É preciso ter o jogo comprado e instalado; ele abre pelo
+  lançador oficial, com a sua conta.
+- Os motores nunca gastam créditos de vídeo de nenhum site: as imagens que eles pedem ao Google Flow são só imagens.
+- Os motores desta versão são fixos (os três do Mini Painel e o História de palito): a conferência do repositório
+  barra motor novo. O resto do código continua livre para adaptar.
+- Google Flow na tela nova (dezembro): o "Conferir login" volta a reconhecer a conta entrada, o pedido é enviado pelo
+  botão de gerar e o aviso de "verificação de robô" só aparece quando há mesmo um desafio na tela.
+- IA guia: o OpenCode não para mais no meio do vídeo esperando você digitar. Se a sua IA parar de pegar as tarefas,
+  o registro diz isso e o que escrever para ela voltar, em vez de pedir para "se conectar".
+- Banco de vídeos que cai por alguns segundos (por exemplo, o Internet Archive sem responder) não vira mais "1 pendência"
+  no Arquivo final, nem pausa a produção antes da montagem: ele fica de fora uns minutos, a busca segue nos outros e o
+  aviso diz isso em português, sem o erro técnico.
+
+## 1.1.2
+- Produção em blocos: a porcentagem e a etapa andam com os blocos. Antes a lista ficava parada em 10% e a tela em
+  "produzindo" durante horas, enquanto cada bloco narrava e fazia as cenas na pasta dele.
+- Etapa Voz com a produção rodando: a escolha da voz trava e um aviso diz que não precisa escolher nada. Antes parecia
+  que o PANDORA estava esperando uma voz.
+- Motor de voz: quando ele não carrega, a narração para na hora com o motivo na tela (antes falhava bloco a bloco), e
+  "Carregar agora" e "Liberar a placa" mostram o erro em vez de ficarem calados. Os avisos que mandavam "escolher
+  outra voz" sem dizer qual agora apontam a voz do Gemini, que é grátis e fala o idioma do roteiro.
+
+## 1.1.1
+- Idioma do vídeo: o campo agora é uma lista de verdade, com 25 opções e "Outro idioma (digitar)". Antes era uma
+  caixa de texto que já vinha com "Português (Brasil)" e por isso só mostrava essa sugestão: parecia que o PANDORA só
+  fazia vídeo em português. O roteiro, a voz e a legenda saem no idioma escolhido.
+- A voz fala o idioma escolhido em toda a lista. Antes, fora de 8 idiomas (português, inglês, espanhol, francês,
+  polonês, japonês, chinês e coreano), a voz local, a do Edge TTS e a do Gemini liam o texto como português quando o
+  projeto ia direto para a produção, sem passar pela etapa Voz. No Edge TTS a voz escolhida é a do país do idioma
+  (alemão da Alemanha, holandês da Holanda), e o norueguês passou a ter voz. A transcrição que marca os tempos da
+  legenda também ouve no idioma escolhido.
+- Roteiro em outra língua com o projeto em Português (Brasil): o PANDORA para antes de narrar e manda escolher o
+  idioma na etapa Ideia. Antes ele narrava o vídeo inteiro lendo como português e só então dizia que 98% das palavras
+  do roteiro não foram ouvidas.
+- Narração pronta em outra língua: se você envia o seu áudio, o roteiro não está em português e o projeto ficou em
+  Português (Brasil), a transcrição descobre o idioma do áudio sozinha e o projeto avisa para escolher o idioma.
+- Idioma que o PANDORA não reconhece não é mais aceito calado: em "Outro idioma" vale o código de duas letras (por
+  exemplo, "ca" para catalão), e a tela avisa quando o que foi digitado não serve.
+- Etapa Voz: as vozes do idioma do projeto voltam a aparecer primeiro na lista, e a lista do Epidemic mostra as vozes
+  do idioma escolhido (fora daqueles 8 idiomas, mostrava as de português).
+- O que ainda não tem: árabe, hebraico, hindi, persa, tailandês e vietnamita ficaram fora da lista, porque a legenda
+  ainda não escreve as letras deles. Os textos fixos da tela (como "Número 7" nas listas) só existem em alguns
+  idiomas; nos outros, saem em inglês.
+
 ## 1.1.0
 - O fechamento em 3 dias voltou, agora explicado na tela (isto desfaz a nota da 1.0.11). Um vídeo pronto há 3 dias sem
   o seu OK fecha sozinho: tudo o que está na pasta do projeto fora da pasta saida é apagado de vez, sem Lixeira (a

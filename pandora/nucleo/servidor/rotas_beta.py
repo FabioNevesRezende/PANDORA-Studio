@@ -22,7 +22,8 @@ from pathlib import Path
 
 from .. import gavetas
 from ..config import cfg
-from ..util import PROGRAMA, RAIZ, RUNTIME, abrir_pasta, gravar_json, ler_json, placa, placas, placas_de, python_gpu
+from ..sistema import mostrar_no_gerenciador
+from ..util import PROGRAMA, RAIZ, RUNTIME, gravar_json, ler_json, placa, placas, placas_de, python_gpu
 
 PROJETOS = RAIZ / "projetos"
 SEGREDO = re.compile(r"(chave|key|token|senha|secret|password|cookie)", re.I)
@@ -254,9 +255,10 @@ def diagnostico() -> dict:
                 texto = f.read_text(encoding="utf-8", errors="replace")[-200_000:]
                 dono = f.parent.parent if f.parent.name == "revisao" else f.parent  # o relatório leva o nome do projeto
                 z.writestr(f"registros/{dono.name}_{f.name}", sem_pessoal(texto, c))
-    subprocess.Popen(["explorer", "/select,", str(destino)]) if os.name == "nt" else abrir_pasta(destino.parent)
+    aberto = mostrar_no_gerenciador(destino)  # sem gerenciador de arquivos (Linux sem xdg-open): a mensagem diz onde está
     return {"ok": True, "arquivo": str(destino),
-            "msg": "Diagnóstico pronto (sem chaves nem senhas). Use este arquivo ao pedir ajuda."}
+            "msg": "Diagnóstico pronto (sem chaves nem senhas). Use este arquivo ao pedir ajuda."
+                   + ("" if aberto else f" Ele está em {destino.parent}.")}
 
 
 def GET(partes, dados, h):

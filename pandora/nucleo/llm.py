@@ -679,6 +679,7 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
 PAPEIS = {"escrita": "Roteirista", "direcao": "Diretor de cena", "motion": "Motion", "busca": "Busca de mídia",
           "visao": "Olhar imagens", "mimico": "Mímico", "diretor": "Diretor"}
 ABRIR = {"claude": "Claude", "codex": "Codex", "antigravity": "Antigravity", "opencode": "OpenCode"}  # programas que a tela abre para entrar
+PROGRAMA_DA_IA = {"claude": _exe, "codex": _codex_exe, "antigravity": _antigravity_exe}  # Mini Painel: dá o executável ou ErroAusente
 
 
 def programa(modelo: str) -> str:

@@ -220,6 +220,21 @@ export default function Extra({ qual }) {
         <small>No modo PC fraco, o instalador já baixa o modelo pequeno da legenda (cerca de 1 GB), usado quando não há chave do Gemini nem do Groq. Ele não é mais baixado no primeiro vídeo.</small>
         <Fixa />
       </div>
+      <div className="gu-funcao" data-fn="mp_voz_para_motor">
+        <b>Voz do PANDORA nos motores do Mini Painel</b>
+        <small>A IA dos Shorts narra o roteiro com a voz que você escolheu no PANDORA (o comando mini-voz), a mesma dos vídeos longos.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="mp_tempo_das_palavras">
+        <b>Tempo de cada palavra para a legenda</b>
+        <small>A IA dos Shorts pede ao PANDORA o tempo de cada palavra da narração (o comando mini-palavras) para a legenda andar junto com a voz.</small>
+        <Fixa />
+      </div>
+      <div className="gu-funcao" data-fn="mp_motores_fixos">
+        <b>Só os 3 motores do Mini Painel</b>
+        <small>Esta versão do PANDORA tem exatamente 3 motores de Shorts e o motor História de palito. A conferência do repositório e a montagem barram qualquer motor novo; o resto do código continua livre para adaptar.</small>
+        <Fixa />
+      </div>
       <div className="gu-funcao" data-fn="pr_bancos_com_prazo">
         <b>Bancos e YouTube com prazo</b>
         <small>Download de banco de imagens, trecho do YouTube e busca de endereço têm prazo: o que passa dele sai sem segurar a cena, e a busca segue nos outros bancos.</small>

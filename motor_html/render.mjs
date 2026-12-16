@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer-core";
 import { instalar as instalarRotulos } from "./rotulos.mjs";
 import { servidor } from "./servidor.mjs";
-import { criarPerfil, apagarNoFim } from "./perfil.mjs";
+import { criarPerfil, apagarNoFim, ARGS_DO_SISTEMA } from "./perfil.mjs";
 
 const job = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const FPS = job.fps || 30;
@@ -56,7 +56,7 @@ const navegador = await puppeteer.launch({
   // Teto curto (30 s); a gravação rápida da cena inteira é uma chamada só, então cresce com a maior cena (0,2 s por quadro)
   executablePath: job.chrome, headless: true, protocolTimeout: Math.max(30000, ...job.cenas.map(c => (c.quadros || 0) * 200)),
   args: ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-zero-copy",
-         "--force-device-scale-factor=1", "--enable-blink-features=CanvasDrawElement", "--hide-scrollbars", "--mute-audio", "--autoplay-policy=no-user-gesture-required"],
+         "--force-device-scale-factor=1", "--enable-blink-features=CanvasDrawElement", "--hide-scrollbars", "--mute-audio", "--autoplay-policy=no-user-gesture-required", ...ARGS_DO_SISTEMA],
 }).finally(() => apagarNoFim(perfil));  // também quando o navegador nem abre
 
 function codificador(destino, w, h) {

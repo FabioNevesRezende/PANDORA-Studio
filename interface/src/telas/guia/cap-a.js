@@ -83,7 +83,7 @@ export const CAP_A = [
       funcoes([
         ["Tema", "“1 · A ideia”: o assunto do vídeo."],
         ["Ângulo, Público e Tom", "Por onde contar, para quem e com que jeito."],
-        ["Idioma do vídeo", "Ex.: Português (Brasil)."],
+        ["Idioma do vídeo", "Escolha na lista. **Outro idioma** deixa digitar o código de duas letras de um idioma que não está nela (ex.: ca para catalão). O roteiro, a voz e a legenda saem nele."],
         ["Texto da capa", "A frase da miniatura."],
         ["Tipo de vídeo", "Notícia ou curiosidade, ou Animação por IA. Veja o capítulo **Vídeo 100% animado**."],
         ["Canal associado", "Usa a memória do canal. Pode ser “nenhum”."],

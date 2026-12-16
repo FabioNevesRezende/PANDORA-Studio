@@ -1,0 +1,7 @@
+{
+  "name": "flow-tools",
+  "private": true,
+  "type": "module",
+  "description": "Drive Google Flow's agent panel to generate and download still images (never video)",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}

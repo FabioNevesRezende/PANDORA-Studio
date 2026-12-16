@@ -11,7 +11,7 @@
   "src/telas/Inicio.jsx"
  ],
  "funcoes": {"suporte_aviso_inicio": "feito", "sem_claude_liga_pelo_plugue": "feito", "conserte_escreva_o_bug": "feito", "inicio_cartao_leia_config": "feito", "preparo_faixa_inicio": "feito", "preparo_placa_fora_do_minimo": "feito", "preparo_deixar_tudo_pronto": "feito", "instalar_claude_botao": "feito", "codex_comando_copiar": "feito", "instalador_aviso_ia_final": "feito", 
-  "barra_marca": "feito",
+  "barra_marca": "feito", "inicio_porta_mini_painel": "ponte",
   "buscar_atualizacao_gratis": "feito",
   "conserte_o_pandora": "feito", "conserte_consertos_confirmados": "feito", "conserte_reparar_instalacao": "feito",
   "barra_recolher": "feito",

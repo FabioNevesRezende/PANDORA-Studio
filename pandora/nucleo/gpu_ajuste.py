@@ -22,14 +22,14 @@ import time
 from pathlib import Path
 
 from .config import cfg
+from .sistema import python_do_venv
 from .util import (RAIZ, RUNTIME, TravaGPU, ffmpeg_exe, gravar_json, hsa_override,
                    ler_json, placa, placas, placas_de)
 
 SEM_CODIFICADOR = 4  # código de saída: o codificador da placa não gravou; o instalador liga o modo PC fraco
 PRESETS_NVENC = ("p7", "p5", "p4")  # do melhor para o mais rápido (padrão da NVIDIA para qualidade: p5 + tune hq)
 FPS_MINIMO = 120  # 4x o tempo real em 1080p30: abaixo disso o codificador vira o gargalo do render
-_EXE = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
-PYS = {"placa": RUNTIME.joinpath("venv_gpu", *_EXE), "voz": RUNTIME.joinpath("venv_omnivoice", *_EXE)}
+PYS = {"placa": python_do_venv(RUNTIME / "venv_gpu"), "voz": python_do_venv(RUNTIME / "venv_omnivoice")}
 TESTE_TORCH = ("import torch,json;ok=torch.cuda.is_available();l,t=torch.cuda.mem_get_info() if ok else (0,0);"
                "print(json.dumps({'torch':torch.__version__,'cuda':torch.version.cuda,'hip':getattr(torch.version,'hip',None),"
                "'gpu':ok,'nome':torch.cuda.get_device_name(0) if ok else None,'livre_gb':round(l/2**30,1),'total_gb':round(t/2**30,1)}))")

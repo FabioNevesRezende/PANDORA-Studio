@@ -17,14 +17,12 @@ from pathlib import Path
 import requests
 
 from ...config import cfg
+from ...sistema import python_do_venv
 from ...util import MODELOS_HUB, PROGRAMA, RAIZ, RUNTIME, TRAVA_GPU, exigir_placa, hsa_override, log, placa
 
 URL = "http://127.0.0.1:17495"
 MOTOR_DIR = PROGRAMA / "omnivoice_motor"
-if os.name == "nt":
-    PYTHON_PADRAO = RUNTIME / "venv_omnivoice" / "Scripts" / "python.exe"  # Python 3.12 + torch ROCm já testado na RX 7600
-else:  # Linux: o venv da voz mora em bin/ (o instalador de cada sistema cria o seu)
-    PYTHON_PADRAO = RUNTIME / "venv_omnivoice" / "bin" / "python"
+PYTHON_PADRAO = python_do_venv(RUNTIME / "venv_omnivoice")  # Python 3.12 + torch ROCm já testado na RX 7600
 
 
 def python_motor() -> Path:
@@ -205,8 +203,13 @@ def controle(acao: str) -> dict:
         time.sleep(2)
         garantir_ligado()
         r = requests.post(f"{URL}/load", timeout=900)
-    corpo = r.json()
-    if acao == "load" and r.ok:
+    try:
+        corpo = r.json()
+    except ValueError:  # resposta que não é JSON (erro em texto puro, ou outro programa na porta) é falha, com o motivo
+        return {"detail": r.text[:300], "ok": False}
+    if not r.ok:  # o motor responde 500 {"detail": ...} quando não carrega: sem "ok" a narração seguia e falhava bloco a bloco
+        return {**(corpo if isinstance(corpo, dict) else {"detail": corpo}), "ok": False}
+    if acao == "load":
         threading.Thread(target=_aquecer, daemon=True).start()
     return corpo
 

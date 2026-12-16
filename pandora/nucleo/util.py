@@ -23,7 +23,7 @@ from .caminhos import DADOS, PROGRAMA  # noqa: E402,F401
 from . import ram_baixa  # noqa: E402  PC abaixo da RAM recomendada: o render grava com ressalva (11/12)
 from .frase_ram import frase_ram_se_nova, maiores_programas, ram_folgada  # noqa: E402  moram lá (teto de linhas deste arquivo)
 from .vigia import AVISO_ESPERA_S, andou_ffmpeg, vigiar_saida, ffmpeg_curto, leitura_pela_placa, prazo_video, run_ffmpeg, sem_decodificacao_da_placa  # noqa: E402,F401
-from .sistema import (PLACAS_LINUX, abrir_pasta, codificador_linux, destrancar, fonte, placas_de, placas_linux,  # noqa: E402,F401
+from .sistema import (PLACAS, PLACAS_LINUX, abrir_pasta, codificador_linux, destrancar, fonte, placas_de, placas_linux,  # noqa: E402,F401
                       trancar, vram_livre_linux)  # o que muda com o sistema operacional mora lá (teto de linhas deste arquivo)  idem
 from .espera_ram import RESSALVA, RamCurta, esperar_memoria_do_render  # noqa: E402,F401  idem
 from .espera_ram import (ESPERA_RAM_S, ESPERA_RENDER_MAX_S, ESPERA_RENDER_S, RAM_FOLGA_GB,  # noqa: E402,F401  idem
@@ -211,16 +211,6 @@ def limitar_recursos(nome_job: str = "Local\\PANDORA_limite") -> str:
     _JOB = job
     nucleo = f"{bin(mascara).count('1')} processador(es) lógico(s) (máscara {mascara:#x})" if mascara else f"{cpu}% do processador"
     return f"uso limitado a {nucleo} e {teto}% da memória, com prioridade abaixo do normal"
-
-
-PLACAS = {  # o único lugar que sabe a diferença entre AMD e NVIDIA (codificador e nome do PyTorch da placa)
-    "amd": {"nome": "AMD (ROCm + AMF)", "h264": "h264_amf", "hevc": "hevc_amf",
-            # vbr_peak no modo quality: 229 fps medidos na RX 7600 e respeita a taxa (hqvbr fazia pré-análise lenta)
-            "args": ["-quality", "quality", "-rc", "vbr_peak"]},
-    "nvidia": {"nome": "NVIDIA (CUDA + NVENC)", "h264": "h264_nvenc", "hevc": "hevc_nvenc",
-               # p5 + hq: equilíbrio velocidade/qualidade recomendado pela NVIDIA; vbr respeita -b:v/-maxrate
-               "args": ["-preset", "p5", "-tune", "hq", "-rc", "vbr"]},
-}
 
 
 @functools.lru_cache(maxsize=1)

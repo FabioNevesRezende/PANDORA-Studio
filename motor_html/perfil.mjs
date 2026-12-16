@@ -23,3 +23,6 @@ export function criarPerfil() {
 // Chamar DEPOIS de abrir o navegador: as saídas rodam na ordem em que foram registradas, e a pasta só solta os arquivos
 // depois que a saída registrada por quem abriu o navegador o fecha.
 export const apagarNoFim = perfil => { process.on("exit", () => apagar(perfil)); };
+// Linux: o AppArmor do Ubuntu 23.10+ barra o sandbox do Chrome ("No usable sandbox"); aqui o navegador só abre as
+// páginas locais que o PANDORA gera. No Windows nada muda. O navegador do Flow (gerar_navegador.mjs) não usa isto.
+export const ARGS_DO_SISTEMA = process.platform === "linux" ? ["--no-sandbox"] : [];

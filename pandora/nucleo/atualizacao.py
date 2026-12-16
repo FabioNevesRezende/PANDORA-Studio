@@ -29,12 +29,11 @@ import zipfile
 from pathlib import Path
 
 from .execucao import rodando
+from .sistema import ARQUIVOS_DO_INSTALADOR, INSTALADOR
 from .util import PROGRAMA, RAIZ, rodar_com_prazo
 
 ZIP_URL = "https://github.com/Suaviiiii/PANDORA-Studio/archive/refs/heads/main.zip"
-# cada sistema só olha o seu instalador: mudança no de Linux não manda quem está no Windows instalar de novo
-_DO_SISTEMA = ("INSTALAR_PANDORA.bat",) if os.name == "nt" else ("instalador_linux", "INSTALAR_PANDORA_LINUX.sh")
-_PEDE_INSTALADOR = ("requirements.txt", "instalador", *_DO_SISTEMA,
+_PEDE_INSTALADOR = ("requirements.txt", "instalador", *ARQUIVOS_DO_INSTALADOR,
                     "motor_html/package.json", "motor_html/package-lock.json", "pacotes/vozes-prontas.zip")
 _PRESERVAR_ZIP = frozenset({"projetos", "vozes", "cache", ".venv", "logs", "dados", "config.json",
                             ".git", "biblioteca", "reinado_dados", "runtime", "biblioteca_audio"})
@@ -189,7 +188,7 @@ def _itens_zip(zf: zipfile.ZipFile, pasta: Path) -> list[tuple[zipfile.ZipInfo, 
 def _msg_atualizado(pasta: Path, pede) -> str:
     msg = f"Atualizado para {_versao(pasta)}. Feche o PANDORA e abra de novo para usar a versão nova."
     if pede:
-        msg += (f" Antes de abrir, rode {'INSTALAR_PANDORA.bat' if os.name == 'nt' else 'INSTALAR_PANDORA_LINUX.sh'}: "
+        msg += (f" Antes de abrir, rode {INSTALADOR}: "
                 "a versão nova pede programas novos, e ele só baixa o que faltar.")
     return msg
 

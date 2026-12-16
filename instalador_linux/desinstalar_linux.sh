@@ -10,15 +10,6 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TUDO=""
 [ "${1:-}" = "--tudo" ] && TUDO=1
 
-# para o servidor aberto por este lançador (o PID gravado só vale o desta pasta)
-if [ -r "$RAIZ/runtime/pandora.pid" ]; then
-    PID=$(cat "$RAIZ/runtime/pandora.pid" 2>/dev/null || true)
-    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null && tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null | grep -q "pandora web"; then
-        echo "Parando o servidor (PID $PID)…"; kill "$PID" 2>/dev/null || true; sleep 1
-    fi
-    rm -f "$RAIZ/runtime/pandora.pid"
-fi
-
 echo "O que sai:"
 for p in runtime .venv; do [ -e "$RAIZ/$p" ] && echo "  $RAIZ/$p"; done
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -35,14 +26,18 @@ fi
 echo ""
 if [ -z "$TUDO" ]; then
     read -r -p "Remover o runtime e os atalhos? (s/N) " RESP
-    case "$RESP" in s|S) ;; *) echo "Nada foi removido."; exit 0 ;; esac
+    case "${RESP,,}" in s|sim|y|yes) ;; *) echo "Nada foi removido (para remover, responda s)."; exit 1 ;; esac
 else
     read -r -p "APAGAR TUDO desta pasta do PANDORA (projetos, chaves e vídeos inclusos)? Escreva APAGAR para confirmar: " RESP
-    [ "$RESP" = "APAGAR" ] || { echo "Nada foi removido."; exit 0; }
+    [ "$RESP" = "APAGAR" ] || { echo "Nada foi removido."; exit 1; }
 fi
 
 [ -f "$APPS/pandora-estudio.desktop" ] && grep -q "^Exec=\"$RAIZ/" "$APPS/pandora-estudio.desktop" && rm -f "$APPS/pandora-estudio.desktop" "$ICONS" \
     && { command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true; }
+# só depois do sim: o servidor aberto pelo lançador desta pasta (a mesma prova do abrir_linux.sh: o processo e a pasta dele)
+PID_ARQ="$RAIZ/runtime/pandora.pid"
+. "$RAIZ/instalador_linux/comum.sh"
+parar_nosso || true
 rm -rf "$RAIZ/runtime" "$RAIZ/.venv"
 if [ -n "$TUDO" ]; then
     rm -rf "$RAIZ/projetos" "$RAIZ/biblioteca" "$RAIZ/cache" "$RAIZ/referencias" "$RAIZ/pessoal" "$RAIZ/vozes"

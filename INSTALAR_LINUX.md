@@ -24,8 +24,9 @@ até serem validadas no hardware correspondente. O instalador confere tudo com p
 ./INSTALAR_PANDORA_LINUX.sh
 ```
 
-Baixa ~10 GB (Python, PyTorch da placa, Node, navegador sem janela, modelos). Pode levar de 10 min
-a 1 h. Se a internet cair, rode de novo: continua de onde parou, e nada de seu é apagado.
+Baixa uns 10 GB (Python, PyTorch da placa, Node, navegador sem janela, modelos) e ocupa uns 17 GB depois de
+instalado (medido numa instalação com NVIDIA). Pode levar de 10 min a 1 h. Se a internet cair, rode de novo: continua
+de onde parou, e nada de seu é apagado.
 
 Opções:
 

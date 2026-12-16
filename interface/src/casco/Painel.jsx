@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { Castle, Copy, Eye, House, Layers, LifeBuoy, ListTodo, Mic, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sparkles, SlidersHorizontal, Sun, Video, Wrench, Zap } from "lucide-react";
+import { Castle, Copy, Eye, House, Laugh, Layers, LifeBuoy, ListTodo, Mic, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Sparkles, SlidersHorizontal, Sun, Video, Wrench, Zap } from "lucide-react";
 import { api } from "../api.js";
 import { estaFora, foraRespondeu, useFora } from "../dados.js";
 import PainelListas from "./PainelListas.jsx";
@@ -211,6 +211,9 @@ export default function Painel({ fila, config, rota, movimento }) {
         </motion.button>
         <motion.a {...HOVER} href={hrefDe("/projetos")} {...item("/projetos")} title="Projetos: todos os seus vídeos e pastas" data-fn="barra_projetos">
           <Mov><Video className="ico" /></Mov>Projetos
+        </motion.a>
+        <motion.a {...HOVER} href={hrefDe("/mini-painel")} {...item("/mini-painel")} title="Mini Painel de Shorts: Shorts feitos pela sua IA, com 3 motores" data-fn="barra_atalhos_telas">
+          <Mov><Laugh className="ico" /></Mov>Mini Painel
         </motion.a>
         <motion.a {...HOVER} href="#/estilos" {...item("/estilos", "/bibliotecas/motion")} title="Bibliotecas de motion" data-fn="barra_atalhos_telas">
           <Mov><Layers className="ico" /></Mov>Estilos

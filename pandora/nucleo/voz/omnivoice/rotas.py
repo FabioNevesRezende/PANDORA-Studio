@@ -81,7 +81,10 @@ def atender(h, metodo: str, resto: list[str], corpo: bytes | None):
                 return _arquivo(h, painel.mp3(resto[2]) if q.get("format", "").lower() == "mp3" else painel.arquivo(resto[2]))
     else:
         if caminho == "omnivoice/control":
-            return h._json(motor.controle(str(dados.get("action") or "")))
+            r = motor.controle(str(dados.get("action") or ""))
+            if r.get("ok") is False:  # o motor recusou (ex.: sem memória para carregar): as telas mostram o erro, não ficam caladas
+                return h._erro(f"O motor de voz falhou: {str(r.get('detail') or r)[:300]}", 502)
+            return h._json(r)
         if caminho == "omnivoice/importar-vozes":
             return h._json(vozes.importar_do_vozlab(autorizo=dados.get("autorizo") is True))
         if caminho == "omnivoice/remover-voz":

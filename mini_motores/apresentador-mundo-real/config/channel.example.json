@@ -1,0 +1,12 @@
+{
+  "narrator": "ai_avatar",
+  "narrator_options": ["own_footage", "ai_avatar", "none"],
+  "avatar_description_file": "avatar/AVATAR.md",
+  "voice": {"source": "pandora"},
+  "format_default": "narrated",
+  "length_seconds": [55, 75],
+  "caption_font": "Montserrat",
+  "flow": {"cdp_port": 9333, "project_tabs": 4},
+  "render": {"preview": "480x852@30", "final": "1080x1920@30"},
+  "sfx_gain_vs_voice": 0.6
+}

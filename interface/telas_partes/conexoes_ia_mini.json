@@ -1,0 +1,12 @@
+{
+ "tela": "conexoes_ia_mini",
+ "rotas": {
+  "/conexoes/shorts": "src/telas/conexoes/IaMini.jsx"
+ },
+ "arquivos": [
+  "src/telas/conexoes/IaMini.jsx"
+ ],
+ "funcoes": {
+  "cx_ia_shorts": "feito"
+ }
+}

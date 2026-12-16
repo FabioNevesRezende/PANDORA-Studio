@@ -12,7 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
-import { criarPerfil, apagarNoFim } from "./perfil.mjs";
+import { criarPerfil, apagarNoFim, ARGS_DO_SISTEMA } from "./perfil.mjs";
 
 const [proj, acao, ...resto] = process.argv.slice(2);
 const PROJ = path.resolve(proj || ".");
@@ -62,7 +62,7 @@ try {
   const perfil = criarPerfil();  // na pasta de dados do PANDORA, nunca na temporária do Windows
   nav = await puppeteer.launch({ userDataDir: perfil, executablePath: local.chrome, headless: true, protocolTimeout: 0,
     args: ["--use-angle=d3d11", "--enable-gpu-rasterization", "--ignore-gpu-blocklist", "--enable-zero-copy",
-           "--force-device-scale-factor=1", "--hide-scrollbars", "--mute-audio", "--window-size=1920,1080"] }).finally(() => apagarNoFim(perfil));
+           "--force-device-scale-factor=1", "--hide-scrollbars", "--mute-audio", "--window-size=1920,1080", ...ARGS_DO_SISTEMA] }).finally(() => apagarNoFim(perfil));
   const pg = await nav.newPage();
   const logs = [];
   pg.on("console", m => { const t = m.text(); if (t.startsWith("PROGRESS")) process.stderr.write(t + "\n"); else if (m.type() === "error") logs.push(t.slice(0, 400)); });
