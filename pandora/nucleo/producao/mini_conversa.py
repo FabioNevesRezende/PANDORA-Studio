@@ -201,6 +201,7 @@ def fechar(processos) -> None:
             p.kill()
         except psutil.Error:
             pass
+    psutil.wait_procs(processos, timeout=5)  # o Windows só solta a pasta quando o processo sai de fato (Tirar o estilo)
 
 
 def nova(motor: str, ideia: str = "") -> dict:
