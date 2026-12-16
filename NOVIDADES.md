@@ -8,7 +8,8 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - O PANDORA procura sozinho as IAs instaladas no seu PC (Claude Code, Codex, Antigravity e OpenCode) e mostra em
   todos os painéis de conexão o que achou. Ele só procura os programas: não abre o seu login e não gasta cota.
 - O plano de cada uma aparece junto. O Antigravity e o OpenCode mostram os modelos liberados na sua conta. O Claude
-  Code e o Codex usam o modelo padrão da sua conta.
+  Code e o Codex não listam os modelos (o PANDORA não abre o seu login): vale o modelo escolhido no PANDORA ou, sem
+  escolha, o padrão da sua conta.
 - Automático com todas as suas IAs: antes ele usava o Claude e o Codex. Agora todas as IAs achadas no PC entram na fila
   de cada função, e a que já respondeu neste PC vai na frente. Se uma parar (limite do plano, login), a próxima assume.
   A que não faz a etapa passa a vez sozinha: o OpenCode, por exemplo, não olha imagens.
