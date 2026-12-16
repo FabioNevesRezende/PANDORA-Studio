@@ -86,11 +86,12 @@ def cadeia(area: str, projeto=None) -> list[str]:
     do Claude e a quarentena da IA lenta passaria a vez para ninguém). A escolha da pessoa fica, para o erro dizer o que falta."""
     from . import llm
     auto = automatico(area, projeto)
-    ordem = ordenar(llm.cadeia_da_area(area, projeto), manter_primeira=not auto)
+    lista = llm.cadeia_da_area(area, projeto)
+    if auto:  # Automático usa todas as IAs de texto que o PC tem (16/12), não só as da lista de fábrica; quem já respondeu vem na frente
+        lista = lista + [m for m in IAS_DE_TEXTO if m not in {llm.programa(x) for x in lista} and instalada(m)]
+    ordem = ordenar(lista, manter_primeira=not auto)
     fixa = [] if auto else ordem[:1]
     resto = [m for m in ordem if m not in fixa and instalada(m)]
-    if auto and not resto:  # nenhuma da lista neste PC: as IAs de texto que estão (quem só tem o Antigravity ou o OpenCode, 13/12)
-        resto = [m for m in IAS_DE_TEXTO if m not in ordem and instalada(m)]
     return (fixa + resto) or ordem[:1]
 
 

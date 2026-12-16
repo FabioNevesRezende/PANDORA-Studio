@@ -198,6 +198,9 @@ button.status-placa:hover { border-color: var(--borda-ativa); }
 .aviso-google strong { color: #ffca85; font-weight: 600; }
 .aviso-google ul { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 10px; padding-left: 18px; list-style: disc; }
 .aviso-google .fila { flex-wrap: wrap; }
+/* o "entendi" da cobrança (conexoes/AvisoDaChave.jsx): janela da chave em Conexões e Configure para mim em Ajustes */
+.cx-aceite { display: flex; align-items: flex-start; gap: var(--e1); font-size: 13px; color: var(--texto); cursor: pointer; }
+.cx-aceite input { flex: none; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--lilas); }
 
 /* avisos rápidos no canto (casco/avisos.jsx), o "toast" da tela atual */
 .avisos { position: fixed; right: var(--e3); bottom: var(--e3); z-index: 60; display: flex; flex-direction: column; gap: var(--e1); max-width: min(420px, calc(100vw - 48px)); pointer-events: none; }

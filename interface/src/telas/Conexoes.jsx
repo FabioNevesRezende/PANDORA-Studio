@@ -16,6 +16,8 @@ import AvisoGemini from "./conexoes/AvisoGemini.jsx";
 import AvisoGoogle from "./conexoes/AvisoGoogle.jsx";
 import { estaFora } from "../dados.js";
 import { hrefDe } from "../rota.js";
+import { planoDe } from "./cerebro/iasDoPc.js";
+import { useIasDoPc } from "./cerebro/useIasDoPc.js";
 
 const ABAS = [["Geral", hrefDe("/ajustes")], ["Conexões", ""], ["IA de texto", hrefDe("/inteligencia")], ["Placa de vídeo", hrefDe("/ajustes?secao=sistema")], ["Pastas e arquivos", hrefDe("/ajustes")], ["Conta e Turbo", "/conta"]];
 const ATALHOS = [["s-fontes", "Fontes", Imagem], ["s-navegador", "Navegador", Globe], ["s-chaves", "Serviços por chave", KeyRound], ["s-quem", "Quem atende", ArrowLeftRight], ["s-motores", "Motores no PC", Cpu], ["s-ias", "Outras IAs", Plug]];
@@ -64,6 +66,7 @@ function Extensao({ nav }) {
 
 export default function Conexoes({ config: casco }) {
   const { config, erro, carregar, testes, testar, validarTudo, entrar, esquecer, ajustar } = useConexoes(casco);
+  const ias = useIasDoPc(config);
   const nav = useNavegador(15000);
   const [janela, setJanela] = useState(null);
   const [aviso, setAviso] = useState(null);
@@ -93,7 +96,8 @@ export default function Conexoes({ config: casco }) {
   };
   const v = validaveis(config), feitos = v.filter(t => testes[t] && testes[t] !== "testando"), okN = feitos.filter(t => testes[t].ok).length;
   const semBanco = ["pexels", "pixabay"].map(id => S[id]).filter(s => !config[s.chave]);
-  const linha = (id, i) => <Servico key={id} s={S[id]} i={i} config={config} testes={testes} acoes={acoes} />;
+  // os programas de IA mostram o plano que o servidor achou; os outros serviços ficam como estão
+  const linha = (id, i) => <Servico key={id} s={{ ...S[id], q: [S[id].q, planoDe(ias, id)].filter(Boolean).join(" · ") }} i={i} config={config} testes={testes} acoes={acoes} />;
   const mostrarFaixa = ver => { setFaixa(ver); try { localStorage.setItem(CHAVE_FAIXA, ver ? "aberta" : "fechada"); } catch { /* sem localStorage vale só agora */ } };
   const irPara = id => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
@@ -262,7 +266,7 @@ export default function Conexoes({ config: casco }) {
           <div className="cx-fn" data-fn="cx_whisper"><div className="cx-fn" data-fn="cx_whisper_modelo">{linha("whisper", 1)}</div></div>
           <div className="cx-fn" data-fn="cx_modelo_local">{linha("local", 2)}</div>
           <span className="rotulo grupo-rotulo">Programas de IA no PC</span>
-          <div className="cx-fn" data-fn="cx_ias_programas">{linha("claude", 4)}{linha("opencode", 5)}{linha("antigravity", 6)}</div>
+          <div className="cx-fn" data-fn="cx_ias_programas">{linha("claude", 4)}{linha("codex", 5)}{linha("opencode", 6)}{linha("antigravity", 7)}</div>
         </div>
       </section>
 
