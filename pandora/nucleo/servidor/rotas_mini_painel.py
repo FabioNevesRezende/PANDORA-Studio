@@ -24,25 +24,8 @@ from urllib.parse import unquote
 
 from ..producao import mini_conversa as mc
 from ..producao import mini_estilos as me
-from ..producao.motores_mini import MOTORES
 
 ESTILO = {"testar": me.testar, "parar": me.parar, "tirar": me.tirar}
-
-
-def _ias() -> list[dict]:
-    saida = []
-    for ia, nome in mc.IAS.items():
-        try:
-            mc.programa(ia)
-            saida.append({"id": ia, "nome": nome, "instalada": True, "motivo": ""})
-        except mc.ErroConversa as e:
-            saida.append({"id": ia, "nome": nome, "instalada": False, "motivo": str(e)})
-    return saida
-
-
-def painel() -> dict:
-    return {"motores": [{"id": k, **v} for k, v in MOTORES.items()], "estilos": me.listar(), "ia": mc.ia_escolhida(),
-            "ias": _ias(), "conversas": mc.listar()}
 
 
 def receber_estilo(h, tam: int) -> None:
@@ -57,7 +40,7 @@ def receber_estilo(h, tam: int) -> None:
 
 def GET(partes, dados, h):
     if partes == ["api", "mini-painel"]:
-        return painel()
+        return mc.painel()
     if len(partes) == 4 and partes[:3] == ["api", "mini-painel", "conversa"]:
         return mc.ler(partes[3])
     if len(partes) == 5 and partes[:3] == ["api", "mini-painel", "conversa"] and partes[4] == "video":

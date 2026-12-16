@@ -336,6 +336,26 @@ def ler(cid: str) -> dict:
             "mensagens": msgs, "video": video}
 
 
+def ias() -> list[dict]:
+    """As IAs dos Shorts que o PANDORA conhece, com instalada e o motivo quando falta."""
+    saida = []
+    for ia, nome in IAS.items():
+        try:
+            programa(ia)
+            saida.append({"id": ia, "nome": nome, "instalada": True, "motivo": ""})
+        except ErroConversa as e:
+            saida.append({"id": ia, "nome": nome, "instalada": False, "motivo": str(e)})
+    return saida
+
+
+def painel() -> dict:
+    """O que a tela do Mini Painel mostra de uma vez: os motores fixos, os estilos importados, a IA dos Shorts
+    escolhida, as IAs que dá para escolher e as conversas."""
+    from .mini_estilos import listar as estilos  # mini_estilos importa este módulo
+    return {"motores": [{"id": k, **v} for k, v in MOTORES.items()], "estilos": estilos(), "ia": ia_escolhida(),
+            "ias": ias(), "conversas": listar()}
+
+
 def listar() -> list[dict]:
     """As conversas, a mais nova primeiro, só com o que a lista mostra."""
     saida = []
