@@ -9,7 +9,7 @@ não no binário empacotado) e grava "ffmpeg_exe" no config.json. Nenhum dos doi
 "codificador_linux": "cpu" (o vídeo sai codificado no processador, com o aviso honesto no relatório;
 o cálculo de cena, voz e juiz continuam na placa). No Windows este módulo não é chamado.
 
-Uso: <python do ambiente principal> instalador/linux_ajustar.py
+Uso: <python do ambiente principal> instalador_linux/linux_ajustar.py
 """
 from __future__ import annotations
 
@@ -75,8 +75,8 @@ def main() -> int:
         return 0
     gravar_config("codificador_linux", "cpu")
     print("  ⚠ nem o FFmpeg do pacote nem o do sistema gravaram nesta placa: o vídeo sai codificado no PROCESSADOR "
-          "(o cálculo de cena, voz e juiz continuam na placa). A licença do codificador de hardware é uma pendência "
-          "do porte; rode o instalador de novo depois de atualizar o driver.")
+          "(o cálculo de cena, voz e juiz continuam na placa). Rode o instalador de novo depois de atualizar o driver "
+          "da placa de vídeo.")
     return 3  # como a sonda: código que o instalador entende, sem parar a instalação
 
 

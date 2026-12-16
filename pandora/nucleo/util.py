@@ -22,7 +22,9 @@ os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 from .caminhos import DADOS, PROGRAMA  # noqa: E402,F401
 from . import ram_baixa  # noqa: E402  PC abaixo da RAM recomendada: o render grava com ressalva (11/12)
 from .frase_ram import frase_ram_se_nova, maiores_programas, ram_folgada  # noqa: E402  moram lá (teto de linhas deste arquivo)
-from .vigia import AVISO_ESPERA_S, andou_ffmpeg, vigiar_saida, ffmpeg_curto, prazo_video, run_ffmpeg  # noqa: E402,F401  idem
+from .vigia import AVISO_ESPERA_S, andou_ffmpeg, vigiar_saida, ffmpeg_curto, leitura_pela_placa, prazo_video, run_ffmpeg, sem_decodificacao_da_placa  # noqa: E402,F401
+from .sistema import (PLACAS_LINUX, abrir_pasta, codificador_linux, destrancar, fonte, placas_de, placas_linux,  # noqa: E402,F401
+                      trancar, vram_livre_linux)  # o que muda com o sistema operacional mora lá (teto de linhas deste arquivo)  idem
 from .espera_ram import RESSALVA, RamCurta, esperar_memoria_do_render  # noqa: E402,F401  idem
 from .espera_ram import (ESPERA_RAM_S, ESPERA_RENDER_MAX_S, ESPERA_RENDER_S, RAM_FOLGA_GB,  # noqa: E402,F401  idem
                          RAM_POR_SCRIPT, RAM_TRABALHADOR_GB, aliviar_ram, ram_a_liberar, ram_curta)
@@ -111,7 +113,8 @@ def ffmpeg_exe() -> str:
     "ffmpeg_exe" no config.json, o do sistema (no Linux, quando o de dentro não tem o codificador de hardware da placa)."""
     import imageio_ffmpeg
     from .config import cfg
-    exe = cfg().get("ffmpeg_exe")
+    exe = cfg().get("ffmpeg_exe") if os.name != "nt" else None  # só o instalador de Linux grava esta chave
+
     if exe and Path(exe).is_file():
         return exe
     return imageio_ffmpeg.get_ffmpeg_exe()
@@ -253,10 +256,8 @@ def _placas_windows() -> tuple[str, ...]:
 def placas() -> tuple[str, ...]:
     """Nomes das placas de vídeo que o sistema enxerga (só leitura, sem carregar nada na placa):
     Windows pelo PowerShell (acima); fora dele, pelo lspci ou pelo driver em /sys (sistema.py)."""
-    if os.name != "nt":
-        from .sistema import placas_linux
-        return placas_linux()
-    return _placas_windows()
+    return _placas_windows() if os.name == "nt" else placas_linux()
+
 
 
 def escolher_placa(nomes) -> str | None:
@@ -313,12 +314,10 @@ def codificador(codec: str = "h264") -> list[str]:
     p = exigir_placa()
     from .config import cfg
     perfil = cfg().get("perfil_gpu") or {}
-    if os.name != "nt":  # o VAAPI da AMD no Linux pede o dispositivo e o upload ANTES do -c:v: a ordem muda só aqui
-        if cfg().get("codificador_linux") == "cpu":
-            return ["-c:v", pc_fraco.PROCESSADOR[codec], *pc_fraco.PROCESSADOR["args"]]  # instalador gravou: sem hardware nesta placa
-        pl = PLACAS_LINUX[p]
-        return [*pl["pre"], "-c:v", pl[codec],
-                *(perfil.get("args") if perfil.get("placa") == p and perfil.get("args") else pl["args"])]
+    if os.name != "nt":  # no Linux o gravador e a ordem dos argumentos mudam (sistema.codificador_linux)
+        return codificador_linux(p, codec, perfil.get("args") if perfil.get("placa") == p else None,
+                                 cfg().get("codificador_linux") == "cpu", pc_fraco.PROCESSADOR)
+
     return ["-c:v", PLACAS[p][codec], *(perfil.get("args") if perfil.get("placa") == p and perfil.get("args") else PLACAS[p]["args"])]
 
 
@@ -362,7 +361,8 @@ def trava_arquivo(arq: Path):
         for n in range(200):  # até ~10 s; uma gravação leva milésimos
             try:
                 f.seek(0)
-                travar()
+                trancar(f)
+
                 break
             except OSError:
                 if n == 199:
@@ -372,7 +372,8 @@ def trava_arquivo(arq: Path):
             yield
         finally:
             f.seek(0)
-            soltar()
+            destrancar(f)
+
 
 
 def dono_da_trava() -> dict:
@@ -559,9 +560,8 @@ _VRAM_TOTAL: list = []
 
 def vram_livre_mb() -> float | None:
     """VRAM livre da placa inteira (todos os programas), pelo contador do sistema; None se não der para medir."""
-    if os.name != "nt":  # Linux: nvidia-smi (NVIDIA) ou rocm-smi (AMD)
-        from .sistema import vram_livre_linux
-        return vram_livre_linux()
+    if os.name != "nt":
+        return vram_livre_linux()  # Linux: nvidia-smi (NVIDIA) ou rocm-smi (AMD)
 
     def ps(cmd):
         return float(subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
@@ -569,9 +569,10 @@ def vram_livre_mb() -> float | None:
     try:
         if not _VRAM_TOTAL:  # o Win32_VideoController corta em 4 GB; o registro do driver tem o total certo
             _VRAM_TOTAL.append(ps(r"(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*'"
-                                  r" -ErrorAction SilentlyContinue).'HardwareInformation.qwMemorySize' | Measure-Object -Maximum"
-                                  r" | ForEach-Object { $_.Maximum }") / 2**20)
-        usado = ps(r"(Get-Counter '\GPU Adapter Memory(*)\Dedicated Usage').CounterSamples | Measure-Object CookedValue"
+                                  r" -ErrorAction SilentlyContinue | Where-Object { $_.DriverDesc -match 'AMD|Radeon|NVIDIA|GeForce' })"
+                                  r".'HardwareInformation.qwMemorySize' | Measure-Object -Maximum | ForEach-Object { $_.Maximum }") / 2**20)
+        # a classe WMI tem o mesmo nome em qualquer idioma do Windows (os contadores do Get-Counter são traduzidos)
+        usado = ps(r"Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory | Measure-Object DedicatedUsage"
                    r" -Maximum | ForEach-Object { $_.Maximum }") / 2**20
         return _VRAM_TOTAL[0] - usado
     except Exception:
@@ -720,6 +721,7 @@ def abrir_solto(args, **kw) -> subprocess.Popen:
     try:
         return subprocess.Popen(args, creationflags=flags | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0), **kw)
     except PermissionError:  # a trava de quem abriu o PANDORA não deixa sair: abre preso ao pai, como antes
+        log("  aviso: o Windows não deixou abrir a produção fora da trava do PANDORA; ela abriu presa a ele e para se ele fechar")
         return subprocess.Popen(args, creationflags=flags, **kw)
 
 
@@ -946,12 +948,18 @@ def info_video(caminho: Path) -> dict:
     fim. Estourou: confere só o arquivo (-c copy, sem decodificar), com o motivo em "erros"."""
     duracao = duracao_midia(caminho)
     prazo = max(120.0, 2 * duracao) if duracao else 1800.0
+    cmd = [ffmpeg_exe(), "-hide_banner", *leitura_pela_placa(formato=True), "-i", str(caminho), "-map", "0:v:0", "-f", "null", "-"]
+    quem = "o decodificador da placa"
     try:
-        p = subprocess.run([ffmpeg_exe(), "-hide_banner", *_hwaccel_args(),
-                            "-i", str(caminho), "-map", "0:v:0", "-f", "null", "-"], capture_output=True, timeout=prazo)
+        p = subprocess.run(cmd, capture_output=True, timeout=prazo)
+        if p.returncode:  # a placa não leu o vídeo: uma repetição no processador, dita no registro (o prazo estourado cai no except)
+            log(f"  {Path(caminho).name}: a leitura pela placa falhou; repetindo uma vez sem a decodificação da placa (no processador)")
+            quem = "a leitura no processador"
+            p = subprocess.run(sem_decodificacao_da_placa(cmd), capture_output=True, timeout=prazo)
+
         aviso = ""
     except subprocess.TimeoutExpired:
-        aviso = f"o decodificador da placa não respondeu em {prazo:.0f} s; conferido só o arquivo, sem decodificar. "
+        aviso = f"{quem} não respondeu em {prazo:.0f} s; conferido só o arquivo, sem decodificar. "
         log(f"  {Path(caminho).name}: {aviso}")
         p = ffmpeg_curto([ffmpeg_exe(), "-hide_banner", "-i", str(caminho), "-map", "0:v:0", "-c", "copy", "-f", "null", "-"])
     err = p.stderr.decode("utf-8", "replace")
@@ -1054,28 +1062,6 @@ def slug(texto: str, n: int = 40) -> str:
     t = re.sub(r"[^a-zA-Z0-9]+", "-", t).strip("-").lower()
     return t[:n] or "projeto"
 
-
-def fonte(nomes: list[str]) -> str:
-    """Arquivo de fonte para desenhar texto (render e satelite): no Windows, na pasta das fontes do
-    sistema; fora dele, o fontconfig acha uma família equivalente (sistema.fonte_linux)."""
-    if os.name != "nt":
-        from .sistema import fonte_linux
-        return fonte_linux(nomes)
-    pasta = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-    for n in nomes:
-        if (pasta / n).exists():
-            return str(pasta / n)
-    return str(pasta / "arial.ttf")
-
-
-def abrir_pasta(caminho) -> bool:
-    """Abre no gerenciador de arquivos do sistema (Explorador no Windows, xdg-open fora dele).
-    False se não houver gerenciador: quem chama avisa o que aconteceu (nada calado de erro)."""
-    if os.name == "nt":
-        os.startfile(str(caminho))  # noqa: S606  só abre o Explorador
-        return True
-    from .sistema import abrir_pasta_linux
-    return abrir_pasta_linux(caminho)
 
 
 if sys.platform == "win32":

@@ -64,6 +64,7 @@ def _pedir(corpo: dict, prazo: float = 900) -> list[dict]:
     pronto (a referência não diz se o pedido simples espera o fim)."""
     import requests
     from ..util import sem_chaves
+    from .narracao import VozSemRede, erro_de_resposta
     cab, t0 = {"x-goog-api-key": chave()}, time.time()
     try:
         r = requests.post(URL + "interactions", json=corpo, headers=cab, timeout=prazo)
@@ -72,9 +73,9 @@ def _pedir(corpo: dict, prazo: float = 900) -> list[dict]:
             iid = str(r.json().get("id") or "")
             r = requests.get(URL + (iid if iid.startswith("interactions/") else f"interactions/{iid}"), headers=cab, timeout=60)
     except requests.RequestException as e:
-        raise RuntimeError(sem_chaves(f"GEMINI_FORA: o Gemini não respondeu ({type(e).__name__}: {str(e)[:120]})")) from e
+        raise VozSemRede(sem_chaves(f"GEMINI_FORA: o Gemini não respondeu ({type(e).__name__}: {str(e)[:120]})")) from e
     if r.status_code != 200:
-        raise RuntimeError(_erro(r))
+        raise erro_de_resposta(r.status_code, _erro(r))
     d = r.json() or {}
     if d.get("status") not in (None, "completed"):
         raise RuntimeError(f"GEMINI_{str(d.get('status')).upper()}: o Gemini não terminou ({str(d.get('errors'))[:160]}).")

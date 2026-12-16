@@ -5,6 +5,8 @@
 set -Eeuo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+# só apaga dentro de uma pasta do PANDORA: o script copiado para outro lugar não remove nada
+[ -f "$RAIZ/pandora/__main__.py" ] || { echo "Esta não é a pasta do PANDORA ($RAIZ): nada foi removido."; exit 1; }
 TUDO=""
 [ "${1:-}" = "--tudo" ] && TUDO=1
 
@@ -20,9 +22,10 @@ fi
 echo "O que sai:"
 for p in runtime .venv; do [ -e "$RAIZ/$p" ] && echo "  $RAIZ/$p"; done
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-[ -f "$APPS/pandora-estudio.desktop" ] && grep -q "^Exec=\"$RAIZ/" "$APPS/pandora-estudio.desktop" && echo "  $APPS/pandora-estudio.desktop"
 ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/pandora-estudio.png"
-[ -f "$ICONS" ] && echo "  $ICONS"
+# o atalho e o ícone só saem se o atalho for desta pasta (outra instalação do PANDORA pode usar os dois)
+[ -f "$APPS/pandora-estudio.desktop" ] && grep -q "^Exec=\"$RAIZ/" "$APPS/pandora-estudio.desktop" && echo "  $APPS/pandora-estudio.desktop" \
+    && [ -f "$ICONS" ] && echo "  $ICONS"
 if [ -z "$TUDO" ]; then
     echo ""
     echo "O que fica (seus dados): projetos/, config.json (com as chaves), biblioteca/, cache/, referencias/."
@@ -38,9 +41,8 @@ else
     [ "$RESP" = "APAGAR" ] || { echo "Nada foi removido."; exit 0; }
 fi
 
-[ -f "$APPS/pandora-estudio.desktop" ] && grep -q "^Exec=\"$RAIZ/" "$APPS/pandora-estudio.desktop" && rm -f "$APPS/pandora-estudio.desktop" \
+[ -f "$APPS/pandora-estudio.desktop" ] && grep -q "^Exec=\"$RAIZ/" "$APPS/pandora-estudio.desktop" && rm -f "$APPS/pandora-estudio.desktop" "$ICONS" \
     && { command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" || true; }
-rm -f "$ICONS"
 rm -rf "$RAIZ/runtime" "$RAIZ/.venv"
 if [ -n "$TUDO" ]; then
     rm -rf "$RAIZ/projetos" "$RAIZ/biblioteca" "$RAIZ/cache" "$RAIZ/referencias" "$RAIZ/pessoal" "$RAIZ/vozes"

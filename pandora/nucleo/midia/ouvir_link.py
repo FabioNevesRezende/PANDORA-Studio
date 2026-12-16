@@ -38,6 +38,9 @@ PASSOS = {"legenda": "Procurando a legenda do vídeo (só a internet, sem a plac
 OUVINDO_SEM_PLACA = ("Ouvindo sem a placa de vídeo (modo PC fraco): a fala vira texto pela internet (Gemini ou Groq) ou no "
                      "processador, o que leva uns minutos")
 SEM_PLACA = "transcrição sem a placa (modo PC fraco)"  # de onde veio o texto quando a placa não ouve
+# "Legenda pela internet" ligada num PC com placa: o Gemini ou o Groq ouvem primeiro
+OUVINDO_INTERNET = "Ouvindo: a fala vira texto pela internet (Gemini ou Groq); sem chave ou se falhar, na placa de vídeo"
+INTERNET = "transcrição pela internet (Gemini ou Groq)"
 
 
 def _passo(passo: str) -> None:
@@ -51,8 +54,10 @@ def andamento() -> dict:
     if not passo:
         return {"passo": "", "segundos": 0}
     from .. import pc_fraco
-    if passo == "ouvindo" and pc_fraco.ligado():  # não usa a trava da placa: nada a esperar dela
-        return {"passo": OUVINDO_SEM_PLACA, "segundos": round(time.time() - ANDAMENTO["desde"])}
+    from ..config import cfg
+    fraco = pc_fraco.ligado()
+    if passo == "ouvindo" and (fraco or cfg().get("tempos_na_nuvem")):  # não usa a trava da placa: nada a esperar dela
+        return {"passo": OUVINDO_SEM_PLACA if fraco else OUVINDO_INTERNET, "segundos": round(time.time() - ANDAMENTO["desde"])}
     texto = PASSOS.get(passo, passo)
     dono = dono_da_trava() if passo == "ouvindo" else {}
     if dono and (dono.get("pid") != os.getpid() or dono.get("tarefa") != "whisper_gpu.py"):
@@ -144,8 +149,11 @@ def transcrever_link(d: dict) -> dict:
                 run_ffmpeg(["-t", str(MAX_S), "-i", str(fontes[0]), "-vn", "-ac", "1", "-ar", "16000", str(wav)])
                 _passo("ouvindo")
                 reconhecer(wav, arq, "auto")
-                if pc_fraco.ligado():  # o arquivo do Gemini/Groq/Whisper no processador não diz a origem: a tela diria "placa"
-                    gravar_json(arq, {**ler_json(arq), "origem": SEM_PLACA})
+                feito = ler_json(arq)  # o arquivo do Gemini/Groq/Whisper no processador não diz a origem: a tela diria "placa"
+                if pc_fraco.ligado():
+                    gravar_json(arq, {**feito, "origem": SEM_PLACA})
+                elif "pela internet" in str(feito.get("gpu")):  # o que o Gemini e o Groq deixam escrito no arquivo
+                    gravar_json(arq, {**feito, "origem": INTERNET})
         finally:
             _passo("")
             for f in (*pasta.glob(f"{base}.*"), *pasta.glob(f"{arq.stem}.legenda.*"), wav):

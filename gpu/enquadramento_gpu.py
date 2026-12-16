@@ -4,8 +4,28 @@
 render_gpu.py em 11/12 (teto de linhas); render_gpu.foco_saliente e render_gpu.conter_caixa continuam valendo."""
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn.functional as F
+
+
+def theta_vista(z: float, cx: float, cy: float, rot: float, w: int, h: int) -> list:
+    """As duas linhas do affine_grid da câmera (zoom z, centro cx/cy de -1 a 1, giro em radianos) num vídeo w x h, com o
+    zoom e o centro já limitados para a borda não aparecer. Quem desenha (vista) e quem só precisa dos números usam esta."""
+    z = max(z, 1.0 + abs(rot) * 1.2)
+    lim = 1 - 1 / z
+    cx, cy = max(-lim, min(lim, cx)), max(-lim, min(lim, cy))
+    c, s = math.cos(rot), math.sin(rot)
+    return [[c / z, -s * (h / w) / z, cx], [s * (w / h) / z, c / z, cy]]
+
+
+def theta_foto(mov: str, k: float) -> list:
+    """O mesmo para o movimento simples da foto sem pacote (mov = zoom_in, zoom_out, pan_dir, pan_esq, zoom_cima; k de 0 a 1)."""
+    z = {"zoom_in": 1 + 0.10 * k, "zoom_out": 1.10 - 0.10 * k, "zoom_cima": 1 + 0.10 * k}.get(mov, 1.12)
+    sx = {"pan_dir": -1 + 2 * k, "pan_esq": 1 - 2 * k}.get(mov, 0.0) * (1 - 1 / z)
+    sy = -(1 - 1 / z) * 0.6 * k if mov == "zoom_cima" else 0.0
+    return [[1 / z, 0, sx], [0, 1 / z, sy]]
 
 
 def foco_saliente(src: torch.Tensor) -> tuple[float, float]:

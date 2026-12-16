@@ -144,6 +144,9 @@ def carregar_modelos():
     return ocr, redes, df
 
 
+_LIDAS: dict = {}  # palavras da leitura da imagem inteira, por arquivo: a mesma foto do acervo volta em várias cenas
+
+
 def analisar(arq, ocr, redes, df, rostos: bool = True) -> dict:
     orig = Image.open(arq).convert("RGB")
     esc = LADO / max(orig.size)  # tamanho único: miniaturas pequenas ganham leitura melhor e arquivo grande não estoura o OCR
@@ -154,10 +157,14 @@ def analisar(arq, ocr, redes, df, rostos: bool = True) -> dict:
     tela = Image.new("RGB", (-(-w // 64) * 64, -(-h // 64) * 64), (128, 128, 128))
     tela.paste(img)
     arr = np.asarray(tela)
-    palavras = []
-    for caixa, texto, conf in ocr.readtext(arr):
-        xs, ys = [q[0] for q in caixa], [q[1] for q in caixa]
-        palavras.append((min(xs), min(ys), max(xs), max(ys), texto, float(conf)))
+    st = os.stat(arq)
+    chave = (str(arq), st.st_mtime_ns, st.st_size, LADO)  # o arquivo regravado com outro conteúdo não acerta
+    if chave not in _LIDAS:
+        if len(_LIDAS) > 4000:  # shortcut: esvazia tudo ao passar de 4000 fotos; um LRU só se o acervo crescer muito
+            _LIDAS.clear()
+        _LIDAS[chave] = [(min(q[0] for q in c), min(q[1] for q in c), max(q[0] for q in c), max(q[1] for q in c), t, float(f))
+                         for c, t, f in ocr.readtext(arr)]
+    palavras = _LIDAS[chave]
     classe = classificar_texto(palavras, w, h)
     if classe is None and max(orig.size) >= CANTO_MIN and marca_no_canto([(t, float(c)) for _, t, c in ocr.readtext(np.asarray(cantos(orig)))]):
         classe = "marca"

@@ -729,15 +729,16 @@ def _acervo(consulta: str, cena: dict, pasta, p, rua: str | None = None) -> list
         fontes.append(("mapillary", lambda: _mapillary(rua, cena)))
     cands, vistos = [], set()
     for i, (banco, fonte) in enumerate(fontes):
-        if not bancos._ligada(banco) or bancos.banco_fora((banco, f"acervo{i}")):
+        if not bancos.ligada(banco) or bancos.banco_fora(banco):
             continue
         try:
             for c in fonte():
                 if (c["provedor"], c["id"]) not in vistos and (c.get("miniatura") or c.get("local")) and _vale_para_o_lugar(c, cena):
                     vistos.add((c["provedor"], c["id"]))
                     cands.append(c)
+            bancos.banco_respondeu(banco, i)
         except Exception as e:  # rede ou resposta estranha: o banco fica de fora, o acervo segue com os outros
-            bancos._banco_falhou((banco, f"acervo{i}"), e, p)
+            bancos.banco_falhou(banco, e, p, i)
     julgamento._miniaturas(cands, pasta)
     falhou = sum(not c.get("mini_ok") for c in cands)
     if falhou:  # pendência visível: antes a imagem que não baixava sumia calada e o acervo parecia pequeno

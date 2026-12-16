@@ -4,8 +4,10 @@
 
 O PANDORA nasceu no Windows (PowerShell, registro, msvcrt). Este módulo guarda as respostas
 de fora dele (Linux, no porte) para o que o resto do código pergunta: nomes das placas de
-vídeo, memória livre da placa, abrir pasta no gerenciador e arquivo de fonte. No Windows
-nada daqui roda: util.py chama o que cabe em cada sistema (padrão `if os.name == "nt"`).
+vídeo, memória livre da placa, abrir pasta no gerenciador, arquivo de fonte, a trava entre
+processos e o gravador de vídeo. As funções com _linux no nome só rodam fora do Windows; as
+outras sabem os dois lados (padrão `if os.name == "nt"`). O util.py repassa os nomes daqui.
+
 """
 from __future__ import annotations
 
@@ -151,3 +153,76 @@ def nome_do_processador() -> str | None:
     except OSError:
         pass
     return None
+
+
+PLACAS_LINUX = {  # o que de verdade grava vídeo no Linux (o instalador testa com 3 quadros e grava no config.json):
+    # a AMF do Windows não existe lá (o ffmpeg acha o codificador, mas falta a biblioteca do fabricante); a AMD grava
+    # pelo VAAPI da Mesa, que na arquitetura RX 7000/9000 expõe o codificador de AV1 (h264/hevc hardware não aparecem).
+    # "h264"/"hevc" apontam para o AV1 da placa: é o que ela tem de hardware; o arquivo continua .mp4 (o player lê).
+    # A NVIDIA segue o NVENC, que existe igual no Linux.
+    "amd": {"nome": "AMD (ROCm + VAAPI/AV1)", "h264": "av1_vaapi", "hevc": "av1_vaapi",
+            "pre": ["-vaapi_device", "/dev/dri/renderD128", "-vf", "format=nv12,hwupload"], "args": []},
+    "nvidia": {"nome": "NVIDIA (CUDA + NVENC)", "h264": "h264_nvenc", "hevc": "hevc_nvenc",
+               "pre": [], "args": ["-preset", "p5", "-tune", "hq", "-rc", "vbr"]},
+}
+
+
+def placas_de() -> dict:
+    """O dicionário da placa DESTE sistema: AMF/NVENC no Windows; VAAPI (AV1)/NVENC no Linux (PLACAS_LINUX)."""
+    if os.name != "nt":
+        return PLACAS_LINUX
+    from .util import PLACAS  # a tabela do Windows mora no util: importada aqui dentro para os dois módulos não se cruzarem
+    return PLACAS
+
+
+def codificador_linux(placa: str, codec: str, args_do_perfil, sem_hardware: bool, processador: dict) -> list[str]:
+    """Argumentos de gravação do vídeo no Linux. O VAAPI da AMD pede o dispositivo e o upload ANTES do -c:v: a ordem
+    muda só aqui. `sem_hardware`: o instalador gravou que esta placa não tem caminho de hardware nesta versão (grava
+    pelo processador, com os argumentos de `processador`, que é o pc_fraco.PROCESSADOR)."""
+    if sem_hardware:
+        return ["-c:v", processador[codec], *processador["args"]]
+    pl = PLACAS_LINUX[placa]
+    return [*pl["pre"], "-c:v", pl[codec], *(args_do_perfil or pl["args"])]
+
+
+def trancar(f) -> None:
+    """Trava de um por vez no arquivo aberto `f`, sem esperar: OSError se outro processo já segura. O sistema solta a
+    trava sozinho se o processo morrer (no Windows e no Linux): não existe trava órfã."""
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def destrancar(f) -> None:
+    """Solta a trava posta por trancar()."""
+    if os.name == "nt":
+        import msvcrt
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def abrir_pasta(caminho) -> bool:
+    """Abre no gerenciador de arquivos do sistema (Explorador no Windows, xdg-open fora dele).
+    False se não houver gerenciador: quem chama avisa o que aconteceu (nada calado de erro)."""
+    if os.name == "nt":
+        os.startfile(str(caminho))  # noqa: S606  só abre o Explorador
+        return True
+    return abrir_pasta_linux(caminho)
+
+
+def fonte(nomes: list[str]) -> str:
+    """Arquivo de fonte para desenhar texto (render e satelite): no Windows, a primeira da lista que existir na pasta
+    das fontes do sistema; fora dele, o fontconfig acha uma família equivalente (fonte_linux)."""
+    if os.name != "nt":
+        return fonte_linux(nomes)
+    pasta = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    for n in nomes:
+        if (pasta / n).exists():
+            return str(pasta / n)
+    return str(pasta / "arial.ttf")
+

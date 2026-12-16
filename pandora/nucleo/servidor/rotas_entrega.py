@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from ..util import (PLACAS, TRAVA_GPU, TravaGPU, matar_arvore, codificador, exigir_placa, ffmpeg_exe, gravar_json, info_video,
+from ..util import (PLACAS, TRAVA_GPU, TravaGPU, matar_arvore, codificador, exigir_placa, ffmpeg_exe, gravar_json, info_video, leitura_pela_placa,
                     ler_json, prazo_video)
 from .. import pc_fraco
 
@@ -102,7 +102,7 @@ def _exportar(t, pasta: Path, d: dict):
         with TravaGPU("exportação: codificar na placa"):
             fraco = pc_fraco.ligado()  # modo PC fraco: o chip de vídeo do PC ou o processador, com o quadro na memória comum
             t["mensagem"] = f"Codificando no {pc_fraco.gravador(x['codec'])['nome']}…" if fraco else f"Codificando na placa de vídeo ({PLACAS[exigir_placa()]['nome']})…"
-            cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-hwaccel", "d3d11va", *([] if fraco else ["-hwaccel_output_format", "d3d11"]),
+            cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", *leitura_pela_placa(formato=True),
                    "-i", str(video), *codificador(x["codec"]), "-b:v", taxa, "-maxrate", taxa, "-c:a", "copy",
                    "-movflags", "+faststart", str(origem)]
             t["proc"] = p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

@@ -32,6 +32,10 @@ def baixar_arquivo(url: str, destino) -> None:
                 except (requests.ConnectionError, requests.Timeout, requests.HTTPError, requests.exceptions.ChunkedEncodingError) as e:
                     resp = getattr(e, "response", None)
                     cod = getattr(resp, "status_code", None)
+                    if cod == 404 and espera is not None and (outra := bancos.nasa_proximo(url)):
+                        url = outra  # o item não tem este tamanho da NASA: o seguinte entra na próxima volta
+                        tmp.unlink(missing_ok=True)
+                        continue
                     if espera is None or (isinstance(e, requests.HTTPError) and cod != 429 and (cod or 0) < 500):
                         raise  # 403, 404: repetir não adianta
                     ra = str((getattr(resp, "headers", None) or {}).get("Retry-After") or "")

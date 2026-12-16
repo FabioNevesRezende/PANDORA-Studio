@@ -7,7 +7,7 @@ import { TODOS } from "./servicos.js";
 const hora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 // o que "Validar tudo" testa: igual à tela atual (sem crédito pago, sem pendentes, sem os de login manual)
-export const validaveis = C => TODOS.filter(s => s.testes && !s.pendente && !s.manual && (!s.chave || C[s.chave]) && !(s.id === "local" && !C.local_llm_url)).flatMap(s => s.testes);
+export const validaveis = C => TODOS.filter(s => s.testes && !s.pendente && !s.manual && (!s.chave || C[s.chave] || s.opcional) && !(s.id === "local" && !C.local_llm_url)).flatMap(s => s.testes);
 
 // a chave vai só no corpo do POST; nada daqui guarda nem registra o valor
 export const salvar = d => api("/api/config", d);

@@ -25,11 +25,11 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-# decodificação de vídeo pela placa: d3d11va no Windows; fora dele, nada ainda (o VAAPI do Linux só entra depois de
-# validado na distribuição — a mesma regra de util._hwaccel_args; decodifica no processador, os vídeos da cena são curtos)
-_HWACCEL = ["-hwaccel", "d3d11va"] if os.name == "nt" else []
 from PIL import Image, ImageDraw, ImageFont
-from enquadramento_gpu import conter_caixa, foco_saliente  # noqa: E402,F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+import render_filtros_gpu  # noqa: E402  cena de foto pelos filtros do FFmpeg (só o modo PC fraco)
+from enquadramento_gpu import conter_caixa, foco_saliente, theta_foto, theta_vista  # noqa: E402,F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+from leitura_ffmpeg_gpu import HWACCEL, abrir, avisar, tamanho_video  # noqa: E402  decodificação de vídeo pela placa
+# (d3d11va no Windows; no Linux, nada por enquanto — o VAAPI do Linux só entra depois de validado na distribuição)
 
 
 def _espera_sem_giro() -> None:
@@ -43,17 +43,15 @@ def _espera_sem_giro() -> None:
     if not torch.version.hip:
         return
     os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
-    raiz_torch = os.path.dirname(os.path.dirname(torch.__file__))
-    if os.name == "nt":
-        dll = glob.glob(os.path.join(raiz_torch, "_rocm_sdk_core", "bin", "amdhip64*.dll"))
-    else:  # Linux: a biblioteca do HIP mora junto do torch (torch/lib), com o nome libamdhip64.so
-        dll = glob.glob(os.path.join(os.path.dirname(torch.__file__), "lib", "libamdhip64.so*"))
+    t = os.path.dirname(torch.__file__)  # a biblioteca do HIP: no Windows, no pacote do ROCm; no Linux, junto do torch (torch/lib)
+    dll = glob.glob(os.path.join(os.path.dirname(t), "_rocm_sdk_core", "bin", "amdhip64*.dll") if os.name == "nt" else os.path.join(t, "lib", "libamdhip64.so*"))
+
     if dll:
         (ctypes.WinDLL if os.name == "nt" else ctypes.CDLL)(dll[0]).hipSetDeviceFlags(ctypes.c_uint(4))  # hipDeviceScheduleBlockingSync
 
 
 _espera_sem_giro()
-# modo PC fraco (11/12): o PANDORA manda calcular no processador (PANDORA_DISPOSITIVO), preso a 2 núcleos e 4 threads
+# modo PC fraco (11/12): o PANDORA manda calcular no processador (PANDORA_DISPOSITIVO), limitado pelo pc_fraco.limites (deixa um núcleo livre quando há mais de 2)
 DEV = "cpu" if os.environ.get("PANDORA_DISPOSITIVO") == "cpu" else "cuda" if torch.cuda.is_available() else ""
 if not DEV:
     sys.exit("ERRO_GPU: torch não enxerga a GPU (ROCm/CUDA). Parado: este passo só roda na placa de vídeo.")
@@ -348,10 +346,7 @@ def carregar_obra(caminho: str) -> torch.Tensor:
 
 
 def quadro_foto(src: torch.Tensor, mov: str, k: float) -> torch.Tensor:
-    z = {"zoom_in": 1 + 0.10 * k, "zoom_out": 1.10 - 0.10 * k, "zoom_cima": 1 + 0.10 * k}.get(mov, 1.12)
-    sx = {"pan_dir": -1 + 2 * k, "pan_esq": 1 - 2 * k}.get(mov, 0.0) * (1 - 1 / z)
-    sy = -(1 - 1 / z) * 0.6 * k if mov == "zoom_cima" else 0.0
-    theta = torch.tensor([[1 / z, 0, sx], [0, 1 / z, sy]], device=DEV, dtype=torch.float32)[None]
+    theta = torch.tensor([theta_foto(mov, k)], device=DEV, dtype=torch.float32)
     grade = F.affine_grid(theta, (1, 3, H, W), align_corners=False)
     return F.grid_sample(src[None], grade, mode="bilinear", padding_mode="border", align_corners=False)[0]
 
@@ -374,13 +369,11 @@ def conter(rgb: torch.Tensor) -> torch.Tensor:
 
 def quadros_video(ffmpeg: str, caminho: str, n: int, inicio: float = 0.3, inteiro: bool = False, caixa=None):
     """Decodifica na GPU (d3d11va) e entrega NV12 cru; conversão e escala na GPU."""
-    info = subprocess.run([ffmpeg, "-hide_banner", "-i", caminho], capture_output=True).stderr.decode("utf-8", "replace")
-    m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info)
-    w, h = (int(m.group(1)), int(m.group(2))) if m else (W, H)
-    w, h = w - w % 2, h - h % 2
-    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-stream_loop", "-1",
-                          "-ss", f"{inicio:.3f}", "-i", caminho, "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n),
-                          "-pix_fmt", "nv12", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    w, h = tamanho_video(ffmpeg, caminho) or (W - W % 2, H - H % 2)
+    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", *HWACCEL, "-stream_loop", "-1",
+                      "-ss", f"{inicio:.3f}", "-i", caminho, "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n),
+                      "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
+
     tam = w * h * 3 // 2
     ultimo = None
     for _ in range(n):
@@ -398,19 +391,19 @@ def quadros_video(ffmpeg: str, caminho: str, n: int, inicio: float = 0.3, inteir
             x0, y0 = min(x0, nw - W), min(y0, nh - H)
             ultimo = rgb[:, y0:y0 + H, x0:x0 + W]
         if ultimo is None:
-            raise RuntimeError("vídeo sem quadros decodificáveis")
+            p.wait()
+            raise RuntimeError(f"vídeo sem quadros decodificáveis: {avisar(erros, caminho) or 'o FFmpeg não disse o motivo'}")
         yield ultimo
     p.stdout.close()
     p.wait()
+    avisar(erros, caminho)
 
 
 def caixa_saida_video(ffmpeg: str, caminho: str, caixa) -> list | None:
     """A caixa das cabeças (0 a 1 no vídeo original) no quadro de saída, com o mesmo corte de quadros_video."""
-    info = subprocess.run([ffmpeg, "-hide_banner", "-i", caminho], capture_output=True).stderr.decode("utf-8", "replace")
-    m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info)
-    if not m:
+    if not (tamanho := tamanho_video(ffmpeg, caminho)):
         return None
-    w, h = int(m.group(1)) - int(m.group(1)) % 2, int(m.group(2)) - int(m.group(2)) % 2
+    w, h = tamanho
     esc = max(W / w, H / h)
     nw, nh = math.ceil(w * esc), math.ceil(h * esc)
     x0, y0, _, _ = corte(nw, nh, caixa)
@@ -419,12 +412,10 @@ def caixa_saida_video(ffmpeg: str, caminho: str, caixa) -> list | None:
 
 def quadros_segmento(ffmpeg: str, caminho: str, ini: float, n: int):
     """Trecho de um vídeo a partir de `ini` (avatar), decodificado na GPU, no tamanho original; repete o último quadro se acabar."""
-    info = subprocess.run([ffmpeg, "-hide_banner", "-i", caminho], capture_output=True).stderr.decode("utf-8", "replace")
-    m = re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info)
-    w, h = (int(m.group(1)) - int(m.group(1)) % 2, int(m.group(2)) - int(m.group(2)) % 2)
-    p = subprocess.Popen([ffmpeg, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-ss", f"{ini:.3f}", "-i", caminho,
-                          "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n), "-pix_fmt", "nv12", "-f", "rawvideo", "-"],
-                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    w, h = tamanho_video(ffmpeg, caminho)
+    p, erros = abrir([ffmpeg, "-hide_banner", "-loglevel", "error", *HWACCEL, "-ss", f"{ini:.3f}", "-i", caminho,
+                      "-vf", f"crop={w}:{h}:0:0", "-r", str(FPS), "-frames:v", str(n), "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
+
     ultimo = None
     for _ in range(n):
         buf = p.stdout.read(w * h * 3 // 2)
@@ -433,6 +424,7 @@ def quadros_segmento(ffmpeg: str, caminho: str, ini: float, n: int):
         yield ultimo
     p.stdout.close()
     p.wait()
+    avisar(erros, caminho)
 
 
 class Avatar:
@@ -864,10 +856,10 @@ def _quadros_empilhados(arq: str):
     """rgba.mp4 do motor HTML (cor já multiplicada pelo alfa, sobre preto, em cima; alfa em cinza embaixo), decodificado
     na GPU (d3d11va) → quadros RGBA comuns (3+1, 0..1), os mesmos que o PNG daria."""
     import os
-    info = subprocess.run([FFMPEG, "-hide_banner", "-i", arq], capture_output=True).stderr.decode("utf-8", "replace")
-    w, h2 = (int(x) for x in re.search(r"Video: .*?(\d{3,5})x(\d{3,5})", info).groups())
-    p = subprocess.Popen([FFMPEG, "-hide_banner", "-loglevel", "error", *_HWACCEL, "-i", arq,
-                          "-pix_fmt", "nv12", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    w, h2 = tamanho_video(FFMPEG, arq)
+    p, erros = abrir([FFMPEG, "-hide_banner", "-loglevel", "error", *HWACCEL, "-i", arq,
+                      "-pix_fmt", "nv12", "-f", "rawvideo", "-"])
+
     tam, h = w * h2 * 3 // 2, h2 // 2
     try:
         while len(buf := p.stdout.read(tam)) == tam:
@@ -877,6 +869,7 @@ def _quadros_empilhados(arq: str):
     finally:
         p.kill()
         p.wait()
+        avisar(erros, arq)
 
 
 def _quadro_empilhado(pasta: str, k: int) -> torch.Tensor:
@@ -982,11 +975,7 @@ def por_cima(fr: torch.Tensor, rgba: torch.Tensor) -> torch.Tensor:
 
 def vista(src: torch.Tensor, z: float, cx: float, cy: float, rot: float = 0.0, borda: str = "border") -> torch.Tensor:
     """Recorte W×H da imagem: zoom z, centro (cx, cy) em -1..1 e giro em radianos, sem mostrar a borda."""
-    z = max(z, 1.0 + abs(rot) * 1.2)
-    lim = 1 - 1 / z
-    cx, cy = max(-lim, min(lim, cx)), max(-lim, min(lim, cy))
-    c, s = math.cos(rot), math.sin(rot)
-    theta = torch.tensor([[c / z, -s * (H / W) / z, cx], [s * (W / H) / z, c / z, cy]], device=DEV, dtype=torch.float32)[None]
+    theta = torch.tensor([theta_vista(z, cx, cy, rot, W, H)], device=DEV, dtype=torch.float32)
     grade = F.affine_grid(theta, (1, 3, H, W), align_corners=False)
     return F.grid_sample(src[None], grade, mode="bilinear", padding_mode=borda, align_corners=False)[0]
 
@@ -1271,9 +1260,14 @@ class Coreografia:
         cabe = W * (0.36 if W >= H else 0.84)
         self.escala_txt = min(1.0, cabe / max([m.shape[2] for m in self.linhas] or [1]))
 
+    def cheia(self, q: int) -> float | None:
+        """O zoom da câmera se o quadro q já está na tela cheia (só a câmera chegando devagar); senão None."""
+        s, x, y, giro, opac, masc, mold, txt, zoom, fx = self.co["quadros"][min(q, len(self.co["quadros"]) - 1)]
+        return zoom if s >= 0.999 and abs(x) < 1e-4 and abs(y) < 1e-4 and abs(giro) < 1e-3 and masc >= 0.999 and opac >= 0.999 else None
+
     def quadro(self, q: int) -> torch.Tensor:
         s, x, y, giro, opac, masc, mold, txt, zoom, fx = self.co["quadros"][min(q, len(self.co["quadros"]) - 1)]
-        if s >= 0.999 and abs(x) < 1e-4 and abs(y) < 1e-4 and abs(giro) < 1e-3 and masc >= 0.999 and opac >= 0.999:
+        if self.cheia(q) is not None:
             return vista(self.src, zoom, 0.0, 0.0)  # já na tela cheia: só a câmera chegando devagar
         fundo = self.fundo
         if self.anterior is not None:  # a cena anterior sai empurrada para a esquerda
@@ -1369,11 +1363,14 @@ class Edicao:
             cx, cy, rot = cx + self.tremor * 0.004 * r[0], cy + self.tremor * 0.004 * r[1], rot + self.tremor * 0.003 * r[2]
         return z, cx, cy, rot, vel
 
+    def pose(self, n_cena: int, q: int, n: int, foco: tuple, foto: bool = True, caixa=None) -> tuple:
+        """(z, cx, cy, rot, vel) da câmera no quadro q, já com a caixa das cabeças inteira no quadro."""
+        z, cx, cy, rot, vel = self.camera(n_cena, q, n, foco, foto)
+        return (*conter_caixa(z, cx, cy, caixa), rot, vel) if caixa else (z, cx, cy, rot, vel)
+
     def quadro(self, src: torch.Tensor, n_cena: int, q: int, n: int, foco: tuple, foto: bool = True, cartao: bool = True,
                caixa=None) -> torch.Tensor:
-        z, cx, cy, rot, vel = self.camera(n_cena, q, n, foco, foto)
-        if caixa:
-            z, cx, cy = conter_caixa(z, cx, cy, caixa)
+        z, cx, cy, rot, vel = self.pose(n_cena, q, n, foco, foto, caixa)
         if abs(vel) > 0.01:  # borrão de movimento: média de 6 posições ao longo do caminho
             fr = sum(vista(src, z, cx + vel * (j / 5 - 0.5), cy, rot) for j in range(6)) / 6
         else:
@@ -1616,7 +1613,7 @@ def main():
     eds = {s: Edicao(e, acab.get("movimento", True)) for s, e in (job.get("edicoes") or {}).items() if e}  # vários estilos: um por bloco
 
     for c in job["cenas"]:
-        enc = base = None
+        enc = base = plano = None
         try:
             t_cena, n, f0 = time.time(), c["quadros"], c["f0"]
             ed, leg = eds.get(c.get("estilo")) or ed0, legs.get(c.get("estilo")) or leg0
@@ -1652,7 +1649,9 @@ def main():
                     sob, cache = c.get("sobre") or [], {}
                     cx_v = c.get("caixa") if not c.get("html") else None
                     cx_q = None  # a caixa no quadro de saída (calculada no primeiro quadro)
-                    for q, rgb in enumerate(quadros_video(job["ffmpeg"], c["arquivo"], n, c.get("inicio", 0.3), bool(c.get("html")), cx_v)):
+                    plano = render_filtros_gpu.planejar_video(sys.modules[__name__], job, c, ed, grade, leg, base, enc, ff, av is not None)
+                    feitos = plano.gravar(None, fechar, lambda fr, q, cx: sobrepor(fr, sob, q, cache, job["paleta"], fontes, job.get("motion_visual"), cx)) if plano else 0
+                    for q, rgb in (enumerate(quadros_video(job["ffmpeg"], c["arquivo"], n - feitos, c.get("inicio", 0.3) + feitos / FPS, bool(c.get("html")), cx_v), feitos) if feitos < n else ()):
                         if cx_v and cx_q is None:
                             cx_q = caixa_saida_video(job["ffmpeg"], c["arquivo"], cx_v)
                         if c.get("html"):  # cena de motion inteira: já vem no estilo
@@ -1679,12 +1678,13 @@ def main():
                     sob, cache = c.get("sobre") or [], {}
                     coreo = None
                     if c.get("coreografia") and not cam and not (ed and ed.cartao and c.get("no_cartao", True)):  # estilo que já faz a foto de cartão fica como é
-                        import os
                         ant = c.get("anterior_fim") if c["coreografia"].get("fundo") == "anterior" else None
                         ant = torch.from_numpy(np.load(ant)).to(DEV).float() / 255 if ant and os.path.exists(ant) else None
                         coreo = Coreografia(c["coreografia"], src, job["paleta"], fontes, ant)
                     fig = Figura(c["figura"], src, c["n"]) if cam and c.get("figura") else None
-                    for q in range(n):
+                    plano, src = render_filtros_gpu.planejar(sys.modules[__name__], job, c, ed, grade, leg, base, enc, src, coreo, foco, cx_q, mov, ff, av is not None)
+
+                    def foto(q: int) -> torch.Tensor:
                         if cam:
                             cq = cam[min(q, len(cam) - 1)]
                             fr = vista(src, *cq)
@@ -1702,11 +1702,14 @@ def main():
                         else:
                             k = q / max(1, n - 1) if acab.get("movimento", True) else 0.5  # F11: movimento nas imagens desligado = foto parada
                             fr = grade(quadro_foto(src, mov, k))
-                        fechar(sobrepor(fr, sob, q, cache, job["paleta"], fontes, job.get("motion_visual"), cx_q), q)
+                        return sobrepor(fr, sob, q, cache, job["paleta"], fontes, job.get("motion_visual"), cx_q)
+                    feitos = plano.gravar(foto, fechar) if plano else 0  # os quadros que o FFmpeg já entregou saem pelo plano
+                    for q in range(feitos, n):
+                        fechar(foto(q), q)
             enc.fechar()
             if base:
                 base.fechar()
-            print(json.dumps({"ok": c["n"], "quadros": n, "fps": round(n / max(0.01, time.time() - t_cena), 2)}), flush=True)
+            print(json.dumps({"ok": c["n"], "quadros": n, "filtros": plano.usados if plano else 0, "fps": round(n / max(0.01, time.time() - t_cena), 2)}), flush=True)
         except Exception as e:  # auditoria 11/12: a cena com defeito sai limpa (FFmpeg e arquivo pela metade) e o lote segue
             for cod in (enc, base):
                 if cod:
@@ -1722,12 +1725,9 @@ def main():
                       "gpu": torch.cuda.get_device_name(0) if DEV == "cuda" else "processador"}), flush=True)
 
 
-
 def _encerrar(codigo: int = 0):
     """Fecha o processo sem passar pela finalização do driver ROCm (que às vezes pendura no Windows)."""
     import ctypes
-    import os
-    import sys
     print('{"fim_worker": %d}' % codigo, flush=True)  # o rodar_gpu encerra de fora se a saída do ROCm pendurar
     sys.stdout.flush()
     sys.stderr.flush()

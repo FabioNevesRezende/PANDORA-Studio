@@ -45,7 +45,7 @@ export async function carregarVozes() {
   };
 }
 export const carregarEleven = () => api("/api/voz/elevenlabs/vozes");
-export const carregarEpidemic = () => api("/api/voz/epidemic/vozes");
+export const carregarEpidemic = (id) => api("/api/voz/epidemic/vozes?projeto=" + encodeURIComponent(id));
 export const carregarGoogle = () => api("/api/voz/google/vozes");
 export const carregarGemini = () => api("/api/voz/gemini/vozes");
 // vozes da conta (ElevenLabs, Epidemic) ou do serviço (Google, Gemini): o projeto guarda {id, nome}

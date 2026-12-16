@@ -104,7 +104,7 @@ Cada etapa guarda uma "impressão digital" (hash) da sua entrada em `projeto.jso
 | Motor HTML | `motor_html/`, `pandora/nucleo/motion/motor_html.py` | Desenha as cenas de motion num navegador sem janela | Cenas e estilo escolhido | `render/html/` (um vídeo por cena) |
 | Mídia | `pandora/nucleo/midia/etapa.py` | Procura ou gera a imagem ou o vídeo de cada cena e confere | `direcao/cenas.json` | `midia/midia.json` |
 | Legenda | `pandora/nucleo/producao/legenda.py` | Cria a legenda a partir dos tempos reais | `tempos/tempos.json` | `legenda/legenda.srt` |
-| Render na placa | `gpu/render_gpu.py`, `pandora/nucleo/producao/render.py` | Compõe cada cena na placa de vídeo e codifica nela mesma (AMF na AMD, NVENC na NVIDIA) | Cenas, mídia, legenda | `render/render.json` |
+| Render na placa | `gpu/render_gpu.py`, `pandora/nucleo/producao/render.py` | Compõe cada cena na placa de vídeo e codifica nela mesma (AMF na AMD, NVENC na NVIDIA). No modo PC fraco roda no processador e a cena de foto é montada pelos filtros do FFmpeg (`gpu/filtros_cena.py`, `gpu/render_filtros_gpu.py`) | Cenas, mídia, legenda | `render/render.json` |
 | Montagem | `pandora/nucleo/producao/montagem.py` | Junta cenas, narração, música e legenda | Render e narração | `saida/video_final.mp4` |
 | Miniatura e entrega | `pandora/nucleo/producao/miniatura.py`, `pandora/nucleo/producao/entrega_canal.py` | Cria as capas e prepara a entrega | Roteiro e vídeo final | `miniatura/` e relatório de conferência |
 | Oráculo | `oraculo/`, `ABRIR_ORACULO.bat` | Gestão do canal: canais, conteúdos, agenda, notas e logins, guardados no computador | O que a pessoa cadastra | Dados do canal para consulta |

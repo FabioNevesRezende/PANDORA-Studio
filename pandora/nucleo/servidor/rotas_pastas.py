@@ -183,7 +183,20 @@ def fechar(pasta: Path) -> dict:
 
 
 DIAS_PARA_FECHAR = 3  # vídeo pronto há 3 dias sem o OK da pessoa fecha sozinho
-INICIO_CRONOMETRO = 1795057200.0  # 19/11/2026 00:00 (Brasília): os vídeos que já estavam prontos contam 3 dias a partir daqui
+INICIO_CRONOMETRO = 1797303600.0  # 15/12/2026 00:00 (Brasília): a 1.0.11 tinha dito que nada mais fechava sozinho; nenhuma contagem começa antes daqui
+
+
+def _inicio_da_contagem(agora: float) -> float:
+    """Quem atualiza tarde não perde tudo ao abrir: a contagem de projeto pronto de antes começa na primeira volta desta
+    versão (gravada uma vez em cache/), nunca antes de INICIO_CRONOMETRO."""
+    arq = RAIZ / "cache" / "fechamento_inicio.txt"
+    try:
+        marca = float(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        marca = agora
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(str(agora), encoding="utf-8")
+    return max(INICIO_CRONOMETRO, marca)
 
 
 def _apagar_dir(sub: Path) -> None:
@@ -256,19 +269,34 @@ def limpar_render(pasta: Path) -> dict:
     return {"ok": True, "liberado_gb": limpar_pesadas(pasta)}
 
 
+def _em_uso(arq: Path, m: dict, video: Path, agora: float, inicio: float) -> bool:
+    """Ainda não é para fechar: uma nova tentativa falhou (o Retomar precisa da voz, da mídia e dos blocos), ou mexeram
+    no projeto há menos de DIAS_PARA_FECHAR dias (vídeo novo, mídia trocada, linha do tempo editada, etapa refeita).
+    Etapa que ficou "rodando" de uma produção morta não segura para sempre: vale a data em que ela gravou o projeto."""
+    if any((e or {}).get("status") == "falhou" for e in (m.get("etapas") or {}).values()):
+        return True
+    # o aviso do fechamento que falhou regrava o projeto.json: ele não pode adiar a nova tentativa da próxima hora
+    tentou = any(a.get("codigo") == "FECHAMENTO_FALHOU" for a in m.get("avisos") or [])
+    pasta = arq.parent
+    mexidos = [a for a in (video, pasta / "midia" / "midia.json", pasta / "linha_do_tempo.json", *(() if tentou else (arq,))) if a.exists()]
+    return agora - max(inicio, *(a.stat().st_mtime for a in mexidos)) < DIAS_PARA_FECHAR * 86400
+
+
 def fechar_vencidos(agora: float | None = None) -> list[str]:
-    """Fecha sozinho ("Aprovado e fechar") o projeto com vídeo final há DIAS_PARA_FECHAR dias sem o OK. Projeto sem
-    vídeo final (travado no meio) nunca entra: fica guardado até alguém retomar ou excluir."""
+    """Fecha sozinho ("Aprovado e fechar") o projeto com vídeo final parado há DIAS_PARA_FECHAR dias sem o OK. Projeto
+    sem vídeo final ou com etapa que falhou nunca entra (fica guardado até alguém retomar, fechar ou excluir), e mexer
+    no projeto recomeça o prazo."""
     from ..config import cortes
     from .web import _pid_vivo, video_final
     if "fechar_em_3_dias" in cortes().get("fora", ()):  # versão gratuita: nenhum projeto fecha sozinho
         return []
     agora = agora or time.time()
+    inicio = _inicio_da_contagem(agora)
     fechados = []
     for arq, m in list(_projetos()):
         pasta = arq.parent
         v = video_final(pasta)
-        if m.get("fechado") or not v or _pid_vivo(pasta) or agora - max(v.stat().st_mtime, INICIO_CRONOMETRO) < DIAS_PARA_FECHAR * 86400:
+        if m.get("fechado") or m.get("arquivado") or not v or _pid_vivo(pasta) or _em_uso(arq, m, v, agora, inicio):
             continue
         try:
             fechar(pasta)

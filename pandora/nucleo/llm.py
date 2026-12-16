@@ -81,7 +81,7 @@ def _codex_exe() -> str:
     """O codex.exe de verdade (o codex.cmd do npm passa pelo cmd.exe, que estraga acentos nos caminhos)."""
     c = cfg().get("codex_exe")
     if not c:
-        w = shutil.which("codex")  # npm noutra pasta (nvm, prefixo trocado; o Node do instalador grava em runtime/node)
+        w = ia_aplicativos.which_atualizado("codex")  # npm noutra pasta (nvm, prefixo trocado; o Node do instalador grava em runtime/node)
         pastas = [Path(os.environ.get("APPDATA", "")) / "npm"] + [b / "runtime" / "node" for b in (RAIZ, PROGRAMA)] + ([Path(w).parent] if w else [])
         npm = next((str(x) for p in pastas for x in (p / "node_modules" / "@openai" / "codex").glob(
             "node_modules/@openai/codex-win32-*/vendor/*/bin/codex.exe")), None)
@@ -198,11 +198,16 @@ def _perguntar_api(prov: str, nome: str, prompt: str, schema: dict, sistema: str
     msgs = ([{"role": "system", "content": sistema}] if sistema else []) + [{"role": "user", "content":
             prompt + "\n\nResponda SOMENTE com um objeto JSON válido que siga este esquema (sem texto fora do JSON):\n"
             + json.dumps(schema, ensure_ascii=False)}]
-    r = requests.post(base.rstrip("/") + "/chat/completions", timeout=timeout,
-                      headers={"Authorization": f"Bearer {chave}"} if chave else {},
-                      json={"model": nome, "messages": msgs, "response_format": {"type": "json_object"}})
+    try:
+        r = requests.post(base.rstrip("/") + "/chat/completions", timeout=timeout,
+                          headers={"Authorization": f"Bearer {chave}"} if chave else {},
+                          json={"model": nome, "messages": msgs, "response_format": {"type": "json_object"}})
+    except requests.exceptions.Timeout:
+        raise ErroTempo(f"{prov} não respondeu em {timeout} s")
     if not r.ok:
-        raise (ErroCota if r.status_code == 429 or PADRAO_COTA.search(r.text[:300]) else ErroLLM)(f"{prov} recusou (HTTP {r.status_code}): {r.text[:200]}")
+        cota = r.status_code == 429 or PADRAO_COTA.search(r.text[:300])
+        tipo = ErroCota if cota else ErroAusente if r.status_code in (401, 403) else requests.HTTPError if r.status_code >= 500 else ErroLLM  # 5xx: o laco repete
+        raise tipo(f"{prov} recusou (HTTP {r.status_code}): {r.text[:200]}")
     j = r.json()
     dados = _extrair_json(j["choices"][0]["message"]["content"])
     falta = [k for k in schema.get("required", []) if k not in dados]

@@ -14,7 +14,7 @@ import re
 import time
 from pathlib import Path
 
-from ..util import FPS, PROGRAMA, RAIZ, codificador, ffmpeg_exe, gravar_json, ler_json, log, sha
+from ..util import FPS, PROGRAMA, RAIZ, codificador, ffmpeg_curto, ffmpeg_exe, gravar_json, ler_json, log, sha
 
 PASTA = RAIZ / "motion_pacotes"
 VITRINE = PROGRAMA / "motion_pacotes" / "_vitrine"  # prévias leves que vêm com o programa (pasta "_": não é estilo)
@@ -273,7 +273,6 @@ def avaliar_ocr(lidos: dict, roteiro: list[str], t: float) -> tuple[list[dict], 
 
 def _quadros_ocr(video: Path, dur: float, pasta: Path) -> list[tuple[float, Path]]:
     """3 quadros em tamanho original (decodificação na GPU, um só ffmpeg por vídeo; o corte do JPG é leve)."""
-    import subprocess
     ts = [round(dur * f, 2) for f in OCR_FRACOES]
     arqs = [pasta / f"{video.stem}_{k}.jpg" for k in range(len(ts))]
     cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y"]
@@ -281,7 +280,7 @@ def _quadros_ocr(video: Path, dur: float, pasta: Path) -> list[tuple[float, Path
         cmd += ["-hwaccel", "d3d11va", "-ss", f"{t:.2f}", "-i", str(video)]
     for k, a in enumerate(arqs):
         cmd += ["-map", f"{k}:v:0", "-frames:v", "1", "-q:v", "2", str(a)]
-    subprocess.run(cmd, capture_output=True, timeout=120)
+    ffmpeg_curto(cmd, prazo=120)  # herda o plano B sem a decodificação da placa
     return [(t, a) for t, a in zip(ts, arqs) if a.exists()]
 
 

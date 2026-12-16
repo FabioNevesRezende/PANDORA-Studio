@@ -44,6 +44,15 @@ def _ram_curta() -> bool:
     return ram_curta(WHISPER_RAM_GB)
 
 
+def _vram_curta(modelo: str) -> bool:
+    """A placa não tem livre o que o modelo pede: o trabalhador cairia para o Whisper pequeno ou para o processador
+    (gpu/whisper_gpu.py, onde_rodar) quando bastava soltar a voz parada. Sem medida, não solta."""
+    from ..perfil_maquina import piso_de_memoria
+    from ..util import vram_livre_mb
+    livre = vram_livre_mb()
+    return livre is not None and livre * 2**20 < piso_de_memoria(modelo)
+
+
 def _soltar_voz() -> bool:
     """Nota (b) de um testador (GTX 1050 Ti, 4 GB): logo depois da voz, o motor OmniVoice ainda segura a placa (modelo e o
     Whisper da revisão) e o Whisper dos tempos caía com 0xC0000005. Solta o motor parado; devolve se soltou."""
@@ -59,16 +68,18 @@ def _soltar_voz() -> bool:
 
 
 def reconhecer(audio_path, destino, idioma: str = "pt", janela: float | None = None) -> list[dict]:
-    """Whisper na GPU AMD (PyTorch ROCm). No modo PC fraco: o Gemini e o Groq (chaves grátis), um depois do outro; sem as
-    chaves, se os dois falharem ou na segunda escuta (janela curta, coisa do Whisper local), o Whisper pequeno no
-    processador, preso a 2 núcleos."""
+    """Whisper na GPU AMD (PyTorch ROCm). No modo PC fraco (ou com "Legenda pela internet" ligada): o Gemini e o Groq
+    (chaves grátis), um depois do outro; sem as chaves, se os dois falharem ou na segunda escuta (janela curta, coisa do
+    Whisper local), o Whisper: pequeno no processador do modo (deixa um núcleo livre quando há mais de 2), o de sempre na GPU fora dele."""
     from .. import pc_fraco
     from . import gemini, groq
+    from .narracao import com_nova_tentativa
     fraco = pc_fraco.ligado()
-    for nome, servico in ((("Gemini", gemini), ("Groq", groq)) if fraco and not janela else ()):
+    nuvem = fraco or bool(cfg().get("tempos_na_nuvem"))  # fora do modo só com o liga: o áudio sai do PC
+    for nome, servico in ((("Gemini", gemini), ("Groq", groq)) if nuvem and not janela else ()):
         if servico.chave():
             try:
-                palavras = servico.transcrever(audio_path, destino, idioma)
+                palavras = com_nova_tentativa(servico.transcrever, audio_path, destino, idioma)
             except Exception as e:  # noqa: BLE001  rede, cota ou chave: segue para a próxima transcrição
                 log(f"  {nome}: {str(e)[:200]}; tentando a próxima transcrição")
                 continue
@@ -76,11 +87,11 @@ def reconhecer(audio_path, destino, idioma: str = "pt", janela: float | None = N
                 return palavras
             log(f"  {nome}: não devolveu nenhuma palavra; tentando a próxima transcrição")
     modelo = pc_fraco.WHISPER if fraco else cfg()["whisper_modelo"]
-    log(f"  Whisper '{modelo}' " + ("no processador, modo PC fraco (2 núcleos; uns minutos)" if fraco else "na GPU")
-        + " (primeira vez baixa o modelo)")
+    log(f"  Whisper '{modelo}' " + ("no processador, modo PC fraco (deixa um núcleo livre quando há mais de 2; uns minutos)" if fraco else "na GPU")
+        + " (o modelo vem do instalador; se faltar, baixa agora)")
     idioma = idioma if idioma and idioma != "auto" else "auto"  # voz_cfg aceita "auto"; o Whisper detecta sozinho
     args = ("whisper_gpu.py", audio_path, destino, modelo, idioma, *([str(janela)] if janela else []))
-    if _placa_pequena() or _ram_curta():
+    if _placa_pequena() or _ram_curta() or (not fraco and _vram_curta(modelo)):
         _soltar_voz()
     try:
         rodar_gpu(*args)
@@ -346,6 +357,11 @@ def etapa_tempos(p) -> str:
         return _gravar_tempos(p, crescentes(dentro_do_audio(estimar_pelas_pausas(texto, p.caminho("audio", "narracao.wav"),
                                                                                   float(voz["duracao"])), float(voz["duracao"]))),
                               voz, idioma)
+    from ..pc_fraco import ligado
+    feito = ler_json(p.caminho("tempos", "whisper.json"), {}) or {}
+    if not ligado() and (feito.get("gpu") == "processador" or feito.get("rebaixado")):  # o trabalhador trocou o modelo ou caiu para o processador
+        p.aviso("LEGENDA_NO_PROCESSADOR", "A memória da placa de vídeo não deu para o Whisper: os tempos da legenda foram feitos com o modelo pequeno "
+                "e, se preciso, no processador (mais devagar e um pouco menos preciso).")
     if p.entrada.get("alinhamento") == "transcricao":  # áudio pronto que não lê o roteiro: vale o que foi falado
         pal = [{"t": w["t"], "ini": w["ini"], "fim": w["fim"], "origem": "reconhecida"} for w in rec]
         if not pal:

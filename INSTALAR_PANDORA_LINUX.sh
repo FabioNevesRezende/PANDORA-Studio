@@ -2,7 +2,7 @@
 # Instala a PANDORA neste computador (Linux). Espelho do INSTALAR_PANDORA.bat de Windows.
 # Baixa uns 10 GB das fontes oficiais; pode levar de 10 min a 1 h. Se a internet cair, rode de novo: ele continua de onde parou.
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-bash instalador/instalar_linux.sh "$@"
+bash instalador_linux/instalar_linux.sh "$@"
 CODIGO=$?
 echo ""
 if [ "$CODIGO" = 0 ]; then

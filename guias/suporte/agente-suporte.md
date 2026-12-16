@@ -160,7 +160,7 @@ escreva com palavras simples e no formato da seção 2.
 - **A pessoa diz:** "o vídeo não sai", "não grava", "está muito lento", "aparece Modo PC fraco", "tenho placa AMD antiga / Intel / placa de 2 GB".
 - **Causa:** o vídeo é feito na **placa de vídeo** do computador (a peça que desenha as imagens). O PANDORA pede uma
   AMD Radeon RX 7000 ou 9000, ou uma NVIDIA GeForce GTX 1050 Ti com 4 GB ou melhor. Em outra placa, o instalador liga o
-  **modo PC fraco**: o vídeo é montado no processador, sempre preso a 2 núcleos para o PC não travar, e por isso sai bem
+  **modo PC fraco**: o vídeo é montado no processador, sempre limitado, deixando um núcleo livre quando há mais de 2 para o PC não travar, e por isso sai bem
   mais devagar (um vídeo de 10 minutos leva de 1 a 3 horas).
 - **Conferir nos FATOS:** a linha **Placa compatível**. Se diz **não**, vem o motivo logo depois (placa AMD mais antiga, placa
   com menos de 4 GB, driver da NVIDIA velho, ou nenhuma placa AMD/NVIDIA). Na mesma linha, "modo PC fraco ligado" diz onde o
@@ -175,7 +175,7 @@ escreva com palavras simples e no formato da seção 2.
   4. Instalação de antes do modo (a tela diz "Placa fora do mínimo · só o estúdio"): rodar o instalador de novo, que ele liga o modo.
   5. Se um dia ela trocar a placa, é só rodar o instalador de novo: ele instala o que faltou.
 - **Deu certo quando:** ela entendeu por que o vídeo demora nesta placa e sabe narrar sem a voz local.
-- **Nunca:** prometa que vai ficar rápido, sugira tirar o limite de 2 núcleos ou "forçar" a placa.
+- **Nunca:** prometa que vai ficar rápido, sugira tirar o limite de núcleos ou "forçar" a placa.
 
 ### 5.1 Falta conectar uma IA de texto
 
@@ -268,7 +268,7 @@ Caso real: um usuário com placa NVIDIA achou que a placa não trabalhava.
   4. Olhe esses dois gráficos **durante a Voz e o Render**. É nessas etapas que a placa trabalha.
 - **Deu certo quando:** o gráfico Cuda (ou Compute_0) sobe na Voz e o Video Encode sobe no Render.
 - Em placa AMD os nomes dos gráficos podem ser outros: diga "procure um gráfico de computação e um de codificação de vídeo" e **não garanta** o nome. **(a conferir)**
-- Numa placa compatível o PANDORA **não** joga o trabalho pesado no processador; no modo PC fraco o processador alto é o esperado (a montagem roda nele, em 2 núcleos). Com placa compatível e o processador alto, o motivo é outro: por exemplo a captura dos quadros dos estilos (feita por um navegador sem janela) ou o desenho do mapa da Cidade.
+- Numa placa compatível o PANDORA **não** joga o trabalho pesado no processador; no modo PC fraco o processador alto é o esperado (a montagem roda nele, deixando um núcleo livre quando há mais de 2). Com placa compatível e o processador alto, o motivo é outro: por exemplo a captura dos quadros dos estilos (feita por um navegador sem janela) ou o desenho do mapa da Cidade.
 
 ### 5.8 Falta de memória da placa de vídeo (VRAM)
 

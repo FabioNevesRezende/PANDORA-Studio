@@ -4,13 +4,13 @@ transformers==4.57.3
 tokenizers==0.22.2
 accelerate==1.15.0
 huggingface_hub==0.36.2
-hf_xet  # download mais rápido dos modelos do Hugging Face
+hf_xet==1.6.0  # download mais rápido dos modelos do Hugging Face
 safetensors==0.8.0
 sentencepiece==0.2.2
 protobuf==7.36.2
 easyocr==1.7.2
 opencv-python==5.0.0.93
-scikit-image
-scipy
-pillow
+scikit-image==0.26.0
+scipy==1.17.1
+pillow==12.3.0
 # facenet-pytorch==2.6.0 vai à parte com --no-deps (ele pede um torch antigo; o código só usa as redes do MTCNN)

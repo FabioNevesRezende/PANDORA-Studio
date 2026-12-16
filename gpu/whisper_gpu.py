@@ -4,9 +4,10 @@
 
 Uso: python whisper_gpu.py <narracao.wav> <saida.json> <modelo hf>
 Roda no Python com torch ROCm (config: python_gpu). Aborta se a GPU não estiver
-disponível; só o modo PC fraco manda o processador (o Whisper pequeno, 4 threads).
+disponível; o processador só no modo PC fraco ou, com aviso, se a memória da placa não couber (o Whisper pequeno).
 """
 import json
+import os
 import sys
 import wave
 
@@ -21,6 +22,19 @@ JANELA_S = 28.0  # janela < 30 s do Whisper, cortada no ponto mais silencioso
 def piso_de_memoria(repo: str) -> int:
     pequeno = any(p in repo.lower() for p in ("small", "base", "tiny"))
     return int(1.2 * 2**30) if pequeno else 3 * 2**30
+
+
+def onde_rodar(repo: str, dev: str, livre: int, piso) -> tuple[str, str]:
+    """(modelo, dispositivo). Sem memória na placa para o modelo pedido: o pequeno; nem para ele: o processador."""
+    if dev == "cuda" and livre < piso(repo):
+        repo = repo if piso(repo) <= piso("openai/whisper-small") else "openai/whisper-small"
+        dev = "cuda" if livre >= piso(repo) else "cpu"
+    return repo, dev
+
+
+def para_mono(pcm, canais: int):
+    """WAV estéreo vem intercalado (E, D, E, D...): lido como mono, a voz dura o dobro e o Whisper ouve lixo."""
+    return pcm.reshape(-1, canais).mean(axis=1).astype(pcm.dtype) if canais > 1 else pcm
 
 
 def cortes_em_silencio(a16: torch.Tensor, janela: float = JANELA_S) -> list[tuple[int, int]]:
@@ -66,46 +80,63 @@ def main():
     idioma = sys.argv[4] if len(sys.argv) > 4 else "pt"  # versões do Short em outros idiomas
     idioma = None if idioma in ("", "auto") else idioma  # None: o Whisper detecta o idioma sozinho
     janela = float(sys.argv[5]) if len(sys.argv) > 5 else JANELA_S  # nova escuta dos tempos: janelas menores
-    dev = render_gpu.DEV  # "cpu" só no modo PC fraco (o Whisper pequeno, 4 threads); sem placa fora dele, já parou
-    tipo = torch.float16 if dev == "cuda" else torch.float32  # meia precisão é da placa; no processador ela é lenta
+    pedido, dev = repo, render_gpu.DEV
     livre, _ = torch.cuda.mem_get_info() if dev == "cuda" else (2**40, 0)
-    piso = piso_de_memoria(repo)
-    if livre < piso:
-        sys.exit(f"ERRO_VRAM: só {livre // 2**20} MB livres na GPU e o modelo {repo} precisa de {piso // 2**20} MB "
-                 "(outro programa usando?). Abortado.")
+    repo, dev = onde_rodar(repo, dev, livre, piso_de_memoria)  # "cpu": modo PC fraco, ou a memória da placa não coube
+    if (repo, dev) != (pedido, render_gpu.DEV):
+        print(f"Aviso: só {livre // 2**20} MB livres na GPU para {pedido}; rodando {repo} "
+              + ("no processador" if dev == "cpu" else "na placa"), file=sys.stderr, flush=True)
+    if dev != render_gpu.DEV:
+        torch.set_num_threads(min(4, max(2, (os.cpu_count() or 4) // 2)))
+    tipo = torch.float16 if dev == "cuda" else torch.float32  # meia precisão é da placa; no processador ela é lenta
     from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
     with wave.open(wav, "rb") as w:
-        sr = w.getframerate()
+        sr, canais = w.getframerate(), w.getnchannels()
         pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
-    a = torch.from_numpy(pcm.astype(np.float32) / 32768.0).to(dev)
-    a16 = torch.nn.functional.interpolate(a[None, None], size=int(len(pcm) * 16000 / sr), mode="linear")[0, 0]
+    pcm = para_mono(pcm, canais)
 
-    proc = WhisperProcessor.from_pretrained(repo)
-    modelo = WhisperForConditionalGeneration.from_pretrained(
-        repo, dtype=tipo, attn_implementation="eager").to(dev).eval()
-    tok = proc.tokenizer
+    def _rodar(d_alvo: str, t_alvo, r_alvo: str):
+        a = torch.from_numpy(pcm.astype(np.float32) / 32768.0).to(d_alvo)
+        a16 = torch.nn.functional.interpolate(a[None, None], size=int(len(pcm) * 16000 / sr), mode="linear")[0, 0]
+        pasta = render_gpu.pasta_do_modelo(r_alvo)  # a pasta já baixada: pelo nome o transformers consulta o site até sem internet
+        proc = WhisperProcessor.from_pretrained(pasta)
+        modelo = WhisperForConditionalGeneration.from_pretrained(
+            pasta, dtype=t_alvo, attn_implementation="eager").to(d_alvo).eval()
+        tok = proc.tokenizer
+        palavras, ouvido = [], None  # ouvido: o idioma que o Whisper marcou (<|pl|>), para o idioma da tela sem configuração
+        for ini, fim in cortes_em_silencio(a16, janela):
+            trecho = a16[ini:fim].float().cpu().numpy()
+            feats = proc(trecho, sampling_rate=16000, return_tensors="pt").input_features.to(d_alvo, t_alvo)
+            with torch.inference_mode():
+                out = modelo.generate(feats, language=idioma, task="transcribe", return_token_timestamps=True)
+            seq, ts = out["sequences"][0].tolist(), out["token_timestamps"][0].tolist()
+            for t_id in seq:
+                if t_id >= tok.eos_token_id and ouvido is None:  # tokens especiais
+                    marca = tok.decode([t_id])
+                    if len(marca) in (6, 7) and marca.startswith("<|") and marca.endswith("|>") and marca[2:-2].isalpha():
+                        ouvido = marca[2:-2]
+            palavras += palavras_dos_tokens(seq, ts, tok.decode, tok.eos_token_id, ini / 16000,
+                                            (idioma or ouvido or "") in ("ja", "zh"))
+            print(json.dumps({"progresso_s": round(fim / 16000, 1)}), flush=True)  # sinal de vida para o vigia da trava
+        return palavras, ouvido
 
-    palavras, ouvido = [], None  # ouvido: o idioma que o Whisper marcou (<|pl|>), para o idioma da tela sem configuração
-    for ini, fim in cortes_em_silencio(a16, janela):
-        trecho = a16[ini:fim].float().cpu().numpy()
-        feats = proc(trecho, sampling_rate=16000, return_tensors="pt").input_features.to(dev, tipo)
-        with torch.inference_mode():
-            out = modelo.generate(feats, language=idioma, task="transcribe", return_token_timestamps=True)
-        seq, ts = out["sequences"][0].tolist(), out["token_timestamps"][0].tolist()
-        for t_id in seq:
-            if t_id >= tok.eos_token_id and ouvido is None:  # tokens especiais
-                marca = tok.decode([t_id])
-                if len(marca) in (6, 7) and marca.startswith("<|") and marca.endswith("|>") and marca[2:-2].isalpha():
-                    ouvido = marca[2:-2]
-        palavras += palavras_dos_tokens(seq, ts, tok.decode, tok.eos_token_id, ini / 16000,
-                                        (idioma or ouvido or "") in ("ja", "zh"))
-        print(json.dumps({"progresso_s": round(fim / 16000, 1)}), flush=True)  # sinal de vida para o vigia da trava
+    try:
+        palavras, ouvido = _rodar(dev, tipo, repo)
+    except RuntimeError as e:
+        if dev == "cuda" and any(k in str(e).lower() for k in ("out of memory", "cuda", "hip", "alloc")):
+            print(f"Aviso: Whisper na GPU falhou por memória ({str(e)[:120]}); repetindo no processador com openai/whisper-small", file=sys.stderr, flush=True)
+            torch.cuda.empty_cache()
+            dev, tipo, repo = "cpu", torch.float32, "openai/whisper-small"
+            torch.set_num_threads(min(4, max(2, (os.cpu_count() or 4) // 2)))
+            palavras, ouvido = _rodar(dev, tipo, repo)
+        else:
+            raise
     for p in palavras:
         p["ini"], p["fim"] = round(p["ini"], 3), round(max(p["fim"], p["ini"] + 0.05), 3)
     with open(saida, "w", encoding="utf-8") as f:
         json.dump({"palavras": palavras, "idioma": idioma or ouvido,
-                   "gpu": torch.cuda.get_device_name(0) if dev == "cuda" else "processador",
+                   "gpu": torch.cuda.get_device_name(0) if dev == "cuda" else "processador", "rebaixado": repo != pedido,
                    "vram_pico_mb": int(torch.cuda.max_memory_allocated() / 2**20) if dev == "cuda" else 0}, f, ensure_ascii=False)
 
 

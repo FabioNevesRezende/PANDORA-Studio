@@ -31,7 +31,7 @@ Opções:
 
 - `--placa amd|nvidia` — força a instalação completa mesmo com a placa fora do mínimo (só com o "sim" de quem pediu);
 - `--leve` — PyTorch do processador, sem voz local (o modo PC fraco);
-- `--so-conferir` — só reconferir e reajustar uma instalação pronta (nada novo é baixado);
+- `--so-conferir` — roda o instalador de novo sem perguntar: Python, PyTorch, Node e modelos já prontos são pulados; os pacotes (pip e npm) são conferidos de novo e podem baixar outra vez;
 - `--sem-desktop` — não criar o atalho no menu de aplicações;
 - `--sim` — responder "sim" às perguntas (uso desacompanhado).
 
@@ -89,6 +89,8 @@ Tudo dentro da pasta do PANDORA, como no Windows (o programa decide isso em `pan
   sistema no config.json (`ffmpeg_exe`). NVIDIA segue o NVENC. Se nenhum hardware abrir, o
   instalador grava `codificador_linux: "cpu"` e o vídeo sai codificado no processador (com aviso
   claro; o cálculo de cena, voz e juiz continuam na placa).
+- **Leitura de vídeo** (decodificação): no Windows vai pela placa; no Linux, nesta versão, é feita no processador
+  (a gravação continua pela placa).
 - **Detecção de cabeças** (DirectML no Windows): sem caminho na placa no Linux; o vídeo sai sem a
   proteção de enquadramento com o aviso próprio na tela.
 - **Teto de processador/memória** (Job Object do Windows): sem equivalente sem privilégios no Linux;

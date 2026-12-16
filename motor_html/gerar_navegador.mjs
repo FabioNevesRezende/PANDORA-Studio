@@ -88,7 +88,8 @@ try {
   await anexar();
   await caixa.click();
   await pag.keyboard.type(job.provedor === "chatgpt"
-    ? `Gere uma imagem horizontal 16:9 com este prompt, sem alterar nada e sem texto na imagem: ${job.prompt}` : job.prompt);
+    ? `Gere uma imagem ${job.retrato ? "vertical 9:16" : "horizontal 16:9"} com este prompt, sem alterar nada e sem texto na imagem: ${job.prompt}`
+    : job.prompt + (job.retrato ? " (vertical 9:16)" : ""));
   await pag.keyboard.press("Enter");
   let src = null;
   for (const fim = Date.now() + espera; Date.now() < fim && !src;) {

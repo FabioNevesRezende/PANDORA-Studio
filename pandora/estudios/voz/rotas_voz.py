@@ -57,8 +57,9 @@ def GET(partes, dados, h):
         return {"ids": list(vozes.favoritos().get("ids") or []), "online": True}
     if partes[2:] == ["epidemic", "vozes"]:
         from ...nucleo import epidemic
+        m = ler_json(h._projeto(str(dados["projeto"])) / "projeto.json", {}) if dados.get("projeto") else {}
         try:
-            return {"vozes": epidemic.vozes()}
+            return {"vozes": epidemic.vozes(idioma=epidemic.idioma_da_voz((m or {}).get("entrada")))}
         except epidemic.ErroEpidemic as e:
             raise ValueError(str(e))
     if partes[2:] == ["elevenlabs", "vozes"]:  # vozes da conta (a chave fica no servidor)

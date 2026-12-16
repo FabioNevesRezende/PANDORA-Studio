@@ -113,7 +113,11 @@ def abrir_extensoes(id_: str) -> dict:
 
 def mostrar_pasta(pasta: Path) -> None:
     """Abre o Explorador na pasta-mãe com a da extensão selecionada (dá para ver o nome e arrastar)."""
-    subprocess.Popen(["explorer", "/select,", str(pasta)])
+    if os.name == "nt":
+        subprocess.Popen(["explorer", "/select,", str(pasta)])
+        return
+    from ..util import abrir_pasta  # fora do Windows: o gerenciador de arquivos do sistema, na pasta-mãe
+    abrir_pasta(pasta.parent)
 
 
 def _bases() -> list[tuple[str, Path]]:

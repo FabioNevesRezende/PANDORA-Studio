@@ -1,4 +1,4 @@
-# Licenças do PANDORA Gratuito 2026-12-15 · versão 1.0.11
+# Licenças do PANDORA Gratuito 2026-12-15 · versão 1.1.0
 
 O código próprio do PANDORA nesta pasta segue a licença do `LICENSE.md`. Cada peça de terceiros segue a licença do dono, com o crédito ao autor original abaixo. Textos das licenças: `licencas/MIT.md`, `licencas/Apache-2.0.txt` e os arquivos `OFL-*.txt` ao lado de cada fonte.
 
@@ -87,6 +87,8 @@ As 10 vozes prontas (`pacotes/vozes-prontas.zip`) são amostras do conjunto de g
 | SigLIP 2 base (google/siglip2-base-patch16-224) | Apache-2.0 | huggingface.co/google/siglip2-base-patch16-224 |
 | requests, pillow, numpy, psutil, soundfile, pyloudnorm, num2words, yt-dlp | Apache/MIT/BSD/HPND/Unlicense | pypi.org |
 | GSAP 3.14.2 e plugins (só na gratuita: a paga já traz) | GSAP Standard No Charge License (ver `licencas/GSAP.md`) | npmjs.com/package/gsap |
+| edge-tts e aiohttp (voz Edge TTS: fala com o serviço de voz da Microsoft, usado sem contrato; pode mudar ou sair do ar) | LGPL-3.0 (edge-tts) · Apache-2.0 (aiohttp) | pypi.org/project/edge-tts |
+| No Linux (em validação): Python 3.12 do python-build-standalone, no lugar do pacote do NuGet, e PyTorch com ROCm 7.0 ou CUDA 12.8/12.6; o resto é igual ao Windows | MPL-2.0 (scripts do python-build-standalone) · PSF-2.0 (Python) · BSD-3-Clause (PyTorch) | github.com/astral-sh/python-build-standalone · download.pytorch.org |
 
 ## Avisos
 

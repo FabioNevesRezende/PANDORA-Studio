@@ -7,7 +7,7 @@ import threading
 from PIL import Image
 from pathlib import Path
 from .usados import reciclada
-from ..util import gravar_json, ler_json, log
+from ..util import gravar_json, leitura_pela_placa, ler_json, log
 from . import julgamento, geografia
 
 
@@ -41,11 +41,13 @@ def _guardar_quadros(arq, esc: dict, cena: dict, pasta, p) -> None:
     quadros = []
     for k in range(QUADROS_AMOSTRAS):
         q = pasta / f"quadro_{k}.jpg"
-        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-hwaccel", "d3d11va",
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", *leitura_pela_placa(),
                             "-ss", f"{dur * (0.08 + 0.84 * k / 7):.2f}", "-i", str(arq), "-frames:v", "1", "-q:v", "2", str(q)],
                            capture_output=True, timeout=60)
         if r.returncode == 0 and q.exists():
             quadros.append(q)
+        else:
+            log(f"  cena {cena['n']:03d}: quadro {k} do vídeo não saiu ({r.stderr.decode('utf-8', 'replace').strip()[-100:] or 'sem mensagem'})")
     if len(quadros) < QUADROS_POR_VIDEO:
         return
     ent = pasta / "nitidez_entrada.json"

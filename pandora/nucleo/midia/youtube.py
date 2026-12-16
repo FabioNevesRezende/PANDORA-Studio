@@ -21,6 +21,7 @@ Fluxo por cena:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -32,10 +33,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from ..config import cfg
-from ..util import RUNTIME, exe_valido, ffmpeg_exe, log
+from ..util import RUNTIME, exe_valido, ffmpeg_exe, leitura_pela_placa, log
 
 FILTRO_CC = "EgIwAQ%253D%253D"  # filtro "Creative Commons" da busca do YouTube
-NODES = [str(RUNTIME / "node" / "node.exe"), r"C:\Program Files\nodejs\node.exe"]
+NODES = ([str(RUNTIME / "node" / "node.exe"), r"C:\Program Files\nodejs\node.exe"] if os.name == "nt"
+         else [str(RUNTIME / "node" / "bin" / "node")])  # Linux: o Node que o instalador baixa
 
 
 def _js_runtime() -> list[str]:
@@ -277,13 +279,15 @@ def quadros(info: dict, pasta: Path, prefixo: str, n: int = 4) -> list[tuple[Pat
         arq = pasta / f"{prefixo}{k}.jpg"
         with _FILA_QUADROS:
             try:
-                p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-hwaccel", "d3d11va",
+                p = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", *leitura_pela_placa(),
                                     "-ss", f"{t:.2f}", "-i", url, "-frames:v", "1", "-q:v", "4", str(arq)],
                                    capture_output=True, timeout=60)
             except subprocess.TimeoutExpired:  # o quadro que não veio fica de fora; os outros seguem
                 continue
         if p.returncode == 0 and arq.exists():
             out.append((arq, t))
+        else:
+            log(f"  quadro {k} do vídeo do YouTube não saiu ({p.stderr.decode('utf-8', 'replace').strip()[-100:] or 'sem mensagem'})")
     return out
 
 

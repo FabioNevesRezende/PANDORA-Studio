@@ -926,8 +926,13 @@ def _testar_servico(nome: str) -> dict:
         if nome in ("pixabay_foto", "pixabay_video", "pexels_foto", "pexels_video"):
             from .. import midia
             prov, tipo = nome.split("_")
+            if not c.get(f"{prov}_chave"):
+                return {"ok": False, "msg": "sem chave"}
             res = (midia.bancos._pixabay if prov == "pixabay" else midia.bancos._pexels)("ocean", tipo == "video", 3)
-            return {"ok": bool(res), "msg": f"{len(res)} resultado(s) de teste" if res else "sem chave ou sem resultados"}
+            return {"ok": bool(res), "msg": f"{len(res)} resultado(s) de teste" if res else "chave aceita, mas sem resultados"}
+        if nome in ("unsplash", "europeana", "openverse", "mapillary", "nasa", "archive"):
+            from ..midia.teste_conexao import testar_banco
+            return testar_banco(nome)
         if nome == "wikimedia":
             from .. import midia
             res = midia.bancos._wikimedia("lighthouse", 3, guardada=False)  # teste de conexão: a resposta guardada não vale
@@ -1012,10 +1017,9 @@ def _testar_servico(nome: str) -> dict:
             except ValueError as e:
                 return {"ok": False, "msg": str(e)}
             return {"ok": True, "msg": f"chave aceita · {n} vozes em português do Brasil · a cobrança só se confirma na primeira narração"}
-        if nome == "edge":  # só confere se o pacote veio nesta versão: não narra nada
-            from ..voz.narracao import edge_liberada
-            motivo = edge_liberada()
-            return {"ok": not motivo, "msg": motivo.split(": ", 1)[-1] if motivo else f"voz da nuvem instalada · {c.get('edge_voz')}"}
+        if nome == "edge":  # pede a lista de vozes ao serviço: não narra nada
+            from ..voz.teste_conexao import testar_edge
+            return testar_edge()
         if nome in ("ai33", "heygen"):
             return {"ok": False, "msg": "integração pendente: chave guardada, adaptador ainda não existe"}
     except Exception as e:
@@ -2068,6 +2072,7 @@ def main(abrir: bool = True) -> None:
     PORTA, estado = _porta.escolher(base, livre, lambda p: _porta.e_minha(p, PROGRAMA))  # PORTA vale antes de qualquer chamada abaixo
     if estado is None:
         raise SystemExit(f"PANDORA: as portas {base} a {base + _porta.TENTATIVAS - 1} estão ocupadas; feche um dos programas e tente de novo.")
+    _porta.gravar(PORTA)  # o atalho, o plugue da IA e o atualizador leem a porta daqui
     url = f"http://127.0.0.1:{PORTA}/"
     if PORTA != base:
         print(f"A porta {base} já está com outra instalação do PANDORA (ou outro programa). Abrindo esta em {url} e deixando a outra como está.", flush=True)

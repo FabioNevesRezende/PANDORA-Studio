@@ -14,16 +14,19 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ))
+from pandora.nucleo.servidor import porta  # noqa: E402
 
 
 def ligado() -> bool:
     with socket.socket() as s:
         s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", 4330)) == 0
+        return s.connect_ex(("127.0.0.1", porta.em_uso())) == 0
 
 
+from pandora.nucleo.servidor import web  # noqa: E402
 from pandora.nucleo.servidor.web import _desligar_servidor, _servidor_antigo, abrir_janela  # noqa: E402
 
+web.PORTA = porta.em_uso()  # as funções de web falam com a porta que o servidor gravou
 if ligado() and _servidor_antigo():  # código atualizado depois que o servidor ligou: troca o servidor antigo
     _desligar_servidor()
 
@@ -34,7 +37,7 @@ def e_o_pandora() -> bool:
     from pandora.nucleo.credencial import cabecalho  # desde 17/11 a /api pede a credencial local; sem ela, 401 = "outro programa"
     try:
         return "inicio" in json.load(urllib.request.urlopen(
-            urllib.request.Request("http://127.0.0.1:4330/api/versao", headers=cabecalho()), timeout=3))
+            urllib.request.Request(f"http://127.0.0.1:{porta.em_uso()}/api/versao", headers=cabecalho()), timeout=3))
     except Exception:
         return False
 
@@ -65,9 +68,9 @@ if not ligado():
 
 
 if not e_o_pandora():
-    avisar("O estúdio não ligou" + (" (a porta 4330 está com outro programa)" if ligado() else "") +
+    avisar("O estúdio não ligou" + (" (a porta " + str(porta.em_uso()) + " está com outro programa)" if ligado() else "") +
            ".\nVeja o motivo em cache\\logs\\servidor.log.")
-URL = "http://127.0.0.1:4330/"  # a raiz leva à interface nova (/nova), como o ABRIR_ESTUDIO.bat; a /chat era a de antes
+URL = f"http://127.0.0.1:{porta.em_uso()}/"  # a raiz leva à interface nova (/nova), como o ABRIR_ESTUDIO.bat; a /chat era a de antes
 from pandora.nucleo.servidor import janela_propria  # noqa: E402
 
 # janela própria, sem a barra do navegador; sem o pacote ou o WebView2 (ou com PANDORA_JANELA_ANTIGA=1) abre a de antes

@@ -3,8 +3,8 @@
 # Baixa tudo das fontes oficiais para dentro da pasta do PANDORA (só o atalho .desktop fica fora):
 # Python 3.12, PyTorch da placa, Node, navegador sem janela e modelos. Pode rodar de novo: o que já
 # está pronto é pulado e um download que caiu continua de onde parou. Nada pesado roda aqui.
-# Regras: nunca root, nunca sudo (o que falta no sistema é listado com o comando sugerido), nada
-# baixado sem resumo conferido (SHA256 ou o índice oficial do PyTorch).
+# Regras: nunca root, nunca sudo (o que falta no sistema é listado com o comando sugerido). Python, Node e
+# PyTorch são conferidos por SHA256; o resto vem do pip e do npm (versões fixas) e do navegador do Playwright.
 # Uso: INSTALAR_PANDORA_LINUX.sh [--placa amd|nvidia] [--leve] [--so-conferir] [--sem-desktop] [--sim]
 set -Eeuo pipefail
 
@@ -45,7 +45,7 @@ baixar() { # $1=url $2=nome $3=sha256
         rm -f "$arq"
     fi
     echo "  baixando $nome…" >&2
-    curl -L --fail --retry 5 --retry-delay 5 -C - --progress-bar -o "$arq.parcial" "$url"
+    curl -L --proto '=https' --proto-redir '=https' --fail --retry 5 --retry-delay 5 -C - --progress-bar -o "$arq.parcial" "$url"
     local soma; soma=$(sha256sum "$arq.parcial" | awk '{print $1}')
     if [ "$soma" != "$esperado" ]; then
         rm -f "$arq.parcial"
@@ -164,7 +164,7 @@ if [ "$COMPATIVEL" = 0 ]; then
         echo "    O que acontece agora: a instalação segue no MODO PC FRACO (grava no processador, bem mais devagar)."
         echo "    A voz local não roda aqui: narre com a voz grátis do Google (Gemini), outra voz por chave ou um áudio seu."
     else
-        echo "    Instalação completa pedida com --placa (a IA já mediu e tem o 'sim' dela): ela pode não gravar vídeo nesta placa."
+        echo "    Instalação completa pedida com --placa: ela pode não gravar vídeo nesta placa."
     fi
 fi
 
@@ -361,7 +361,7 @@ a.write_text(json.dumps(c, ensure_ascii=False, indent=2), encoding='utf-8')
     fi
 fi
 if [ "$PLACA" != nenhuma ]; then
-    "$PYMAIN" "$RAIZ/instalador/linux_ajustar.py" || true  # código 3 = sem codificador de hardware: o aviso já saiu
+    "$PYMAIN" "$RAIZ/instalador_linux/linux_ajustar.py" || true  # código 3 = sem codificador de hardware: o aviso já saiu
 fi
 
 # ---------------------------------------------------------------- 9. atalho, limpeza e relatório
@@ -407,10 +407,10 @@ else
 fi
 echo "  Para abrir: ./ABRIR_ESTUDIO_LINUX.sh nesta pasta, o atalho 'PANDORA' no menu de aplicações, ou python -m pandora web."
 echo "  Para parar um servidor em segundo plano: ./ABRIR_ESTUDIO_LINUX.sh stop. Para conferir: INSTALAR_PANDORA_LINUX.sh --so-conferir."
-TEM_IA=""
-command -v claude >/dev/null || [ -x "$HOME/.local/bin/claude" ] || TEM_IA=claude
-command -v codex >/dev/null || TEM_IA="${TEM_IA:+$TEM_IA }codex"
-command -v agy >/dev/null || [ -x "$HOME/.local/bin/agy" ] || TEM_IA="${TEM_IA:+$TEM_IA }agy"
+TEM_IA="claude codex opencode agy"  # as que faltam: basta achar uma para a lista esvaziar
+for ia in $TEM_IA; do
+    if command -v "$ia" >/dev/null || [ -x "$HOME/.local/bin/$ia" ]; then TEM_IA=""; fi
+done
 if [ -n "$TEM_IA" ]; then
     echo ""
     echo "PRONTO, FALTA 1 COISA: nenhuma IA de texto achada no PATH (${TEM_IA}). Sem ela o PANDORA abre, mas não escreve roteiro."

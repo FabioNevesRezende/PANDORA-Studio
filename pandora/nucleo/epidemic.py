@@ -127,6 +127,29 @@ class MCP:
             raise ErroEpidemic(f"{nome}: resposta inesperada ({texto[:120]})")
 
 
+_SESSAO: dict = {}  # shortcut: uma sessão por processo, vale 10 min e é descartada ao falhar; subir se a Epidemic exigir uma por usuário
+
+
+def sessao() -> MCP:
+    with _TRAVA:
+        if not _SESSAO or time.monotonic() - _SESSAO["em"] > 600 or _SESSAO["m"].chave != chave():
+            _SESSAO.update(m=MCP(), em=time.monotonic())
+        return _SESSAO["m"]
+
+
+def com_tentativas(fazer, esperas=(3, 8, 15)):
+    """`fazer(m)` com a sessão aberta; falha que não é definitiva: sessão nova e outra tentativa."""
+    for k in range(len(esperas) + 1):
+        try:
+            return fazer(sessao())
+        except ErroEpidemic as e:
+            _SESSAO.clear()
+            if e.definitivo or k == len(esperas):
+                raise
+            log(f"  Epidemic falhou ({str(e)[:120]}); tentando de novo em {esperas[k]} s")
+            time.sleep(esperas[k])
+
+
 def _achar(d, campo: str):
     """Primeiro valor de `campo` em qualquer nível (as respostas vêm em {"data": {...}})."""
     if isinstance(d, dict):
@@ -166,9 +189,19 @@ def _baixar(url: str, destino: Path) -> Path:
 
 # ---------- voz ----------
 
-def vozes(m: MCP | None = None) -> list[dict]:
-    """Vozes próprias da conta primeiro (a "minha voz"), depois as vozes do catálogo que falam português."""
-    m = m or MCP()
+def idioma_da_voz(entrada: dict | None) -> str:
+    """O idioma em que a narração do projeto sai (o da voz; senão, o do projeto). Sem projeto, automático ou idioma que o
+    programa não sabe nomear: português, como a lista sempre foi."""
+    from .idioma_tela import codigo
+    e = entrada or {}
+    cod = str((e.get("voz_cfg") or {}).get("idioma") or codigo(e)).lower().split("-")[0]
+    return "pt" if cod in ("", "auto", "xx") else cod
+
+
+def vozes(m: MCP | None = None, idioma: str = "pt") -> list[dict]:
+    """Vozes próprias da conta primeiro (a "minha voz"), depois as vozes do catálogo que falam o idioma pedido."""
+    m = m or sessao()
+    cod = str(idioma).lower().split("-")[0] or "pt"
     minhas = _achar(m.chamar("ListUserGeneratedVoices", {}), "userGeneratedVoices") or {}
     out = [{"id": v["id"], "nome": v.get("title") or "minha voz", "detalhes": "sua voz"} for v in minhas.get("nodes") or []]
     try:
@@ -176,7 +209,7 @@ def vozes(m: MCP | None = None) -> list[dict]:
     except ErroEpidemic:
         catalogo = []
     for v in catalogo:
-        if any(str(i).lower().startswith("pt") for i in [v.get("languageCode"), *(v.get("languages") or [])]):
+        if any(str(i).lower().startswith(cod) for i in [v.get("languageCode"), *(v.get("languages") or [])]):
             meta = v.get("metadata") or {}
             out.append({"id": v["id"], "nome": v.get("title") or "voz",
                         "detalhes": ", ".join(x for x in (meta.get("gender"), meta.get("location")) if x)[:80],
@@ -186,36 +219,30 @@ def vozes(m: MCP | None = None) -> list[dict]:
 
 def gerar_voz(texto: str, destino: Path, voz_id: str | None = None, idioma: str = "pt") -> dict:
     """Gera a locução (MP3) em `destino`. Sem voz escolhida, usa a primeira voz própria da conta."""
-    esperas = [3, 8, 15]
-    for k in range(len(esperas) + 1):
-        try:
-            m = MCP()
-            if not voz_id:
-                minhas = (_achar(m.chamar("ListUserGeneratedVoices", {}), "userGeneratedVoices") or {}).get("nodes") or []
-                if not minhas:
-                    raise ErroEpidemic("a conta não tem voz própria: escolha uma voz na etapa Voz do projeto", True)
-                voz_id = minhas[0]["id"]
-            st = _estado(m.chamar("GenerateVoiceover", {"input": {"voiceId": voz_id, "text": texto, "languageCode": idioma}}))
-            vid = st.get("id")
-            if not vid:
-                raise ErroEpidemic("a Epidemic não aceitou o texto")
-            inicio = time.time()
-            while st.get("status") not in ("DONE", "FAILED"):
-                if time.time() - inicio > 300:
-                    raise ErroEpidemic("a Epidemic demorou mais de 5 min para gerar a voz")
-                time.sleep(2)
-                r = m.chamar("PollVoiceoverGenerationStatus", {"id": vid})
-                st = {"status": _achar(r, "status"), "failedReason": _achar(r, "failedReason")}
-            if st["status"] == "FAILED":
-                raise ErroEpidemic(f"a Epidemic não gerou a voz: {st.get('failedReason')}")
-            url = _achar(m.chamar("DownloadVoiceover", {"input": {"id": vid}}), "assetUrl")
-            _baixar(url, destino)
-            return {"voz_id": voz_id}
-        except ErroEpidemic as e:
-            if e.definitivo or k == len(esperas):
-                raise
-            log(f"  Epidemic falhou ({str(e)[:120]}); tentando de novo em {esperas[k]} s")
-            time.sleep(esperas[k])
+    def uma(m: MCP) -> dict:
+        voz = voz_id
+        if not voz:
+            minhas = (_achar(m.chamar("ListUserGeneratedVoices", {}), "userGeneratedVoices") or {}).get("nodes") or []
+            if not minhas:
+                raise ErroEpidemic("a conta não tem voz própria: escolha uma voz na etapa Voz do projeto", True)
+            voz = minhas[0]["id"]
+        st = _estado(m.chamar("GenerateVoiceover", {"input": {"voiceId": voz, "text": texto, "languageCode": idioma}}))
+        vid = st.get("id")
+        if not vid:
+            raise ErroEpidemic("a Epidemic não aceitou o texto")
+        inicio = time.time()
+        while st.get("status") not in ("DONE", "FAILED"):
+            if time.time() - inicio > 300:
+                raise ErroEpidemic("a Epidemic demorou mais de 5 min para gerar a voz")
+            time.sleep(2)
+            r = m.chamar("PollVoiceoverGenerationStatus", {"id": vid})
+            st = {"status": _achar(r, "status"), "failedReason": _achar(r, "failedReason")}
+        if st["status"] == "FAILED":
+            raise ErroEpidemic(f"a Epidemic não gerou a voz: {st.get('failedReason')}")
+        url = _achar(m.chamar("DownloadVoiceover", {"input": {"id": vid}}), "assetUrl")
+        _baixar(url, destino)
+        return {"voz_id": voz}
+    return com_tentativas(uma)
 
 
 # ---------- música ----------
@@ -229,8 +256,7 @@ MUSICAS_POR_CLIMA = 3
 
 def baixar_musica(clima: str, pasta: Path) -> Path | None:
     """Baixa 1 faixa nova do clima para pasta/<clima>/ e anota o nome no creditos.json."""
-    with _TRAVA:
-        m = MCP()
+    def uma(m: MCP) -> Path | None:
         r = m.chamar("SearchRecordings", {"query": {"term": MUSICA_BUSCA[clima]},
                                           "filter": {"vocals": False, "duration": {"min": 90000, "max": 360000}}, "first": 20})
         faixas = [n["recording"] for n in _achar(r, "nodes") or [] if n.get("recording")]
@@ -250,6 +276,8 @@ def baixar_musica(clima: str, pasta: Path) -> Path | None:
         gravar_json(cred, c)
         log(f"  Epidemic Sound: faixa nova de {clima}: {f['title']}")
         return arq
+    with _TRAVA:
+        return com_tentativas(uma)
 
 
 # ---------- efeitos sonoros ----------
@@ -273,25 +301,27 @@ def efeito(nome: str) -> Path | None:
         if wav.is_file():
             return wav
         termo, dur, do_fim = EFEITO_BUSCA[nome]
-        m = MCP()
-        r = m.chamar("SearchSoundEffects", {"query": {"term": termo}, "filter": {"duration": {"max": 8000}}, "first": 1})
-        nos = _achar(r, "nodes") or []
-        if not nos:
-            raise ErroEpidemic(f"nenhum efeito para '{termo}'", True)
-        s = nos[0]["soundEffect"]
-        url = _achar(m.chamar("DownloadSoundEffect", {"id": s["id"], "options": {"fileType": "MP3"}}), "assetUrl")
-        mp3 = _baixar(url, PASTA_EFEITOS / f"{nome}.mp3")
-        corte = f"silenceremove=start_periods=1:start_threshold=-50dB,atrim=0:{dur},afade=t=out:st={max(0.0, dur - 0.1):.2f}:d=0.1"
-        if do_fim:
-            corte = f"areverse,silenceremove=start_periods=1:start_threshold=-50dB,atrim=0:{dur},areverse"
-        tmp = wav.with_name(f"{nome}.tmp.wav")
-        run_ffmpeg(["-i", str(mp3), "-vn", "-af", corte, "-c:a", "pcm_s16le", str(tmp)])
-        tmp.replace(wav)
-        creditos = PASTA_EFEITOS / "creditos.json"
-        c = ler_json(creditos, {}) or {}
-        c[wav.name] = f'"{s["title"]}" (Epidemic Sound)'
-        gravar_json(creditos, c)
-        return wav
+
+        def uma(m: MCP) -> Path:
+            r = m.chamar("SearchSoundEffects", {"query": {"term": termo}, "filter": {"duration": {"max": 8000}}, "first": 1})
+            nos = _achar(r, "nodes") or []
+            if not nos:
+                raise ErroEpidemic(f"nenhum efeito para '{termo}'", True)
+            s = nos[0]["soundEffect"]
+            url = _achar(m.chamar("DownloadSoundEffect", {"id": s["id"], "options": {"fileType": "MP3"}}), "assetUrl")
+            mp3 = _baixar(url, PASTA_EFEITOS / f"{nome}.mp3")
+            corte = f"silenceremove=start_periods=1:start_threshold=-50dB,atrim=0:{dur},afade=t=out:st={max(0.0, dur - 0.1):.2f}:d=0.1"
+            if do_fim:
+                corte = f"areverse,silenceremove=start_periods=1:start_threshold=-50dB,atrim=0:{dur},areverse"
+            tmp = wav.with_name(f"{nome}.tmp.wav")
+            run_ffmpeg(["-i", str(mp3), "-vn", "-af", corte, "-c:a", "pcm_s16le", str(tmp)])
+            tmp.replace(wav)
+            creditos = PASTA_EFEITOS / "creditos.json"
+            c = ler_json(creditos, {}) or {}
+            c[wav.name] = f'"{s["title"]}" (Epidemic Sound)'
+            gravar_json(creditos, c)
+            return wav
+        return com_tentativas(uma)
 
 
 def trocar_efeitos(eventos: list[dict], aviso=None) -> list[dict]:

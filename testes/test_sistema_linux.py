@@ -44,8 +44,8 @@ class TestPlacasLinux(unittest.TestCase):
         with mock.patch.object(sistema.subprocess, "run", falso), \
                 mock.patch.object(sistema.Path, "glob", lambda self, p: iter([])):
             self.assertEqual(sistema.placas_linux(), ())
-        # e o util despacha para cá fora do Windows
-        with mock.patch("os.name", "posix"), mock.patch.object(sistema, "placas_linux", lambda: ("nvidia",)):
+        # e o util despacha para cá fora do Windows (o nome agora mora importado no util: mocka-se nele)
+        with mock.patch("os.name", "posix"), mock.patch.object(util, "placas_linux", lambda: ("nvidia",)):
             self.assertEqual(util.placas(), ("nvidia",))
 
     def test_vram_livre_pelo_nvidia_smi(self):

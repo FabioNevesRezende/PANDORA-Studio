@@ -168,8 +168,11 @@ export default function Conexoes({ config: casco }) {
           <div className="chaves-cab" aria-hidden="true"><span className="rotulo">Serviço</span><span className="rotulo">Último teste</span><span className="rotulo">Estado</span><span /></div>
           <div className="cx-fn" data-fn="cx_bancos_midia">{["wikimedia", "pexels", "pixabay"].map(linha)}</div>
           <div className="cx-fn" data-fn="cx_youtube">{linha("youtube", 3)}</div>
-          <div className="cx-fn" data-fn="cx_bancos_unsplash_europeana">{linha("unsplash", 4)}{linha("europeana", 5)}</div>
-          <div className="cx-fn" data-fn="cx_chaves_bancos_extras">{linha("openverse", 6)}{linha("mapillary", 7)}</div>
+          <div className="cx-fn" data-fn="cx_testar_bancos_chave">
+            <div className="cx-fn" data-fn="cx_bancos_unsplash_europeana">{linha("unsplash", 4)}{linha("europeana", 5)}</div>
+            <div className="cx-fn" data-fn="cx_chaves_bancos_extras">{linha("openverse", 6)}{linha("mapillary", 7)}</div>
+          </div>
+          <div className="cx-fn" data-fn="cx_testar_nasa_archive">{linha("nasa", 8)}{linha("archive", 9)}</div>
           <div className="cx-breve em-breve" aria-disabled="true" data-fn="cx_painel_fontes"><span>Ligar ou desligar cada fonte e ver quanto sobra do limite do dia</span><span className="selo selo-breve">em breve</span></div>
           <div className="cx-breve em-breve" aria-disabled="true" data-fn="cx_banco_flickr"><span>Flickr: fotos em volta do lugar, só licença comercial</span><span className="selo selo-breve">em breve</span></div>
           <div className="cx-breve em-breve" aria-disabled="true" data-fn="cx_fonte_videos_curtos"><span>Vídeos curtos (TikTok, Instagram) e sites de notícia</span><span className="selo selo-breve">em breve</span></div>
@@ -205,10 +208,10 @@ export default function Conexoes({ config: casco }) {
           <div className="cx-fn" data-fn="cx_pollinations">{linha("pollinations", 0)}</div>
           <div className="cx-fn" data-fn="cx_heygen">{linha("heygen", 1)}</div>
           <span className="rotulo grupo-rotulo">Vozes por API</span>
-          <div className="cx-fn" data-fn="cx_vozes_api">{linha("epidemic", 2)}{linha("fish", 3)}{linha("elevenlabs", 4)}</div>
+          <div className="cx-fn" data-fn="cx_vozes_api"><div className="cx-fn" data-fn="cx_epidemic">{linha("epidemic", 2)}</div>{linha("fish", 3)}{linha("elevenlabs", 4)}</div>
           <div className="cx-fn" data-fn="cx_voz_google">{linha("google_tts", 4)}</div>
           <div className="cx-fn" data-fn="cx_ai33">{linha("ai33", 5)}</div>
-          {!estaFora("voz_nuvem") && <div className="cx-fn" data-fn="cx_edge_voz">{linha("edge", 6)}</div>}
+          {!estaFora("voz_nuvem") && <div className="cx-fn" data-fn="cx_edge_voz"><div className="cx-fn" data-fn="cx_testar_voz_edge">{linha("edge", 6)}</div></div>}
           <span className="rotulo grupo-rotulo">IAs por chave</span>
           <div className="cx-fn" data-fn="cx_ias_api">
             <div className="cx-fn" data-fn="cx_openai_qualidade">{linha("openai", 7)}</div>

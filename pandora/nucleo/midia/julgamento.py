@@ -361,7 +361,7 @@ def notas_gpu(cenas: list[dict], p, usados: set = frozenset()) -> None:
         falta = [c for c in falta if not certa(c)]
     for n, cands in juntas.items():
         _CANDS[n] = cands
-    if not (cfg()["youtube"] and bancos._ligada("youtube")):
+    if not (cfg()["youtube"] and bancos.ligada("youtube")):
         return
     # YouTube em lote: só as cenas que os bancos não resolveram ("certo" pela GPU e sem problema grave), buscadas em paralelo
     # e notadas numa passada só da GPU. Antes era uma busca + 2 cargas de modelo + o Claude por cena (o maior gasto do vídeo).
@@ -395,7 +395,7 @@ def _lote_gpu(achados: list[tuple], p, sufixo: str = "", repartir: bool = False)
     sem conferência sai da escolha (mini_ok = False). Antes o controle olhava todas, e antes da nota (12/11: 5.765
     imagens, 48 min de placa num vídeo de 30 min, para escolher ~170)."""
     achados = [(c, ok) for c, ok in achados if ok]
-    if not achados:
+    if not achados or not cfg().get("juiz_gpu", True):  # modo PC fraco: sem nota da placa nem controle local, e sem aviso falso
         return
     from ..util import ErroGPU, espera_gpu, rodar_gpu
     itens = [_item_juiz(c, ok) for c, ok in achados]
@@ -523,6 +523,8 @@ def _texto_a_conferir(cena: dict, cands: list[dict], validos: list[int]) -> list
 def _na_duvida(cena: dict, cands: list[dict]) -> list[int]:
     """Candidatas que a nota da placa não decidiu (a mesma regra de julgar). Vazio = a placa resolve a cena sozinha."""
     validos = [i for i, c in enumerate(cands) if c.get("mini_ok")]
+    if not cfg().get("juiz_gpu", True):  # sem a placa (modo PC fraco) não há nota: a IA vê as primeiras candidatas boas da cena
+        return [i for i in validos if not _problemas_qc(cands[i])][:QC_TOPO]
     if not validos or not all("nota" in cands[i] for i in validos):
         return []
     top = max(cands[i]["nota"] for i in validos)
@@ -542,6 +544,8 @@ def _juiz_em_lote(cenas: list[dict], p) -> None:
     folhas por pergunta, em vez de uma pergunta por folha (lista de lugares: 273 perguntas, 2,16 milhões de tokens, quase
     tudo o custo fixo de cada pergunta). O juiz, as imagens e os critérios são os mesmos. Pergunta que falha ou folha
     sem resposta: julgar() pergunta a cena sozinha, como antes."""
+    if not cfg()["juiz_visual"]:
+        return
     folhas = []
     for k, c in enumerate(cenas):
         viz = {"fala_antes": (cenas[k - 1].get("fala") or "")[:200] if k else "",
@@ -611,9 +615,7 @@ def julgar(cena: dict, cands: list[dict], pasta, p, pendentes: bool = False, rec
         motivos = sorted({m for v in barradas.values() for m in v})
         log(f"  cena {cena['n']:03d}: QC local barrou {len(barradas)} de {len(validos)} candidatas ({', '.join(motivos)})")
     if not cfg()["juiz_visual"]:
-        for i in validos:
-            cands[i]["juiz"] = {"encaixe": "generico", "qualidade": "ok", "problemas": barradas.get(i, []), "observado": "juiz desligado"}
-        return [cands[i] for i in validos]
+        return relevancia.pontuar_cena(cena, cands, validos, barradas, motivo="juiz desligado")
     if all("nota" in cands[i] for i in validos):  # a GPU já deu nota: o Claude só vê o que ficou na dúvida
         for i in validos:
             j = cands[i].get("juiz")
@@ -639,6 +641,8 @@ def julgar(cena: dict, cands: list[dict], pasta, p, pendentes: bool = False, rec
         validos = claude = [i for i in validos if i not in barradas]
         if not validos:
             return []
+        if lidas := [i for i in validos if "juiz" in cands[i]]:  # o juiz em lote já leu a folha desta cena: não é perguntada de novo
+            return [cands[i] for i in lidas]
     lista = "\n".join(f"- i={i}: {cands[i]['meio']}, {cands[i]['provedor']}" for i in claude)
     guias = ["juiz"] + (["trecho"] if any(cands[i]["provedor"] == "youtube" for i in claude) else [])
     regras = {g: regras_guia(g) for g in guias}
@@ -667,9 +671,13 @@ def julgar(cena: dict, cands: list[dict], pasta, p, pendentes: bool = False, rec
         gpu = [cands[i] for i in validos if (cands[i].get("juiz") or {}).get("por") == "gpu" and i not in barradas]
         for c in gpu:
             c["juiz"]["sem_juiz"] = True  # sem a IA, a nota da placa é a reserva (o aviso abaixo fica visível)
+        limpas = [i for i in validos if i not in barradas]
+        res_fallback = gpu or [c for c in relevancia.pontuar_cena(cena, cands, limpas, barradas, motivo="sem juiz visual")
+                               if c["juiz"]["encaixe"] == "certo"]  # sem a IA, só o que o texto confirma; o resto vai ao gerador
         p.aviso("JUIZ_INDISPONIVEL", f"cena {cena['n']} ({_tempo(cena)}): {motivo(e)} e a imagem ficou sem a conferência da IA"
-                + (", só com a nota da placa de vídeo" if gpu else "") + ". Confira esta cena antes de publicar.")
-        return gpu  # reserva: a nota do SigLIP na placa (sem ela, a cena segue para o próximo gerador)
+                + (", só com a nota da placa de vídeo" if gpu else ", escolhida pela aderência do título/descrição" if res_fallback else "")
+                + ". Confira esta cena antes de publicar.")
+        return res_fallback  # reserva: nota da placa ou triagem lexical das candidatas reais (evita cair em tela de texto)
     for a in r["avaliacoes"]:
         if a["i"] in claude:
             cands[a["i"]]["juiz"] = a
@@ -847,11 +855,11 @@ def escolher(avaliados: list[dict], cena: dict, usados: set, reciclados: bool = 
         # por último: só desempata fotos iguais em todo o resto (antes do meio, a pequena perdia para um vídeo que o plano não pediu)
         pequena = c["meio"] == "foto" and (c.get("lado") or etapa.PEQUENA_PX) < etapa.PEQUENA_PX
         return (*do_lugar, RANK_ENCAIXE[j["encaixe"]] + usado + (longa and c["meio"] != "video"), tem_grave, parecida(c.get("dhash"), cena), usado,
-                RANK_QUALIDADE[j["qualidade"]], (c["meio"] == "video") != quer_video, pequena)
+                RANK_QUALIDADE[j["qualidade"]], (c["meio"] == "video") != quer_video, pequena, -float(c.get("nota_texto") or 0.0))
 
     aptos.sort(key=chave)
     return aptos[0] if aptos else None
 
 
 # no fim de propósito: eles importam este arquivo; em cima seria importação circular
-from . import geografia, reuso, etapa  # noqa: E402
+from . import geografia, reuso, etapa, relevancia  # noqa: E402

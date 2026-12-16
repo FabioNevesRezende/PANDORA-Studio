@@ -128,7 +128,7 @@ def _disco() -> dict:
     gb = f"{livre:.1f}".replace(".", ",")
     if livre < 3:
         return {"estado": "problema", "msg": f"Só {gb} GB livres no disco do PANDORA: os vídeos param por falta de espaço. "
-                                             "Apague ou mova arquivos seus (o PANDORA nunca apaga nada seu)."}
+                                             "Apague ou mova arquivos seus."}
     if livre < 10:
         return {"estado": "atencao", "msg": f"{gb} GB livres no disco do PANDORA. O ideal é ter 10 GB livres para os vídeos."}
     return {"estado": "ok", "msg": f"{gb} GB livres no disco do PANDORA."}
@@ -206,7 +206,8 @@ def _reparar_instalacao() -> dict:
     chama (rotas_conserto) fecha o servidor logo depois de responder."""
     if os.name != "nt":
         return {"ok": False, "msg": "O reparo pelo INSTALAR_PANDORA.bat é do Windows. Nesta instalação de Linux, rode "
-                                    "instalar_linux.sh de novo na pasta do PANDORA (ele atualiza sem mexer nos seus dados)."}
+                                    "INSTALAR_PANDORA_LINUX.sh de novo na pasta do PANDORA (ele atualiza sem mexer nos seus dados)."}
+
     bat = PROGRAMA / "INSTALAR_PANDORA.bat"
     if not bat.is_file():
         return {"ok": False, "msg": "Não achei o INSTALAR_PANDORA.bat na pasta do PANDORA. Baixe a pasta de novo no GitHub."}

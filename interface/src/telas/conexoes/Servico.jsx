@@ -56,7 +56,7 @@ export default function Servico({ s, i = 0, config: C, testes: T, acoes }) {
           {s.entrar && (s.id === "flow"
             ? <button type="button" className="bt bt-pequeno" onClick={() => acoes.entrar(s)} data-fn="cx_entrar_flow"><LogIn className="ico ico-p" />Entrar no Flow</button>
             : <button type="button" className="bt bt-pequeno" onClick={() => acoes.entrar(s)} data-fn="cx_entrar_chatgpt"><LogIn className="ico ico-p" />Entrar no ChatGPT</button>)}
-          {s.testes && (!s.chave || temChave) && (
+          {s.testes && (!s.chave || temChave || s.opcional) && (
             <button type="button" className="bt bt-fantasma bt-pequeno" onClick={() => acoes.testar(s)} disabled={testando}>
               <RefreshCw className="ico ico-p" />{testando ? "Testando…" : (s.rot || "⟳ Testar").replace("⟳ ", "")}
             </button>
