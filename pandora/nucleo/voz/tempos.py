@@ -278,7 +278,7 @@ def sem_tempos(taxa: float, ouvidas: list[dict], wav, outra_lingua: bool = False
     amostra = " ".join(str(w.get("t") or "").strip() for w in ouvidas[:15]).strip()
     return (f"A narração não corresponde ao roteiro: {taxa:.0%} das palavras do roteiro não foram ouvidas. A transcrição "
             f'ouviu: "{amostra[:140]}". Isso acontece quando a voz fala outro texto ou outro idioma. Abra a etapa Voz, '
-            "escolha outra voz e clique em Narrar de novo.")
+            "escolha outra voz e clique em Narrar de novo. Roteiro em outro idioma: a voz do Gemini (grátis) fala o idioma do roteiro.")
 
 
 def _silabas(w: str) -> int:

@@ -1,4 +1,4 @@
-# Licenças do PANDORA Gratuito 2026-12-15 · versão 1.1.1
+# Licenças do PANDORA Gratuito 2026-12-16 · versão 1.1.2
 
 O código próprio do PANDORA nesta pasta segue a licença do `LICENSE.md`. Cada peça de terceiros segue a licença do dono, com o crédito ao autor original abaixo. Textos das licenças: `licencas/MIT.md`, `licencas/Apache-2.0.txt` e os arquivos `OFL-*.txt` ao lado de cada fonte.
 

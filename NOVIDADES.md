@@ -4,6 +4,15 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.1.2
+- Produção em blocos: a porcentagem e a etapa andam com os blocos. Antes a lista ficava parada em 10% e a tela em
+  "produzindo" durante horas, enquanto cada bloco narrava e fazia as cenas na pasta dele.
+- Etapa Voz com a produção rodando: a escolha da voz trava e um aviso diz que não precisa escolher nada. Antes parecia
+  que o PANDORA estava esperando uma voz.
+- Motor de voz: quando ele não carrega, a narração para na hora com o motivo na tela (antes falhava bloco a bloco), e
+  "Carregar agora" e "Liberar a placa" mostram o erro em vez de ficarem calados. Os avisos que mandavam "escolher
+  outra voz" sem dizer qual agora apontam a voz do Gemini, que é grátis e fala o idioma do roteiro.
+
 ## 1.1.1
 - Idioma do vídeo: o campo agora é uma lista de verdade, com 25 opções e "Outro idioma (digitar)". Antes era uma
   caixa de texto que já vinha com "Português (Brasil)" e por isso só mostrava essa sugestão: parecia que o PANDORA só

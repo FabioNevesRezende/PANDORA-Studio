@@ -30,7 +30,7 @@ from ..projeto import ORDEM, Projeto, ordem_de, so_o_que_a_versao_faz
 from ..producao import blocos, edicao
 from ..motion import motion_estilos, pacotes
 from ..producao.ritmo import validar as validar_ritmo
-from .sinal_de_vida import CPU_VISTA, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+from .sinal_de_vida import CPU_VISTA, andamento_dos_blocos, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
 from ..producao.roteiro import chars_por_minuto, normalizar_skills
 from .. import gavetas
 from ..util import PROGRAMA, RAIZ, ler_json
@@ -71,6 +71,9 @@ def _resumo(pasta: Path) -> dict:
     estado = "rodando" if rodando else ("falhou" if falhou else ("pronto" if pronto else "parado"))
     dur = (ler_json(pasta / "audio" / "voz.json", {}) or {}).get("duracao")  # tempo real da narração, quando já existe (achado T028)
     frac, passo = andamento_etapa(pasta, atual) if rodando and atual else (0.0, "")
+    if rodando and (b := andamento_dos_blocos(pasta, ordem, etapas)):  # em blocos o principal só marca o roteiro (relato de 15/12)
+        frac = 0.0 if atual == "render_cenas" else frac  # na junção os blocos já contam o render deles: a barra voltava
+        feitas, atual, passo = feitas + b["feitas"], atual or b["etapa"], passo or b["passo"]
     return {"nome": pasta.name, "titulo": m.get("nome_exibicao") or e.get("titulo", pasta.name), "estilo": e.get("estilo"), "minutos": round(dur / 60, 2) if dur else e.get("duracao_min"),
             "criado": m.get("criado"), "estado": estado, "etapa_atual": atual, "passo_atual": passo, "falhou_em": falhou,
             "sem_sinal_min": max(0, int((time.time() - ultimo_sinal(pasta, pid)) // 60)) if rodando else None,

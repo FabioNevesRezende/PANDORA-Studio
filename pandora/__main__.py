@@ -217,6 +217,8 @@ def _executar(p: Projeto, forcar: str | None, ate: str | None) -> None:
         if nome == "voz" and _esperar_aprovacao(p):
             break
         if em_blocos and nome == "voz":  # cada bloco faz voz → render sozinho; aqui só junta os aprovados
+            if velhas := p.esquecer_rodando(blocos.DENTRO):  # produção inteira que morreu: escondia os blocos (tela em 10%)
+                log(f"  etapas que ficaram rodando de uma produção anterior: {', '.join(velhas)}")
             if not blocos.produzir(p, blocos.forcar_dos_blocos(forcar, forcando), executar):
                 break
             p.rodar("render_cenas", blocos.etapa_juntar, forcar=True)
