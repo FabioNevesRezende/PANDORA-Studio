@@ -36,3 +36,20 @@
 .mp-imagens img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--borda); background: #000; }
 .mp-imagens a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .mp-msg:has(.mp-imagens) { max-width: 100%; }
+/* abas Motores e Estilos e a aba Estilos (1.2.1): o guia de zipar, o Importar estilo e a lista com o quadro de teste */
+.mp-tela .bb-abas { margin-bottom: var(--e1); }
+.mp-tela .bb-abas .aba { display: inline-flex; align-items: center; gap: var(--e1); }
+.mp-guia { display: flex; flex-direction: column; gap: var(--e1); align-items: flex-start; }
+.mp-guia .titulo-secao, .mp-aviso { display: flex; align-items: center; gap: var(--e1); }
+.mp-passos { margin: 0; padding-left: 1.4em; list-style: decimal; display: flex; flex-direction: column; gap: 4px; }
+.mp-aviso { font-size: 13px; }
+.mp-estilos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--e2); }
+.mp-estilo { display: flex; gap: var(--e2); align-items: flex-start; min-width: 0; }
+.mp-estilo-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
+.mp-motivo { overflow-wrap: anywhere; font-size: 13px; }
+.mp-estilo-acoes { display: flex; gap: var(--e1); flex-wrap: wrap; margin-top: 4px; }
+/* o quadro de teste é em pé, como o Short */
+.mp-miniatura { flex: none; display: block; width: 72px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); background: #000; }
+.mp-motor .mp-miniatura { width: 96px; }
+.mp-sem-quadro { display: grid; place-items: center; color: var(--texto-2); }
+.mp-guia .bt:focus-visible, .mp-estilo .bt:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

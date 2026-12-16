@@ -2,18 +2,21 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useCallback, useEffect, useState } from "react";
 import { motion, useReducedMotionConfig } from "motion/react";
-import { AlertTriangle, Blocks, Bot, Drama, MessagesSquare, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, Blocks, Bot, Drama, FileArchive, MessagesSquare, Sparkles, UserRound } from "lucide-react";
 import { api } from "../../api.js";
 import { useAvisar } from "../../casco/avisos.jsx";
 import { hrefDe } from "../../rota.js";
+import Abas from "../bibliotecas/Abas.jsx";
 import { Topo } from "../fila/Topo.jsx";
 import { Chat } from "./Chat.jsx";
+import { Estilos, Miniatura } from "./Estilos.jsx";
 import "../../estilo/fila.css";
 import "../../estilo/mini_painel.css";
 
-const SUB = "Vídeos verticais 9:16 feitos pela sua própria IA, seguindo um dos 3 motores do PANDORA.";
+const SUB = "Vídeos verticais 9:16 feitos pela sua própria IA, seguindo um dos 3 motores do PANDORA ou um estilo que você importou.";
 const FAIXA = "faz Shorts conversando com a sua IA dos Shorts (Claude Code, Codex ou Antigravity, no seu plano). Você escolhe o motor, conta a ideia e responde o que ela perguntar; ela trabalha escondida no seu PC e o vídeo aparece na conversa.";
 const ICONES = { "apresentador-mundo-real": UserRound, "historia-chibi": Drama, "mundo-de-blocos": Blocks };
+const ABAS = [{ id: "motores", nome: "Motores", ico: Blocks }, { id: "estilos", nome: "Estilos", ico: FileArchive }];
 
 function SuaIa({ d }) {
   const ia = d.ias.find(x => x.id === d.ia);
@@ -35,7 +38,8 @@ function SuaIa({ d }) {
   );
 }
 
-// /mini-painel: os Shorts dos 3 motores fixos da versão grátis, feitos pela IA programadora da própria pessoa (16/12/2026)
+// /mini-painel: os Shorts dos 3 motores fixos da versão grátis e dos estilos que a pessoa importou (1.2.1), feitos pela IA
+// programadora da própria pessoa (16/12/2026)
 export default function MiniPainel() {
   const avisar = useAvisar();
   const reduzir = useReducedMotionConfig();
@@ -44,6 +48,7 @@ export default function MiniPainel() {
   const [aberta, setAberta] = useState(null);
   const [ideias, setIdeias] = useState({});
   const [criando, setCriando] = useState("");
+  const [aba, setAba] = useState("motores");
   const ler = useCallback(() => api("/api/mini-painel").then(r => { setD(r); setErro(""); }).catch(e => setErro(e.message)), []);
   useEffect(() => {
     ler();
@@ -52,7 +57,8 @@ export default function MiniPainel() {
   }, [ler]);
   const ia = d && d.ias.find(x => x.id === d.ia);
   const pronta = !!(ia && ia.instalada);
-  const nomeDe = id => ((d && d.motores.find(m => m.id === id)) || {}).nome || id;
+  const opcoes = d ? [...d.motores, ...d.estilos.filter(e => e.estado === "pronto")] : [];  // o estilo entra com o quadro de teste pronto
+  const nomeDe = id => ((d && [...d.motores, ...d.estilos].find(m => m.id === id)) || {}).nome || id;
 
   async function comecar(motor) {
     setCriando(motor);
@@ -84,13 +90,17 @@ export default function MiniPainel() {
 
       {aberta && <Chat id={aberta} nomeDe={nomeDe} aoFechar={() => setAberta(null)} aoMudar={ler} />}
 
-      {d && (
+      {d && <Abas grupo="mp-aba" rotulo="Motores e estilos" abas={ABAS} atual={aba} aoTrocar={setAba} />}
+      {d && aba === "estilos" && <Estilos estilos={d.estilos} pronta={pronta} aoMudar={ler} />}
+
+      {d && aba === "motores" && (
         <div className="mp-grade" data-fn="mp_motores">
-          {d.motores.map((m, i) => {
+          {opcoes.map((m, i) => {
             const Ico = ICONES[m.id] || Sparkles;
             return (
               <motion.section key={m.id} {...entra} transition={reduzir ? undefined : { delay: 0.05 * i }} className="cartao mp-motor" aria-labelledby={`mp-m-${m.id}`}>
                 <h2 id={`mp-m-${m.id}`} className="titulo-secao"><Ico className="ico" />{m.nome}</h2>
+                {m.miniatura > 0 && <Miniatura e={m} />}
                 <p className="texto-p">{m.texto}</p>
                 <p className="texto-p mp-precisa"><strong>Precisa de:</strong> {m.precisa}</p>
                 <label className="rotulo" htmlFor={`mp-ideia-${m.id}`}>A ideia (opcional)</label>

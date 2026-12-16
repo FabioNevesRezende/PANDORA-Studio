@@ -689,6 +689,7 @@
    "arquivos": [
     "src/estilo/mini_painel.css",
     "src/telas/mini_painel/Chat.jsx",
+    "src/telas/mini_painel/Estilos.jsx",
     "src/telas/mini_painel/MiniPainel.jsx"
    ],
    "funcoes": {
@@ -698,7 +699,8 @@
     "mp_motores": "feito",
     "mp_conversas": "feito",
     "mp_chat": "feito",
-    "mp_chat_parar": "feito"
+    "mp_chat_parar": "feito",
+    "mp_importar_estilo": "feito"
    }
   },
   "novo_animado": {

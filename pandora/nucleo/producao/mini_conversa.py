@@ -6,7 +6,8 @@ Antigravity, no plano dela) roda escondida na cópia do motor e segue o manual d
 Cada conversa mora em mini_painel/conversas/<id>/: conversa.json (o que a pessoa disse em cada turno e o processo do
 turno) e turno_<n>.jsonl (a saída da IA, gravada direto em arquivo). A tela relê esses arquivos a cada consulta, então
 fechar e abrir o PANDORA no meio de um turno não perde nada. O motor é copiado para mini_painel/motores/<id>/ na
-primeira conversa (a pasta do programa fica limpa para a atualização) e a IA trabalha nessa cópia.
+primeira conversa (a pasta do programa fica limpa para a atualização) e a IA trabalha nessa cópia. Um estilo que a pessoa
+importou (producao/mini_estilos.py, 1.2.1) também conversa, a partir da pasta dele em mini_painel/estilos/.
 """
 from __future__ import annotations
 
@@ -30,8 +31,10 @@ DADOS = RAIZ / "mini_painel"
 IAS = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 SAIDA = "video_final.mp4"
 IMAGEM = (".png", ".jpg", ".jpeg", ".webp")  # o que o chat mostra quando a IA escreve o caminho sozinho numa linha
-_TRAVA = threading.Lock()
+TRAVA = threading.Lock()
 SEM_API = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")  # com elas a IA cobraria na API
+OCUPADA = ("A sua IA dos Shorts ainda está trabalhando em outra conversa ou no teste de um estilo. Espere ela terminar "
+           "ou pare ela (o teste de um estilo para sozinho em até 30 minutos, ou com Tirar o estilo).")
 
 
 class ErroConversa(ValueError):
@@ -64,8 +67,16 @@ def instalar_motor(motor: str) -> Path:
     return destino
 
 
+def pasta_do_motor(motor: str) -> Path:
+    """Onde a IA trabalha: a cópia do motor fixo ou a pasta do estilo que a pessoa importou (só a da pasta de dados)."""
+    if motor in MOTORES:
+        return DADOS / "motores" / motor
+    from .mini_estilos import pasta_da_skill  # aqui dentro: o estilo usa este módulo para o quadro de teste
+    return pasta_da_skill(motor)
+
+
 def _pasta(cid: str) -> Path:
-    if not re.fullmatch(r"\d{8}-\d{6}-[a-z\-]+", cid or "") or not (DADOS / "conversas" / cid / "conversa.json").is_file():
+    if not re.fullmatch(r"\d{8}-\d{6}-[a-z0-9\-]+", cid or "") or not (DADOS / "conversas" / cid / "conversa.json").is_file():
         raise ErroConversa("Conversa não encontrada.")
     return DADOS / "conversas" / cid
 
@@ -79,7 +90,7 @@ def _gravar(pasta: Path, c: dict) -> None:
     os.replace(tmp, pasta / "conversa.json")
 
 
-def _vivo(turno: dict) -> bool:
+def vivo(turno: dict) -> bool:
     import psutil
     if not turno.get("pid"):  # o processo 0 do Windows sempre existe: turno sem processo nunca está vivo
         return False
@@ -123,22 +134,29 @@ def comando(ia: str, exe: str, sessao: str | None) -> list[str]:
             *(["--conversation", sessao] if sessao else []), "-p"]
 
 
-def _abrir_turno(pasta: Path, c: dict, enviado: str) -> None:
-    exe = programa(c["ia"])
-    motor = instalar_motor(c["motor"])
-    n = len(c["turnos"]) - 1  # o turno que acabou de entrar na lista
-    cmd = comando(c["ia"], exe, c.get("sessao"))
-    pela_entrada = c["ia"] != "antigravity"
+def abrir_ia(ia: str, sessao: str | None, cwd: Path, base: Path, enviado: str) -> dict:
+    """Roda a IA escondida em cwd com o texto enviado; a saída vai para <base>.jsonl e <base>.err, e o vídeo (se sair)
+    para a pasta de base. Devolve {pid, criado}, o que vivo() confere."""
+    cmd = comando(ia, programa(ia), sessao)
+    pela_entrada = ia != "antigravity"
     if not pela_entrada:
         cmd.append(enviado)
-    with open(pasta / f"turno_{n}.jsonl", "wb") as saida, open(pasta / f"turno_{n}.err", "wb") as erros:
-        p = subprocess.Popen(cmd, cwd=motor, env=_ambiente(pasta), stdin=subprocess.PIPE if pela_entrada else subprocess.DEVNULL,
+    with open(f"{base}.jsonl", "wb") as saida, open(f"{base}.err", "wb") as erros:
+        p = subprocess.Popen(cmd, cwd=cwd, env=_ambiente(base.parent), stdin=subprocess.PIPE if pela_entrada else subprocess.DEVNULL,
                              stdout=saida, stderr=erros, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if pela_entrada:
         p.stdin.write(enviado.encode("utf-8"))
         p.stdin.close()
     import psutil
-    c["turnos"][-1].update(pid=p.pid, criado=psutil.Process(p.pid).create_time())
+    return {"pid": p.pid, "criado": psutil.Process(p.pid).create_time()}
+
+
+def _abrir_turno(pasta: Path, c: dict, enviado: str) -> None:
+    motor = instalar_motor(c["motor"]) if c["motor"] in MOTORES else pasta_do_motor(c["motor"])
+    if not motor.is_dir():
+        raise ErroConversa("Este estilo foi tirado do PANDORA. Importe ele de novo para continuar.")
+    n = len(c["turnos"]) - 1  # o turno que acabou de entrar na lista
+    c["turnos"][-1].update(abrir_ia(c["ia"], c.get("sessao"), motor, pasta / f"turno_{n}", enviado))
 
 
 def _conversas():
@@ -153,28 +171,30 @@ def _conversas():
             yield arq, c
 
 
-def _rodando_outra(menos: str | None = None) -> str | None:
-    """Uma conversa por vez: no PC de 8 GB duas IAs renderizando juntas travam tudo."""
+def rodando_outra(menos: str | None = None) -> str | None:
+    """Uma IA do Mini Painel por vez (conversa ou quadro de teste de estilo): no PC de 8 GB duas renderizando juntas
+    travam tudo."""
     for arq, c in _conversas():
-        if arq.parent.name != menos and _vivo(c["turnos"][-1]):
+        if arq.parent.name != menos and vivo(c["turnos"][-1]):
             return arq.parent.name
-    return None
+    from .mini_estilos import testando
+    return testando()
 
 
-def _abertos(*motores: Path) -> list:
+def abertos(*motores: Path) -> list:
     """Os processos que rodam a partir das cópias destes motores: a IA e o que ela abriu (servidor de prévia, Gradle,
     navegador do Flow). Vale também depois que o turno acabou, quando a IA já não é mais a mãe deles."""
     import psutil
-    alvos = [str(m.resolve()).lower() for m in motores]
+    alvos = [re.compile(re.escape(str(m.resolve()).lower()) + r"(?=[\\/\"'\s]|$)") for m in motores]
     achados = []
     for p in psutil.process_iter(["cmdline", "cwd"]):
         texto = (" ".join(p.info["cmdline"] or []) + "\n" + (p.info["cwd"] or "")).lower()
-        if p.pid != os.getpid() and any(a in texto for a in alvos):
+        if p.pid != os.getpid() and any(a.search(texto) for a in alvos):
             achados.append(p)
     return achados
 
 
-def _fechar(processos) -> None:
+def fechar(processos) -> None:
     import psutil
     for p in processos:
         try:
@@ -184,8 +204,9 @@ def _fechar(processos) -> None:
 
 
 def nova(motor: str, ideia: str = "") -> dict:
-    if motor not in MOTORES:
-        raise ErroConversa("Este motor não existe nesta versão do PANDORA.")
+    from .mini_estilos import pronto
+    if motor not in MOTORES and not pronto(motor):
+        raise ErroConversa("Este motor não existe nesta versão do PANDORA (nem como estilo importado que passou no teste).")
     ia = ia_escolhida()
     if not ia:
         raise ErroConversa("Escolha a sua IA dos Shorts em Conexões › IA dos Shorts antes de começar.")
@@ -199,10 +220,10 @@ def nova(motor: str, ideia: str = "") -> dict:
                f"Pedido da pessoa: {pedido}")
     c = {"id": cid, "motor": motor, "ia": ia, "criada": time.strftime("%Y-%m-%d %H:%M"), "sessao": None,
          "turnos": [{"voce": ideia or "Quero fazer um Short com este motor.", "inicio": time.time()}]}
-    with _TRAVA:  # a conferência e a abertura juntas: o clique duplo não abre duas IAs
-        if _rodando_outra():
-            raise ErroConversa("Outra conversa do Mini Painel ainda está trabalhando. Espere ela terminar ou pare ela.")
-        _fechar(_abertos(*(DADOS / "motores" / m for m in MOTORES)))  # o que a conversa anterior deixou aberto
+    with TRAVA:  # a conferência e a abertura juntas: o clique duplo não abre duas IAs
+        if rodando_outra():
+            raise ErroConversa(OCUPADA)
+        fechar(abertos(DADOS / "motores", DADOS / "estilos"))  # o que a conversa ou o teste anterior deixou aberto
         try:
             pasta.mkdir(parents=True)
         except FileExistsError:
@@ -217,13 +238,13 @@ def enviar(cid: str, texto: str) -> dict:
     if not texto:
         raise ErroConversa("Escreva a mensagem.")
     pasta = _pasta(cid)
-    with _TRAVA:
+    with TRAVA:
         c = ler_json(pasta / "conversa.json", {})
-        if _vivo(c["turnos"][-1]):
+        if vivo(c["turnos"][-1]):
             raise ErroConversa("A IA ainda está trabalhando. Espere a resposta dela ou toque em Parar.")
-        if _rodando_outra(cid):
-            raise ErroConversa("Outra conversa do Mini Painel ainda está trabalhando. Espere ela terminar ou pare ela.")
-        c["sessao"] = c.get("sessao") or ler_turno(c["ia"], _texto(pasta / "turno_0.jsonl"))["sessao"]
+        if rodando_outra(cid):
+            raise ErroConversa(OCUPADA)
+        c["sessao"] = c.get("sessao") or ler_turno(c["ia"], ler_texto(pasta / "turno_0.jsonl"))["sessao"]
         if not c["sessao"]:
             raise ErroConversa("A IA não abriu a conversa da primeira vez. Comece uma conversa nova.")
         c["turnos"].append({"voce": texto, "inicio": time.time()})
@@ -237,22 +258,22 @@ def parar(cid: str) -> dict:
     pasta = _pasta(cid)
     c = ler_json(pasta / "conversa.json", {})
     t = c["turnos"][-1]
-    vivo = _vivo(t)
-    if vivo:
+    rodando = vivo(t)
+    if rodando:
         try:
             raiz = psutil.Process(int(t["pid"]))
-            _fechar(raiz.children(recursive=True) + [raiz])  # o render e o navegador que a IA abriu param junto
+            fechar(raiz.children(recursive=True) + [raiz])  # o render e o navegador que a IA abriu param junto
         except psutil.Error:
             pass
-    _fechar(_abertos(DADOS / "motores" / c["motor"]))  # e o que ficou aberto de turnos anteriores
-    if vivo:
+    fechar(abertos(pasta_do_motor(c["motor"])))  # e o que ficou aberto de turnos anteriores
+    if rodando:
         t["parado"] = True
-        with _TRAVA:
+        with TRAVA:
             _gravar(pasta, c)
     return {"ok": True}
 
 
-def _texto(arq: Path) -> str:
+def ler_texto(arq: Path) -> str:
     try:
         return arq.read_bytes().decode("utf-8", errors="replace")
     except OSError:
@@ -286,7 +307,7 @@ def imagem(cid: str, rel: str) -> tuple[Path, str]:
     c = ler_json(_pasta(cid) / "conversa.json", {})
     if not str(rel or "").lower().endswith(IMAGEM):
         raise ErroConversa("Só imagens.")
-    return DADOS / "motores" / c["motor"], str(rel)
+    return pasta_do_motor(c["motor"]), str(rel)
 
 
 def ler(cid: str) -> dict:
@@ -294,18 +315,17 @@ def ler(cid: str) -> dict:
     pasta = _pasta(cid)
     c = ler_json(pasta / "conversa.json", {})
     msgs, estado, atividade = [], "esperando", None
-    motor = DADOS / "motores" / c["motor"]
+    motor = pasta_do_motor(c["motor"])
     for n, t in enumerate(c["turnos"]):
         msgs.append({"de": "voce", "texto": t["voce"]})
-        lido = ler_turno(c["ia"], _texto(pasta / f"turno_{n}.jsonl"))
+        lido = ler_turno(c["ia"], ler_texto(pasta / f"turno_{n}.jsonl"))
         msgs += [_mensagem_da_ia(m, motor) for m in lido["mensagens"]]
-        vivo = n == len(c["turnos"]) - 1 and _vivo(t)
-        if vivo:
+        if n == len(c["turnos"]) - 1 and vivo(t):
             estado, atividade = "trabalhando", lido["atividade"]
         elif t.get("parado"):
             msgs.append({"de": "pandora", "texto": "Você parou a IA aqui. Mande uma mensagem para ela continuar."})
         elif lido["erro"] or not lido["fim"]:
-            motivo = lido["erro"] or _texto(pasta / f"turno_{n}.err").strip()[-300:] or "a IA fechou sem responder"
+            motivo = lido["erro"] or ler_texto(pasta / f"turno_{n}.err").strip()[-300:] or "a IA fechou sem responder"
             msgs.append({"de": "pandora", "texto": f"{IAS[c['ia']]} parou: {motivo}"})
     video = (pasta / SAIDA).is_file()
     if video and estado != "trabalhando":
@@ -319,7 +339,7 @@ def listar() -> list[dict]:
     saida = []
     for arq, c in itertools.islice(_conversas(), 50):
         saida.append({"id": c["id"], "motor": c["motor"], "criada": c.get("criada"), "primeira": c["turnos"][0]["voce"][:120],
-                      "trabalhando": _vivo(c["turnos"][-1]), "video": (arq.parent / SAIDA).is_file()})
+                      "trabalhando": vivo(c["turnos"][-1]), "video": (arq.parent / SAIDA).is_file()})
     return saida
 
 

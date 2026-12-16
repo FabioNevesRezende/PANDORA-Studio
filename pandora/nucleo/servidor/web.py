@@ -1759,8 +1759,14 @@ def _post_estilo_zip(h, partes, tam):  # Trazer estilo novo: .zip ou pasta (rota
     receber(h, tam)
 
 
+def _post_mini_estilo(h, partes, tam):  # Mini Painel › Estilos › Importar estilo: o ZIP da skill (rotas_mini_painel.py)
+    from .rotas_mini_painel import receber_estilo
+    receber_estilo(h, tam)
+
+
 _ROTAS_POST_CRU = [
     ("api/estilos/importar", _post_estilo_zip),
+    ("api/mini-painel/estilos/importar", _post_mini_estilo),
     ("api/vozlab/**", _post_vozlab),
     ("api/mimico/enviar", _post_mimico),
     ("api/projetos/*/enviar-video", _post_enviar_video),
