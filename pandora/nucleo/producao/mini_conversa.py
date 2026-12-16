@@ -34,7 +34,7 @@ IMAGEM = (".png", ".jpg", ".jpeg", ".webp")  # o que o chat mostra quando a IA e
 TRAVA = threading.Lock()
 SEM_API = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")  # com elas a IA cobraria na API
 OCUPADA = ("A sua IA dos Shorts ainda está trabalhando em outra conversa ou no teste de um estilo. Espere ela terminar "
-           "ou pare ela (o teste de um estilo para sozinho em até 30 minutos, ou com Tirar o estilo).")
+           "ou pare ela (Parar a IA, na conversa, ou Parar o teste, na aba Estilos).")
 
 
 class ErroConversa(ValueError):
@@ -154,7 +154,8 @@ def abrir_ia(ia: str, sessao: str | None, cwd: Path, base: Path, enviado: str) -
 def _abrir_turno(pasta: Path, c: dict, enviado: str) -> None:
     motor = instalar_motor(c["motor"]) if c["motor"] in MOTORES else pasta_do_motor(c["motor"])
     if not motor.is_dir():
-        raise ErroConversa("Este estilo foi tirado do PANDORA. Importe ele de novo para continuar.")
+        raise ErroConversa("Este estilo foi tirado do PANDORA. Para usar ele de novo, importe o ZIP e comece uma conversa "
+                          "nova com ele.")
     n = len(c["turnos"]) - 1  # o turno que acabou de entrar na lista
     c["turnos"][-1].update(abrir_ia(c["ia"], c.get("sessao"), motor, pasta / f"turno_{n}", enviado))
 
@@ -185,10 +186,10 @@ def abertos(*motores: Path) -> list:
     """Os processos que rodam a partir das cópias destes motores: a IA e o que ela abriu (servidor de prévia, Gradle,
     navegador do Flow). Vale também depois que o turno acabou, quando a IA já não é mais a mãe deles."""
     import psutil
-    alvos = [re.compile(re.escape(str(m.resolve()).lower()) + r"(?=[\\/\"'\s]|$)") for m in motores]
+    alvos = [re.compile(re.escape(os.path.normcase(str(m.resolve()))) + r"(?=[\\/\"'\s]|$)") for m in motores]
     achados = []
     for p in psutil.process_iter(["cmdline", "cwd"]):
-        texto = (" ".join(p.info["cmdline"] or []) + "\n" + (p.info["cwd"] or "")).lower()
+        texto = os.path.normcase(" ".join(p.info["cmdline"] or []) + "\n" + (p.info["cwd"] or ""))
         if p.pid != os.getpid() and any(a.search(texto) for a in alvos):
             achados.append(p)
     return achados

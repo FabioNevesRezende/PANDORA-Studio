@@ -6,15 +6,15 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 
 ## 1.2.1
 - Mini Painel de Shorts › Estilos: use a skill que você já tem. Zipe a pasta inteira dela (com o SKILL.md na raiz do
-  ZIP ou numa pasta), toque em "Importar estilo" e a sua IA dos Shorts segue o SKILL.md e faz 1 quadro de teste. Com o
+  ZIP ou numa pasta), clique em "Importar estilo" e a sua IA dos Shorts segue o SKILL.md e faz 1 quadro de teste. Com o
   quadro pronto, o estilo aparece com a miniatura e você conversa com ele como com os 3 motores. Se o teste não passar,
   o motivo aparece na tela, com "Testar de novo" e "Tirar o estilo".
 - O estilo importado fica só na sua pasta de dados, fora do código: continua no seu PC quando o PANDORA se atualiza, e
   a conferência do repositório segue barrando motor novo. Vale só para o Mini Painel; o vídeo longo não usa.
 - A IA segue o que o SKILL.md mandar, inclusive rodar programas no seu PC: importe só skill de quem você confia. O ZIP
   tem até 80 MB e 600 arquivos, e ao abrir o ZIP nenhum arquivo é gravado fora da pasta do estilo.
-- Uma IA do Mini Painel por vez: o teste de um estilo espera a conversa que está trabalhando terminar, e o contrário
-  também.
+- Uma IA do Mini Painel por vez: enquanto ela trabalha numa conversa ou no teste de um estilo, o PANDORA não começa
+  outra. Espere ela terminar (ou pare ela) e importe, teste ou converse de novo.
 
 ## 1.2.0
 - Mini Painel de Shorts (na barra lateral e no Início): três motores de vídeo vertical 9:16, Apresentador no mundo

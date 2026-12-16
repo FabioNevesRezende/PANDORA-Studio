@@ -17,6 +17,7 @@
   "mp_conversas": "feito",
   "mp_chat": "feito",
   "mp_chat_parar": "feito",
-  "mp_importar_estilo": "feito"
+  "mp_importar_estilo": "feito",
+  "mp_estilos_importados": "feito"
  }
 }

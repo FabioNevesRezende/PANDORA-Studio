@@ -13,8 +13,10 @@ não perde nada.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
+import stat
 import time
 import uuid
 from pathlib import Path
@@ -42,6 +44,22 @@ TESTE = ("Este estilo acabou de ser importado no PANDORA. Leia primeiro o PANDOR
 
 def _raiz() -> Path:
     return mc.DADOS / "estilos"
+
+
+def _apagar(pasta: Path) -> None:
+    """Apaga a pasta inteira, também o arquivo só leitura (a IA pode ter feito git init ou clone dentro da skill). O que
+    o Windows ainda prender fica para a próxima vez (listar tenta de novo)."""
+    def soltar(funcao, caminho, _erro):
+        os.chmod(caminho, stat.S_IWRITE)
+        funcao(caminho)
+    try:
+        shutil.rmtree(pasta, onexc=soltar)
+    except OSError:
+        pass
+
+
+def _curto(texto: str, n: int = 400) -> str:
+    return texto if len(texto) <= n else texto[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
 def pasta_da_skill(eid: str) -> Path:
@@ -89,8 +107,19 @@ def _cabecalho(skill_md: Path) -> dict:
     """name e description do cabeçalho do SKILL.md (as linhas entre os dois ---), se ele tiver."""
     texto = skill_md.read_text(encoding="utf-8-sig", errors="replace")
     m = re.match(r"---[ \t]*\n(.*?)\n---", texto, re.S)
-    campos = dict(re.findall(r"^(name|description):[ \t]*(.+?)[ \t]*$", m.group(1) if m else "", re.M))
-    return {k: v.strip("'\"").strip() for k, v in campos.items()}
+    linhas = (m.group(1) if m else "").splitlines()
+    campos = {}
+    for n, linha in enumerate(linhas):
+        c = re.match(r"(name|description):[ \t]*(.*?)[ \t]*$", linha)
+        if not c or c.group(1) in campos:
+            continue
+        valor = "" if re.fullmatch(r"[>|][+-]?", c.group(2)) else c.group(2)  # ">-" e "|": o texto vem embaixo
+        for prox in linhas[n + 1:]:  # as linhas com recuo logo abaixo continuam o valor
+            if prox.strip() and not prox[:1].isspace():
+                break
+            valor += " " + prox.strip()
+        campos[c.group(1)] = " ".join(valor.split()).strip("'\"").strip()
+    return campos
 
 
 def _achar_skill(pasta: Path) -> Path:
@@ -136,7 +165,7 @@ def importar(arquivo: Path, nome_zip: str = "") -> dict:
             try:
                 shutil.move(str(skill_md.parent), str(pasta / "skill"))
                 shutil.copyfile(REGRAS, pasta / "skill" / "PANDORA.md")  # as regras da casa vencem as da skill (o PANDORA.md dela, se tinha)
-                gravar_json(pasta / "estilo.json", {"id": eid, "nome": nome, "descricao": (cab.get("description") or "")[:400],
+                gravar_json(pasta / "estilo.json", {"id": eid, "nome": nome, "descricao": _curto(cab.get("description") or ""),
                                                     "importado": time.strftime("%Y-%m-%d %H:%M:%S"), "estado": "novo"})
             except OSError as erro:
                 shutil.rmtree(pasta, ignore_errors=True)
@@ -145,8 +174,14 @@ def importar(arquivo: Path, nome_zip: str = "") -> dict:
         shutil.rmtree(tmp, ignore_errors=True)
     try:
         testar(eid)
-    except (mc.ErroConversa, OSError) as erro:  # o estilo entrou; a lista mostra o estado e o Testar de novo
-        return {"id": eid, "aviso": f"O estilo foi importado, mas o teste não começou: {erro}"}
+    except mc.ErroConversa:  # o estilo entrou; o cartão dele diz por que o teste não começou
+        with mc.TRAVA:
+            e = ler_json(pasta / "estilo.json", {})
+            if e.get("estado") == "novo":  # outra IA começou no meio (o testar já grava o motivo quando a IA não abre)
+                e.update(estado="falhou", motivo="O teste não começou porque a sua IA dos Shorts estava ocupada. "
+                                                 "Clique em Testar de novo quando ela terminar.")
+                gravar_json(pasta / "estilo.json", e)
+        return {"id": eid, "aviso": "O estilo foi importado, mas o teste não começou: o motivo está no cartão dele."}
     return {"id": eid}
 
 
@@ -180,8 +215,30 @@ def testar(eid: str) -> dict:
         gravar_json(pasta / "estilo.json", e)
         (pasta / "skill" / QUADRO).unlink(missing_ok=True)
         (pasta / "miniatura.png").unlink(missing_ok=True)
-        e.update(estado="testando", motivo="",
-                 teste={"inicio": time.time(), **mc.abrir_ia(ia, None, pasta / "skill", pasta / "teste", TESTE)})
+        try:
+            aberta = mc.abrir_ia(ia, None, pasta / "skill", pasta / "teste", TESTE)
+        except OSError as erro:  # o motivo de verdade fica no cartão, e a tela recebe a mesma frase
+            e["motivo"] = (f"O quadro de teste não começou: {mc.IAS.get(ia, 'a IA')} não abriu "
+                           f"({erro.strerror or str(erro) or type(erro).__name__}).")
+            gravar_json(pasta / "estilo.json", e)
+            raise mc.ErroConversa(e["motivo"]) from erro
+        e.update(estado="testando", motivo="", teste={"inicio": time.time(), **aberta})
+        gravar_json(pasta / "estilo.json", e)
+    return {"ok": True}
+
+
+def parar(eid: str) -> dict:
+    """Para o quadro de teste no meio (a IA e o que ela abriu na pasta do estilo); o estilo fica para Testar de novo."""
+    pasta = _pasta(eid)
+    with mc.TRAVA:
+        e = ler_json(pasta / "estilo.json", {})
+        if e.get("estado") != "testando":
+            return {"ok": True}
+        if not mc.vivo(e.get("teste") or {}):  # já tinha acabado: vale o que ela fez
+            _fechar_teste(pasta, e)
+            return {"ok": True}
+        mc.fechar(mc.abertos(pasta / "skill"))
+        e.update(estado="falhou", motivo="Você parou o teste. Clique em Testar de novo quando quiser.")
         gravar_json(pasta / "estilo.json", e)
     return {"ok": True}
 
@@ -203,7 +260,7 @@ def _fechar_teste(pasta: Path, e: dict) -> dict:
         if time.time() - float(t.get("inicio") or 0) < LIMITE:
             return e
         mc.fechar(mc.abertos(pasta / "skill"))
-        e.update(estado="falhou", motivo="O teste passou de 30 minutos e foi parado. Toque em Testar de novo ou tire o estilo.")
+        e.update(estado="falhou", motivo="O teste passou de 30 minutos e foi parado. Clique em Testar de novo ou tire o estilo.")
     elif _imagem_boa(pasta / "skill" / QUADRO):
         shutil.copyfile(pasta / "skill" / QUADRO, pasta / "miniatura.png")
         e.update(estado="pronto", motivo="")
@@ -220,6 +277,8 @@ def _fechar_teste(pasta: Path, e: dict) -> dict:
 def listar() -> list[dict]:
     """Os estilos importados, o mais novo primeiro, com o estado do quadro de teste (fecha o teste que acabou)."""
     saida = []
+    for velho in _raiz().glob(".tirando-*"):  # o que o Windows prendeu ao tirar um estilo
+        _apagar(velho)
     with mc.TRAVA:
         for pasta, e in _estilos():
             if e.get("estado") == "testando":
@@ -247,5 +306,5 @@ def tirar(eid: str) -> dict:
         except OSError as erro:
             raise mc.ErroConversa("Não consegui tirar o estilo: algum programa ainda está usando a pasta dele. Feche e "
                                   "tente de novo.") from erro
-    shutil.rmtree(lixo, ignore_errors=True)  # o que ficar preso some na próxima vez que o Windows soltar; a lista já não mostra
+    _apagar(lixo)
     return {"ok": True}

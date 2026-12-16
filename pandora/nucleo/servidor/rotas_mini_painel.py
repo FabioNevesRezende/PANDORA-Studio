@@ -14,6 +14,7 @@ com a IA dos Shorts da pessoa (pandora/nucleo/producao/mini_conversa.py). Só de
 - POST /api/mini-painel/conversa/<id>/parar      para a IA no meio do turno
 - POST /api/mini-painel/estilos/importar         corpo cru: o ZIP da skill (cabeçalho X-Nome); começa o quadro de teste
 - POST /api/mini-painel/estilo/<id>/testar       refaz o quadro de teste
+- POST /api/mini-painel/estilo/<id>/parar        para o quadro de teste no meio
 - POST /api/mini-painel/estilo/<id>/tirar        apaga o estilo da pasta de dados
 A escolha da IA dos Shorts grava em /api/config (chave ia_shorts).
 """
@@ -25,7 +26,7 @@ from ..producao import mini_conversa as mc
 from ..producao import mini_estilos as me
 from ..producao.motores_mini import MOTORES
 
-ESTILO = {"testar": me.testar, "tirar": me.tirar}
+ESTILO = {"testar": me.testar, "parar": me.parar, "tirar": me.tirar}
 
 
 def _ias() -> list[dict]:

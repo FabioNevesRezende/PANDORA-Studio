@@ -1,12 +1,13 @@
 // PANDORA (versão gratuita) - Copyright (C) 2026 Suavi
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useRef, useState } from "react";
-import { AlertTriangle, FileArchive, ImageOff, LoaderCircle, RotateCcw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, FileArchive, ImageOff, LoaderCircle, RotateCcw, Square, Trash2, Upload } from "lucide-react";
 import { api, enviarArquivo } from "../../api.js";
 import { useAvisar } from "../../casco/avisos.jsx";
 
 const SEM_IA = "Escolha a sua IA dos Shorts (Conexões › IA dos Shorts) para importar e testar estilos.";
-const ESTADO = { novo: "esperando o teste", testando: "a IA está fazendo o quadro de teste", pronto: "pronto para usar", falhou: "o teste não passou" };
+const OCUPADA = "A sua IA dos Shorts está trabalhando numa conversa ou no teste de um estilo. Quando ela terminar, você importa ou testa outro.";
+const ESTADO = { novo: "o teste não começou", testando: "a IA está fazendo o quadro de teste", pronto: "pronto para usar", falhou: "o teste não passou" };
 
 export function Miniatura({ e }) {
   if (e.miniatura)
@@ -16,10 +17,12 @@ export function Miniatura({ e }) {
 
 // aba Estilos do Mini Painel (1.2.1): a pessoa importa a pasta de uma skill zipada e a IA dos Shorts dela faz 1 quadro de
 // teste; com o quadro pronto o estilo entra na aba Motores. Fica só na pasta de dados dela, nunca no código.
-export function Estilos({ estilos, pronta, aoMudar }) {
+export function Estilos({ estilos, pronta, ocupada, aoMudar }) {
   const avisar = useAvisar();
   const arquivo = useRef(null);
   const [enviando, setEnviando] = useState(false);
+  const [fazendo, setFazendo] = useState("");  // o estilo que está sendo tirado ou parado (a varredura leva uns segundos)
+  const porque = !pronta ? SEM_IA : ocupada ? OCUPADA : "";
 
   async function importar(ev) {
     const f = ev.target.files && ev.target.files[0];
@@ -35,7 +38,10 @@ export function Estilos({ estilos, pronta, aoMudar }) {
     }
     setEnviando(false);
   }
-  const acao = (e, oQue) => api(`/api/mini-painel/estilo/${encodeURIComponent(e.id)}/${oQue}`, {}).then(aoMudar).catch(x => avisar(x.message, "erro"));
+  const acao = (e, oQue) => {
+    setFazendo(e.id);
+    api(`/api/mini-painel/estilo/${encodeURIComponent(e.id)}/${oQue}`, {}).then(aoMudar).catch(x => avisar(x.message, "erro")).finally(() => setFazendo(""));
+  };
   const tirar = e => { if (window.confirm(`Tirar o estilo "${e.nome}" do PANDORA? A pasta dele é apagada daqui; o seu ZIP continua com você.`)) acao(e, "tirar"); };
 
   return (
@@ -45,17 +51,17 @@ export function Estilos({ estilos, pronta, aoMudar }) {
         <p className="texto-p">Use a skill que você já tem: a pasta com o arquivo SKILL.md. Ela vira um estilo só do Mini Painel de Shorts (o vídeo longo não usa).</p>
         <ol className="mp-passos texto-p">
           <li>No seu PC, ache a pasta da skill: a que tem o SKILL.md e o que ele usa (scripts, imagens, fontes). Se não sabe onde ela está, pergunte à sua IA.</li>
-          <li>Zipe a pasta inteira: clique nela com o botão direito e escolha Compactar para arquivo ZIP. Se essa opção não aparecer, escolha Mostrar mais opções › Enviar para › Pasta compactada. Até 80 MB e 600 arquivos: deixe de fora a pasta node_modules (programas baixados) e vídeos grandes.</li>
+          <li>Zipe a pasta inteira: clique nela com o botão direito e escolha Compactar para arquivo ZIP. Se essa opção não aparecer, escolha Mostrar mais opções › Enviar para › Pasta compactada. Até 80 MB e 600 arquivos: se a pasta tiver node_modules (programas baixados) ou vídeos grandes, zipe uma cópia sem eles.</li>
           <li>Clique em Importar estilo e escolha o ZIP.</li>
           <li>A sua IA dos Shorts lê o SKILL.md e faz 1 quadro de teste. Com o quadro pronto, o estilo aparece na aba Motores e você conversa com ele como com os outros.</li>
         </ol>
         <p className="texto-p mp-aviso"><AlertTriangle className="ico ico-p" />A IA segue o que o SKILL.md mandar, inclusive rodar programas no seu PC. Importe só skill de quem você confia.</p>
         <input ref={arquivo} type="file" accept=".zip,application/zip" hidden onChange={importar} aria-label="ZIP da skill" />
-        <button type="button" className="bt bt-principal" onClick={() => arquivo.current.click()} disabled={!pronta || enviando}
-          title={pronta ? undefined : SEM_IA}>
+        <button type="button" className="bt bt-principal" onClick={() => arquivo.current.click()} disabled={!!porque || enviando}
+          title={porque || undefined}>
           <Upload className="ico" />{enviando ? "Importando…" : "Importar estilo"}
         </button>
-        {!pronta && <p className="texto-p" role="status">{SEM_IA}</p>}
+        {porque && <p className="texto-p" role="status">{porque}</p>}
       </section>
 
       <section className="cartao" aria-labelledby="mp-importados" data-fn="mp_estilos_importados">
@@ -72,9 +78,12 @@ export function Estilos({ estilos, pronta, aoMudar }) {
                   {e.motivo && <p className="texto-p mp-motivo">{e.motivo}</p>}
                   <div className="mp-estilo-acoes">
                     {(e.estado === "falhou" || e.estado === "novo") && (
-                      <button type="button" className="bt bt-pequeno" onClick={() => acao(e, "testar")} disabled={!pronta} title={pronta ? undefined : SEM_IA}><RotateCcw className="ico ico-p" />Testar de novo</button>
+                      <button type="button" className="bt bt-pequeno" onClick={() => acao(e, "testar")} disabled={!!porque || !!fazendo} title={porque || undefined}><RotateCcw className="ico ico-p" />Testar de novo</button>
                     )}
-                    <button type="button" className="bt bt-pequeno bt-fantasma" onClick={() => tirar(e)}><Trash2 className="ico ico-p" />Tirar o estilo</button>
+                    {e.estado === "testando" && (
+                      <button type="button" className="bt bt-pequeno" onClick={() => acao(e, "parar")} disabled={!!fazendo}><Square className="ico ico-p" />Parar o teste</button>
+                    )}
+                    <button type="button" className="bt bt-pequeno bt-fantasma" onClick={() => tirar(e)} disabled={!!fazendo}><Trash2 className="ico ico-p" />{fazendo === e.id ? "Aguarde…" : "Tirar o estilo"}</button>
                   </div>
                 </div>
               </li>

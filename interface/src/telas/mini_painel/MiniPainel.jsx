@@ -91,7 +91,8 @@ export default function MiniPainel() {
       {aberta && <Chat id={aberta} nomeDe={nomeDe} aoFechar={() => setAberta(null)} aoMudar={ler} />}
 
       {d && <Abas grupo="mp-aba" rotulo="Motores e estilos" abas={ABAS} atual={aba} aoTrocar={setAba} />}
-      {d && aba === "estilos" && <Estilos estilos={d.estilos} pronta={pronta} aoMudar={ler} />}
+      {d && aba === "estilos" && <Estilos estilos={d.estilos} pronta={pronta} aoMudar={ler}
+        ocupada={d.estilos.some(e => e.estado === "testando") || d.conversas.some(c => c.trabalhando)} />}
 
       {d && aba === "motores" && (
         <div className="mp-grade" data-fn="mp_motores">
