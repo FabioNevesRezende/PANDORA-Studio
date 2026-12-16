@@ -945,16 +945,22 @@ def _testar_servico(nome: str) -> dict:
             from .. import midia
             res = midia.bancos._wikimedia("lighthouse", 3, guardada=False)  # teste de conexão: a resposta guardada não vale
             return {"ok": bool(res), "msg": f"{len(res)} resultado(s) de teste"}
-        if nome in ("openrouter", "local"):  # a chamada mais barata possível: lista de modelos do provedor
+        if nome in ("openrouter", "local"):  # a chamada mais barata possível, sem gerar texto
             from ..llm import PROVEDORES
             base = PROVEDORES[nome][0] or c.get("local_llm_url") or "http://127.0.0.1:11434/v1"
             chave = c.get("openrouter_chave") if nome == "openrouter" else None
             if nome == "openrouter" and not chave:
                 return {"ok": False, "msg": "sem chave"}
+            # a lista de modelos do OpenRouter é pública (responde 200 com chave errada): lá só /key confere a chave (401)
+            rota = "/key" if nome == "openrouter" else "/models"
             try:
-                r = requests.get(base.rstrip("/") + "/models", headers={"Authorization": f"Bearer {chave}"} if chave else {}, timeout=10)
-            except requests.exceptions.ConnectionError:  # em português, sem o erro cru da biblioteca (achado T053)
+                r = requests.get(base.rstrip("/") + rota, headers={"Authorization": f"Bearer {chave}"} if chave else {}, timeout=10)
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):  # em português, sem o erro cru (achado T053)
                 return {"ok": False, "msg": "o Ollama/LM Studio não está aberto neste PC" if nome == "local" else "sem conexão com o OpenRouter"}
+            if nome == "openrouter" and r.status_code in (401, 403):
+                return {"ok": False, "msg": f"o OpenRouter recusou a chave (HTTP {r.status_code})"}
+            if nome == "openrouter":  # limite de pedidos ou site fora do ar: a chave pode estar certa
+                return {"ok": r.ok, "msg": "chave aceita" if r.ok else f"o OpenRouter não respondeu direito agora (HTTP {r.status_code}); tente de novo"}
             return {"ok": r.ok, "msg": f"respondeu ({len(r.json().get('data', []))} modelos)" if r.ok else f"recusou: HTTP {r.status_code}"}
         if nome in ("openai", "groq"):
             chave = c.get(f"{nome}_chave")

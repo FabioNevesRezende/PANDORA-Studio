@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import Janela from "../../casco/Janela.jsx";
 import { lerModelos, remover, salvar } from "./dados.js";
-import AvisoGemini from "./AvisoGemini.jsx";
-import AvisoGoogle from "./AvisoGoogle.jsx";
+import AvisoDaChave from "./AvisoDaChave.jsx";
 
 // janela de chave: o campo começa vazio e a chave guardada nunca volta do servidor
 export { Janela };
@@ -71,14 +70,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
   return (
     <Janela titulo={s.nome} aoFechar={aoFechar} pe={pe}>
       <form id="cx-form-chave" className="cx-form" onSubmit={enviar}>
-        {s.aviso === "google" && <AvisoGoogle />}
-        {s.id === "gemini" && <AvisoGemini />}
-        {s.aviso && (
-          <label className="cx-aceite">
-            <input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} />
-            <span>Li o aviso: a cobrança é na minha conta do Google, por minha conta e risco.</span>
-          </label>
-        )}
+        <AvisoDaChave s={s} aceito={aceito} setAceito={setAceito} />
         {s.chave && (
           <label className="cx-campo"><span>Chave de API</span>
             <input className="campo" type="password" autoComplete="off" spellCheck={false} value={chave} onChange={e => setChave(e.target.value)}

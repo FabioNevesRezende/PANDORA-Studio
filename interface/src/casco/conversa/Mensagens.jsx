@@ -8,11 +8,19 @@ import { AVATAR } from "./dados.js";
 
 const semAvatar = ev => { ev.currentTarget.style.visibility = "hidden"; };
 
-function FalaDaPandora({ children, erro, ...resto }) {
+export function FalaDaPandora({ children, erro, ...resto }) {
   return (
     <motion.div className="msg msg-pandora" {...resto}>
       <img className="msg-avatar" src={AVATAR} alt="" onError={semAvatar} />
       <div className="msg-corpo">{children}</div>
+    </motion.div>
+  );
+}
+
+export function FalaDaPessoa({ children, ...resto }) {
+  return (
+    <motion.div className="msg msg-voce" {...resto}>
+      <div className="msg-corpo"><div className="msg-bolha"><p>{children}</p></div></div>
     </motion.div>
   );
 }
@@ -69,9 +77,7 @@ export default function Mensagens(props) {
         </FalaDaPandora>
       )}
       {msgs.map((m, i) => (m.quem === "voce" ? (
-        <motion.div key={i} className="msg msg-voce" {...entra(i)}>
-          <div className="msg-corpo"><div className="msg-bolha"><p>{String(m.texto ?? "")}</p></div></div>
-        </motion.div>
+        <FalaDaPessoa key={i} {...entra(i)}>{String(m.texto ?? "")}</FalaDaPessoa>
       ) : (
         <FalaDaPandora key={i} {...entra(i)}>
           <div className="msg-bolha">

@@ -4,6 +4,18 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.2.2
+- Ajustes › Configure para mim: um chat com a Pandora que deixa o PANDORA pronto com você. Primeiro ela mostra as IAs
+  que achou no seu PC (Claude Code, Codex, Antigravity e OpenCode), cada uma com o Verificar login. Depois pede as
+  chaves de API uma por uma: diz para que serve cada uma, manda o site e o link de criar a chave, e você cola a chave
+  no chat. Ela guarda, testa e diz se funcionou. Não quer alguma? Clique em "Pular chave API".
+- As chaves grátis vêm primeiro (Gemini, Groq, Pixabay, Unsplash, Europeana e Mapillary). As pagas ou por assinatura
+  só entram se você quiser, e cada uma cobra na sua conta do próprio site.
+- A chave fica só no seu PC, no arquivo de configuração do PANDORA, e só vai para o próprio site dela. No chat ela
+  aparece só com os 4 últimos caracteres. Pulou alguma? Volte em Ajustes › Configure para mim quando quiser.
+- Conserto: em Conexões e APIs, o teste da chave do OpenRouter dizia que funcionou com qualquer texto colado. Agora ele
+  confere a chave de verdade, e quando o site está fora do ar ele pede para tentar de novo em vez de recusar a chave.
+
 ## 1.2.1
 - Mini Painel de Shorts › Estilos: use a skill que você já tem. Zipe a pasta inteira dela (com o SKILL.md na raiz do
   ZIP ou numa pasta), clique em "Importar estilo" e a sua IA dos Shorts segue o SKILL.md e faz 1 quadro de teste. Com o

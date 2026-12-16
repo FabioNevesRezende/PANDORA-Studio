@@ -116,8 +116,6 @@ select.campo option { background: #1e142c; color: var(--texto); }
 .cx-cod { font-family: ui-monospace, monospace; font-size: 12px; min-height: 0; }
 .cx-form { display: flex; flex-direction: column; gap: var(--e2); }
 .cx-campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--texto-2); }
-.cx-aceite { display: flex; align-items: flex-start; gap: var(--e1); font-size: 13px; color: var(--texto); cursor: pointer; }
-.cx-aceite input { flex: none; width: 16px; height: 16px; margin-top: 2px; accent-color: var(--lilas); }
 /* a janela abre pelo motion (escala e opacidade): a animação de CSS da base sairia em dobro */
 .cx-janela-fundo, .cx-janela { animation: none; }
 .janela-pe { flex-wrap: wrap; }

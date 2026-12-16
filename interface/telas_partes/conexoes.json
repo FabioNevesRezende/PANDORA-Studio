@@ -10,7 +10,7 @@
   "src/telas/conexoes/Servico.jsx",
   "src/telas/conexoes/FlowPassos.jsx",
   "src/telas/conexoes/flowPassos.js",
-  "src/telas/conexoes/JanelaChave.jsx",
+  "src/telas/conexoes/JanelaChave.jsx", "src/telas/conexoes/AvisoDaChave.jsx",
   "src/telas/conexoes/OutrasIAs.jsx",
   "src/telas/fila/NavConexao.jsx",
   "src/estilo/conexoes.css"

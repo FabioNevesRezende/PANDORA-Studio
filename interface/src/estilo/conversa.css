@@ -140,13 +140,15 @@ body.conversa-aberta .conversa-gaveta {
 .conversa-dia::before, .conversa-dia::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
 
 /* ---------- 3. Mensagens ---------- */
+/* --msg-recuo: o avatar (28px) mais o espaço; o Configure para mim (ajustes.css) alinha o campo da chave por ele */
+:root { --msg-recuo: 36px; }
 .msg { display: flex; align-items: flex-start; gap: var(--e1); min-width: 0; }
 .msg-avatar {
   width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover;
   border: 1px solid var(--borda-ativa);
   background: linear-gradient(135deg, #3a2160, #1a1028);
 }
-.msg-corpo { min-width: 0; display: flex; flex-direction: column; gap: 4px; max-width: calc(100% - 36px); }
+.msg-corpo { min-width: 0; display: flex; flex-direction: column; gap: 4px; max-width: calc(100% - var(--msg-recuo)); }
 .msg-bolha {
   min-width: 0; padding: 12px 14px;
   font-size: 14px; line-height: 1.5; color: var(--texto);
