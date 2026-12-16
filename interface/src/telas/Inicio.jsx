@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { AlignLeft, ArrowUp, ChevronDown, Clapperboard, ExternalLink, Film, Info, Play, Plus, Scissors, Shapes, Smartphone, Sparkles, Video } from "lucide-react";
+import { AlignLeft, ArrowUp, ChevronDown, Clapperboard, ExternalLink, Film, Info, Laugh, Play, Plus, Scissors, Shapes, Smartphone, Sparkles, Video } from "lucide-react";
 import { api } from "../api.js";
 import { abrirAtual, hrefDe } from "../rota.js";
 import { semSinal } from "./projeto/comum.js";
@@ -279,6 +279,9 @@ export default function Inicio({ fila, config }) {
         </motion.a>
         <motion.a {...ITEM} {...SOBE} className="cartao compacto interativo porta-inicio" href={hrefDe("/novo/animado")} title="Vídeo 100% animado: escolha o estilo e conte a ideia" data-fn="inicio_porta_animado">
           <Shapes className="ico" /><strong>Vídeo 100% animado</strong><span className="texto-p">16:9 · o vídeo inteiro desenhado por código</span>
+        </motion.a>
+        <motion.a {...ITEM} {...SOBE} className="cartao compacto interativo porta-inicio" href={hrefDe("/mini-painel")} title="Mini Painel de Shorts: Shorts feitos pela sua IA, com 3 motores" data-fn="inicio_porta_mini_painel">
+          <Laugh className="ico" /><strong>Mini Painel de Shorts</strong><span className="texto-p">9:16 · 3 motores, feitos pela sua IA</span>
         </motion.a>
         {/* versão sem Shorts e Cortes: a porta continua viva e abre a vitrine da função (App.jsx troca a tela pela vitrine) */}
         <motion.a {...ITEM} {...SOBE} className="cartao compacto interativo porta-inicio"

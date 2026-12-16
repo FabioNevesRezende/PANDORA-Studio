@@ -68,7 +68,7 @@ def esperar(tid: str, timeout: int) -> dict:
     """Espera a IA guia responder. Avisa no registro se ninguém estiver conectado (a tarefa fica esperando)."""
     arq, resp = PASTA / f"{tid}.json", PASTA / f"{tid}.resposta.json"
     inicio = linha = time.time()
-    fim, avisado = inicio + timeout, False
+    fim, aviso = inicio + timeout, 0.0
     while time.time() < fim:
         if time.time() - linha >= 300:  # de 5 em 5 min no registro: espera longa não parece produção travada (11/12)
             linha = time.time()
@@ -79,10 +79,18 @@ def esperar(tid: str, timeout: int) -> dict:
             t["estado"] = "respondida"
             gravar_json(arq, t)
             return dados
-        if not avisado and not estado()["conectada"]:
-            log("  aguardando a IA guia: peça à sua IA (Antigravity, Codex...) para se conectar ao PANDORA e "
-                "resolver as tarefas pendentes")
-            avisado = True
+        ultimo = (ler_json(ESTADO, {}) or {}).get("ultimo") or 0
+        if time.time() - ultimo >= CONECTADA_S and time.time() - aviso >= 300:  # de 5 em 5 min, dizendo o que fazer
+            pegada = (ler_json(arq, {}) or {}).get("estado") == "pegada"
+            if not pegada or time.time() - ultimo >= 600:  # pegou e está escrevendo: só depois de 10 min sem sinal
+                aviso = time.time()
+                ha = f"{(aviso - ultimo) / 60:.0f} min"
+                log("  aguardando a IA guia: peça à sua IA (Antigravity, Codex, OpenCode...) para se conectar ao PANDORA e "
+                    "resolver as tarefas pendentes" if not ultimo else
+                    f"  a sua IA pegou a tarefa e está sem dar sinal há {ha}: se a janela dela estiver parada, escreva "
+                    "\"continue\"" if pegada else
+                    f"  a sua IA parou de pegar as tarefas (último sinal há {ha}): na janela dela, escreva \"continue\" "
+                    "para ela voltar a aguardar e responder")
         time.sleep(2)
     t = ler_json(arq, {}) or {}
     t["estado"] = "expirada"

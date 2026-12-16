@@ -1,0 +1,14 @@
+engine/jogo/
+engine/out/
+engine/build/
+engine/.gradle/
+engine/gradle_home/
+engine/jdk/
+engine/ferramentas/
+engine/expanded/
+**/__pycache__/
+*.mp4
+*.wav
+*.mp3
+palavras.json
+words.json

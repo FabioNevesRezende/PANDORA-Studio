@@ -73,5 +73,8 @@
   "vz_guia": "ponte",
   "ce_cerebro_de_quem_pediu": "em_breve",
   "aj_instrucoes": "ponte",
-  "si_perfil_da_maquina": "em_breve"
+  "si_perfil_da_maquina": "em_breve",
+  "mp_voz_para_motor": "feito",
+  "mp_tempo_das_palavras": "feito",
+  "mp_motores_fixos": "feito"
  }}

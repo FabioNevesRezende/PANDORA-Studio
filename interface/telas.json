@@ -226,6 +226,7 @@
    ],
    "funcoes": {
     "cx_lista": "feito",
+    "cx_ia_shorts_porta": "feito",
     "cx_chaves": "feito",
     "cx_validar": "feito",
     "cx_quem_atende": "feito",
@@ -290,6 +291,14 @@
     "cx_ias_conectadas": "feito",
     "cx_plugue": "feito",
     "ia_guia_sem_conexao_avisa": "feito"
+   }
+  },
+  "conexoes_ia_mini": {
+   "arquivos": [
+    "src/telas/conexoes/IaMini.jsx"
+   ],
+   "funcoes": {
+    "cx_ia_shorts": "feito"
    }
   },
   "conversa": {
@@ -496,7 +505,10 @@
     "vz_guia": "ponte",
     "ce_cerebro_de_quem_pediu": "em_breve",
     "aj_instrucoes": "ponte",
-    "si_perfil_da_maquina": "em_breve"
+    "si_perfil_da_maquina": "em_breve",
+    "mp_voz_para_motor": "feito",
+    "mp_tempo_das_palavras": "feito",
+    "mp_motores_fixos": "feito"
    }
   },
   "inicio": {
@@ -523,6 +535,7 @@
     "codex_comando_copiar": "feito",
     "instalador_aviso_ia_final": "feito",
     "barra_marca": "feito",
+    "inicio_porta_mini_painel": "ponte",
     "buscar_atualizacao_gratis": "feito",
     "conserte_o_pandora": "feito",
     "conserte_consertos_confirmados": "feito",
@@ -670,6 +683,22 @@
    ],
    "funcoes": {
     "marlene_parceira": "feito"
+   }
+  },
+  "mini_painel": {
+   "arquivos": [
+    "src/estilo/mini_painel.css",
+    "src/telas/mini_painel/Chat.jsx",
+    "src/telas/mini_painel/MiniPainel.jsx"
+   ],
+   "funcoes": {
+    "mp_mini_painel": "feito",
+    "mp_dica_criador": "feito",
+    "mp_ia_dos_shorts": "feito",
+    "mp_motores": "feito",
+    "mp_conversas": "feito",
+    "mp_chat": "feito",
+    "mp_chat_parar": "feito"
    }
   },
   "novo_animado": {

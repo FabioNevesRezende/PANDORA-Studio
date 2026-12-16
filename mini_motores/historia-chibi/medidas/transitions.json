@@ -1,0 +1,147 @@
+[
+ {
+  "at": 7.9,
+  "fps": 60.0,
+  "t_start": 7.7333,
+  "t_end": 8.6,
+  "frames": 53,
+  "duration_s": 0.8834,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.254,
+   0.737,
+   0.839,
+   0.858,
+   0.885,
+   0.937,
+   0.986
+  ],
+  "spatial_coherence": 0.62,
+  "type": "dissolve"
+ },
+ {
+  "at": 15.8,
+  "fps": 60.0,
+  "t_start": 15.5333,
+  "t_end": 16.1167,
+  "frames": 36,
+  "duration_s": 0.6001,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.053,
+   0.228,
+   0.393,
+   0.567,
+   0.76,
+   0.919,
+   0.987
+  ],
+  "spatial_coherence": 0.74,
+  "type": "dissolve"
+ },
+ {
+  "at": 20.4,
+  "fps": 60.0,
+  "t_start": 20.3,
+  "t_end": 20.8833,
+  "frames": 36,
+  "duration_s": 0.6,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.04,
+   0.411,
+   0.543,
+   0.529,
+   0.583,
+   0.629,
+   0.995
+  ],
+  "spatial_coherence": 0.74,
+  "type": "dip-to-dark"
+ },
+ {
+  "at": 26.95,
+  "fps": 60.0,
+  "t_start": 26.6667,
+  "t_end": 27.5,
+  "frames": 51,
+  "duration_s": 0.85,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.124,
+   0.213,
+   0.93,
+   0.94,
+   0.952,
+   0.97,
+   0.984
+  ],
+  "spatial_coherence": 0.69,
+  "type": "dissolve"
+ },
+ {
+  "at": 35.57,
+  "fps": 60.0,
+  "t_start": 35.47,
+  "t_end": 35.9033,
+  "frames": 27,
+  "duration_s": 0.45,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.038,
+   0.758,
+   0.759,
+   0.772,
+   0.833,
+   0.909,
+   1.0
+  ],
+  "spatial_coherence": 0.82,
+  "type": "shape-reveal",
+  "centre_px_1080p": [
+   924,
+   459
+  ],
+  "radius_at_50pct_px_1080p": 690,
+  "note": "reveal that is not a straight/chevron wipe (iris, blob, morph). Open the key frames around t_start..t_end, name the shape, measure the ring/rim by eye"
+ },
+ {
+  "at": 38.5,
+  "fps": 60.0,
+  "t_start": 38.3667,
+  "t_end": 39.1333,
+  "frames": 47,
+  "duration_s": 0.7833,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.31,
+   0.469,
+   0.503,
+   0.515,
+   0.729,
+   0.868,
+   0.942
+  ],
+  "spatial_coherence": 0.63,
+  "type": "dissolve"
+ },
+ {
+  "at": 43.7,
+  "fps": 60.0,
+  "t_start": 43.4833,
+  "t_end": 43.9167,
+  "frames": 27,
+  "duration_s": 0.4501,
+  "progress_at_norm_t[.08,.24,.4,.55,.7,.87,1]": [
+   0.052,
+   0.075,
+   0.093,
+   0.873,
+   0.86,
+   0.888,
+   0.992
+  ],
+  "spatial_coherence": 0.79,
+  "type": "shape-reveal",
+  "centre_px_1080p": [
+   993,
+   491
+  ],
+  "radius_at_50pct_px_1080p": 743,
+  "note": "reveal that is not a straight/chevron wipe (iris, blob, morph). Open the key frames around t_start..t_end, name the shape, measure the ring/rim by eye"
+ }
+]

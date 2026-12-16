@@ -39,9 +39,11 @@ ETAPAS = {"roteiro": etapa_roteiro, "voz": etapa_voz, "tempos": etapa_tempos, "d
           # funções que não vêm em toda versão: o módulo só é carregado quando a etapa roda (pandora/nucleo/opcionais.py)
           **{n: _so_com(m, f) for n, (m, f) in getattr(modulo("etapas_pagas"), "ETAPAS", {}).items()}}
 
-# avisos que pedem um olhar humano antes de montar (os demais são só informativos)
+# avisos que pedem um olhar humano antes de montar (os demais são só informativos). BANCO_INDISPONIVEL saiu (16/12): o banco
+# que cai fica de fora uns minutos e a busca segue nos outros; uma queda de segundos do Internet Archive virava "1 pendência"
+# no Arquivo final e podia pausar a produção antes da montagem
 PENDENCIAS = {"ROTEIRO_PENDENCIA", "IA_REPROVADA", "TEMPOS_FRACOS", "VOZLAB_DESLIGADO", "VOZLAB_SEM_PERFIL",
-              "JUIZ_INDISPONIVEL", "BANCO_INDISPONIVEL", "REVISOR_VISUAL_FALHOU", "REVISOR_VISUAL_PENDENTE",
+              "JUIZ_INDISPONIVEL", "REVISOR_VISUAL_FALHOU", "REVISOR_VISUAL_PENDENTE",
               "REVISOR_VISUAL_SEM_RESPOSTA", "VOZ_OUVIR", "ANIMADO_PENDENTE", "ANIMADO_AJUSTES", "ANIMADO_SEM_SOM"}
 
 
@@ -292,6 +294,8 @@ def main(argv=None) -> int:
     pagos = modulo("comandos_pagos")  # comandos das funções que não vêm em toda versão (sem o arquivo, nem aparecem)
     if pagos:
         pagos.registrar(sub)
+    from .nucleo.producao import mini_ferramentas  # as ferramentas que os motores do Mini Painel chamam (voz e tempo das palavras)
+    mini_ferramentas.registrar(sub)
     mo = sub.add_parser("miniatura-modelo", help="modelo de capa de um canal: mapeia as capas do(s) canal(is) de referência (pandora/nucleo/producao/miniatura_modelo.py)")
     mo.add_argument("--canal", required=True, help="nome do canal como está no projeto (campo canal)")
     mo.add_argument("--referencia", action="append", default=[], help="link do canal de referência (repita para mais de um); "
@@ -303,6 +307,8 @@ def main(argv=None) -> int:
     if lic and a.cmd not in ("web", "mcp"):
         lic.exigir_na_linha_de_comando()
     if pagos and (feito := pagos.rodar(a, executar)) is not None:
+        return feito
+    if (feito := mini_ferramentas.rodar(a)) is not None:
         return feito
     if a.cmd == "miniatura-modelo":
         from .nucleo.producao.miniatura_modelo import modelar

@@ -700,6 +700,16 @@ def banco_respondeu(nome: str, onde: int = 0) -> None:
             _BANCOS.pop(nome)
 
 
+def _motivo(e: Exception) -> str:
+    """A queda em palavras simples (antes ia o texto cru: "ConnectTimeout: HTTPSConnectionPool(host='archive.org'...")."""
+    if isinstance(e, (requests.exceptions.Timeout, TimeoutError)):
+        return "não respondeu a tempo"
+    if isinstance(e, (requests.exceptions.ConnectionError, ConnectionError)):
+        return "não deu para conectar"
+    cod = getattr(getattr(e, "response", None), "status_code", None)
+    return f"respondeu com erro (HTTP {cod})" if cod else f"falhou ({type(e).__name__})"
+
+
 def banco_falhou(nome: str, e: Exception, p, onde: int = 0) -> None:
     """Banco que falha: UM aviso por queda (na 1ª falha) e, com 2 falhas seguidas, ele fica de fora por 5 min. Antes
     cada busca insistia no banco fora do ar (prazo de 30 s por chamada: 50 a 150 min perdidos num vídeo de 400 planos)
@@ -724,7 +734,7 @@ def banco_falhou(nome: str, e: Exception, p, onde: int = 0) -> None:
         p.aviso("BANCO_INDISPONIVEL", (f"{nome}: limite de pedidos da chave atingido (ou a chave foi recusada, HTTP {cod}): "
                 f"fica de fora por ~{pausa // 60} min; se repetir, confira a chave em Conexões e APIs" if nome in COM_CHAVE
                 else f"{nome}: limite de pedidos atingido (HTTP {cod}): fica de fora por ~{pausa // 60} min") if limite
-                else f"{nome}: {type(e).__name__}: {str(e)[:120]}")
+                else f"{nome}: {_motivo(e)}; a busca segue nos outros bancos")
     if pausar:
         log(f"  banco {nome} {'no limite da chave' if limite else f'falhou {BANCO_FALHAS} vezes seguidas'}: fica de fora por "
             f"{pausa // 60} min; a busca segue nos outros")

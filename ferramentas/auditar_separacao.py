@@ -38,11 +38,16 @@ PAGOS = (
     # guias das funções pagas
     "guias/cortes", "guias/mimico", "guias/roteiro/mimico",
 )
+# Os motores desta versão são fixos (pedido de 16/12/2026): o História de palito no vídeo 100% animado e os 3 do Mini Painel
+# de Shorts. Nenhum motor novo entra nesta versão do PANDORA; o resto do código continua livre para adaptar (LICENSE.md).
+MOTORES_FIXOS = {"motores": {"palito-historia"},
+                 "mini_motores": {"apresentador-mundo-real", "historia-chibi", "mundo-de-blocos"}}
+REGISTRO_MINI = "pandora/nucleo/producao/motores_mini.py"
 # pastas em que só pode existir o que está na lista (o resto seria função nova da versão Pro que escapou)
 SO_ISTO = {"pandora/estudios": {"__init__.py", "longo", "voz"},  # gavetas: o servidor liga toda pasta que achar aqui
            "pandora/nucleo/shorts": {"__init__.py", "idiomas.py"},  # idiomas.py é a tradução do vídeo longo
            "pandora/nucleo/mimico": {"__init__.py"},
-           "motores": {"palito-historia"}}  # vídeo 100% animado: só o História de palito; os outros motores são da versão Pro
+           **MOTORES_FIXOS}  # vídeo 100% animado: só o História de palito; os outros motores são da versão Pro
 # textos que só as telas pagas e a interface de antes carregam: não podem estar na interface já montada
 NA_TELA = ('"/api/shorts', '"/api/conta', '"/api/licenca', "/chat#")
 FORA = ["shorts", "cortes", "mimico", "conta"]
@@ -55,6 +60,20 @@ def arquivos_pagos(pasta: Path) -> list[str]:
     for rel, pode in SO_ISTO.items():
         if (pasta / rel).is_dir():
             falhas += [f"sobra em {rel}: {x.name}" for x in sorted((pasta / rel).iterdir()) if x.name not in pode and x.name != "__pycache__"]
+    return falhas
+
+
+def motores_fixos(pasta: Path) -> list[str]:
+    """Cada motor fixo está na pasta dele e o registro do Mini Painel tem exatamente os 3 (a sobra, arquivos_pagos acusa)."""
+    falhas = [f"falta o motor {rel}/{m}" for rel, ms in MOTORES_FIXOS.items() for m in sorted(ms) if not (pasta / rel / m).is_dir()]
+    try:
+        arvore = ast.parse((pasta / REGISTRO_MINI).read_text(encoding="utf-8"))
+        registro = next(set(ast.literal_eval(n.value)) for n in arvore.body if isinstance(n, ast.Assign)
+                        and any(getattr(a, "id", "") == "MOTORES" for a in n.targets))
+    except (OSError, SyntaxError, ValueError, StopIteration):
+        return falhas + [f"{REGISTRO_MINI} sem a lista MOTORES"]
+    if registro != MOTORES_FIXOS["mini_motores"]:
+        falhas.append(f"{REGISTRO_MINI} registra {sorted(registro)}; esta versão só tem {sorted(MOTORES_FIXOS['mini_motores'])}")
     return falhas
 
 
@@ -226,6 +245,7 @@ def ao_vivo(pasta: Path) -> list[str]:
 
 CONFERENCIAS = (
     ("Nenhum arquivo de função paga na pasta", arquivos_pagos),
+    ("Só os motores fixos desta versão, nenhum motor novo", motores_fixos),
     ("Nenhum import aponta para arquivo que não veio", imports_soltos),
     ("A interface montada não traz tela paga", interface_montada),
     ("As chaves de corte estão no lugar", chaves),

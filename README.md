@@ -22,7 +22,7 @@ Agora você produz quantos vídeos quiser direto no seu PC — limitado apenas p
 
 Estúdio local que transforma uma ideia em vídeo longo (16:9) pronto: pesquisa, roteiro, narração, direção, motion e montagem. O programa roda no seu computador; o texto (roteiro e direção) é escrito pela IA da sua conta.
 
-Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-16 · versão 1.1.2. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
+Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-16 · versão 1.2.0. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
 
 **Quer instalar já?** Vá para [Como instalar e abrir, em 3 passos](#como-instalar-e-abrir-em-3-passos). Mas leia a página antes: tem muita coisa aqui dentro que você não espera de um programa gratuito.
 
@@ -244,7 +244,19 @@ No PANDORA, mesmo que o vídeo montado sozinho não tenha ficado suficiente, voc
 
 O 19º é o **História de palito**, em **Vídeo 100% animado**: o vídeo longo inteiro desenhado por código, com bonecos de palito. A IA escreve as cenas e o PANDORA grava o vídeo na sua placa de vídeo. Precisa de uma IA que grave os arquivos das cenas: o Claude Code, ou a sua IA (o Codex também) ligada pelo plugue do PANDORA. Nesta primeira versão ele sai sem legenda e sem miniatura. O vídeo de teste dele é o número 13 da lista dos motores, mais abaixo.
 
-### 8. 10 vozes prontas, clonagem e voz por descrição
+### 8. Mini Painel de Shorts: 3 motores, feitos pela sua própria IA
+
+Três motores de vídeo vertical 9:16: **Apresentador + mundo real**, **História chibi** e **Mundo de cubos** (os vídeos 4, 7 e 18 da lista dos motores, mais abaixo). Você escolhe o motor, conta a ideia e conversa com a sua IA dos Shorts: o Claude Code, o Codex ou o Antigravity instalado no seu PC, usando o seu próprio plano. Ela trabalha escondida, pergunta o que precisa e o vídeo aparece na conversa. A narração sai com a voz que você escolheu no PANDORA.
+
+- Os motores fazem exatamente o que você pedir: quanto melhor a sua descrição, melhor o vídeo.
+- Nenhum motor gasta créditos de vídeo de site nenhum.
+- O Mundo de cubos grava dentro do próprio Minecraft Java: é preciso ter o jogo comprado e instalado. Ele tem licença
+  própria: grátis, sem vender nem cobrar acesso, e cópia só pelo GitHub (quem repassar o PANDORA em outro lugar tira a
+  pasta `mini_motores/mundo-de-blocos`).
+- O Apresentador e a História chibi animam com o Remotion, que a IA instala na primeira vez: grátis para pessoa e
+  empresa de até 3 pessoas; empresa maior precisa da licença de empresa dele.
+
+### 9. 10 vozes prontas, clonagem e voz por descrição
 
 <img src="docs/readme/vozes.png" alt="A biblioteca de vozes, com as 10 vozes prontas" width="100%">
 
@@ -257,11 +269,11 @@ O motor de voz (OmniVoice) roda dentro do PANDORA, na sua placa de vídeo.
 - **Voz de fora, se você quiser:** Fish Audio, ElevenLabs ou Google Text-to-Speech, com a sua chave.
 - **Estúdio de narração:** texto de até 50.000 caracteres, pausas, velocidade, e refazer só os blocos ruins.
 
-### 9. Trilha, efeitos sonoros e mixagem
+### 10. Trilha, efeitos sonoros e mixagem
 
 Música de fundo que abaixa quando a voz fala, efeitos no instante da ação e uma prévia da mixagem antes de aplicar. A trilha vem de um acervo livre, baixada a cada vídeo com o crédito do autor, e você também adiciona os seus sons.
 
-### 10. Conexões: você liga o que quiser, ou nada
+### 11. Conexões: você liga o que quiser, ou nada
 
 APIs externas (serviços de fora) são opcionais. Dá para conectar, com a sua conta:
 
@@ -270,33 +282,33 @@ APIs externas (serviços de fora) são opcionais. Dá para conectar, com a sua c
 - **IAs por chave:** OpenAI e OpenRouter para o texto; OpenAI e Gemini para as imagens.
 - **Programas de IA no seu PC:** Claude Code, Codex e outros.
 
-### 11. IA de texto: você escolhe qual IA faz cada função
+### 12. IA de texto: você escolhe qual IA faz cada função
 
 Uma IA para escrever, outra para dirigir, outra para olhar as imagens. Você escolhe a principal e a reserva de cada função, ou deixa tudo numa só.
 
 **Tem mais isso ainda:**
 
-### 12. Cidade Pandora
+### 13. Cidade Pandora
 
 <img src="docs/readme/cidade-pandora.webp" alt="A Cidade Pandora: cada canal é uma rua e cada etapa do vídeo é uma casa" width="100%">
 
 Está ficando popular montar a sua própria cidade de IA. Você não precisa montar: aqui ela já vem pronta. Cada canal vira uma rua e cada etapa do vídeo uma casa, com o estado real da produção. Clicar numa casa abre a ficha dela, com o atalho para o vídeo que está ali.
 
-### 13. Oráculo: os seus canais, no seu computador
+### 14. Oráculo: os seus canais, no seu computador
 
 <img src="docs/readme/oraculo.png" alt="O Oráculo, com a carteira de canais, os próximos conteúdos e as notas" width="100%">
 
 Carteira de canais, conteúdos, agenda em mês ou lista, briefing de cada canal, notas e logins. Tudo guardado só no seu computador.
 
-### 14. Entrega completa
+### 15. Entrega completa
 
 Exportar o vídeo em H.264, a legenda `.srt`, os créditos, a narração e a miniatura. Dá para gerar o mesmo vídeo em inglês e em espanhol.
 
-### 15. Instalação e ajuste guiados pela sua própria IA
+### 16. Instalação e ajuste guiados pela sua própria IA
 
 O repositório traz o [`INSTALAR-COM-IA.md`](INSTALAR-COM-IA.md): você abre o seu assistente de IA na pasta do PANDORA e cola o pedido pronto. A IA mede o computador, avisa se ele não dá conta, instala, ajusta os números do programa para ele e confere o resultado.
 
-### 16. Código aberto, sem caixa-preta
+### 17. Código aberto, sem caixa-preta
 
 Você lê, estuda e modifica à vontade. O pipeline inteiro está aberto e documentado:
 
@@ -390,7 +402,7 @@ Um estúdio só para Shorts, com biblioteca própria, separada dos vídeos longo
 
 ### 3. Os 19 motores de animação, em vídeo
 
-Cada vídeo abaixo é um teste feito num motor do PANDORA. São 19 motores e 20 vídeos (o Megaprojetos 3D tem dois). O Blocos já roda no Pro e o História de palito já vem no Gratuito, em Vídeo 100% animado; os outros entram nas atualizações.
+Cada vídeo abaixo é um teste feito num motor do PANDORA. São 19 motores e 20 vídeos (o Megaprojetos 3D tem dois). O Blocos já roda no Pro. O História de palito já vem no Gratuito, em Vídeo 100% animado, e o Apresentador + mundo real, a História chibi e o Mundo de cubos vêm no Gratuito, no Mini Painel de Shorts. Os outros entram nas atualizações.
 
 <table>
 <tr>
@@ -417,7 +429,7 @@ https://github.com/user-attachments/assets/8edb0f3e-798a-4644-a0fb-7aba7af609d7
 </td>
 <td width="25%" align="center" valign="top">
 
-**4. Apresentador + mundo real**
+**4. Apresentador + mundo real** (já vem no Gratuito)
 
 https://github.com/user-attachments/assets/7816710b-066c-45ee-a5fe-3bdc219722ec
 
@@ -440,7 +452,7 @@ https://github.com/user-attachments/assets/d5566d00-85ec-4dbd-94e4-73bfbb002a4a
 </td>
 <td width="25%" align="center" valign="top">
 
-**7. História chibi**
+**7. História chibi** (já vem no Gratuito)
 
 https://github.com/user-attachments/assets/56ad2908-994a-465c-9eec-61675d33d794
 
@@ -530,7 +542,7 @@ https://github.com/user-attachments/assets/1d208fb7-368a-43ce-89a8-5358f8f2fb56
 </td>
 <td width="25%" align="center" valign="top">
 
-**18. Mundo de cubos**
+**18. Mundo de cubos** (já vem no Gratuito)
 
 https://github.com/user-attachments/assets/f22a8c7b-28e5-4ee4-99b1-519287c5b05b
 

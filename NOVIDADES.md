@@ -4,6 +4,27 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.2.0
+- Mini Painel de Shorts (na barra lateral e no Início): três motores de vídeo vertical 9:16, Apresentador no mundo
+  real, História chibi e Mundo de cubos. Você escolhe o motor, conta a ideia e conversa com a sua IA dos Shorts: ela
+  trabalha escondida no seu PC, pergunta o que precisa e o vídeo aparece na conversa, para assistir e baixar.
+- IA dos Shorts (Conexões › IA dos Shorts): escolha o Claude Code, o Codex ou o Antigravity instalado no seu PC. Ela
+  usa o seu próprio plano (cada vídeo gasta um pedaço da cota). Ela roda comandos sozinha, sem pedir licença a cada
+  passo, e o manual do motor manda ela trabalhar só na pasta dele. "Parar a IA" fecha também o que ela deixou aberto.
+- A narração dos motores sai com a voz que você escolheu no PANDORA, e a legenda anda junto com cada palavra.
+- Mundo de cubos: grava dentro do próprio Minecraft Java. É preciso ter o jogo comprado e instalado; ele abre pelo
+  lançador oficial, com a sua conta.
+- Os motores nunca gastam créditos de vídeo de nenhum site: as imagens que eles pedem ao Google Flow são só imagens.
+- Os motores desta versão são fixos (os três do Mini Painel e o História de palito): a conferência do repositório
+  barra motor novo. O resto do código continua livre para adaptar.
+- Google Flow na tela nova (dezembro): o "Conferir login" volta a reconhecer a conta entrada, o pedido é enviado pelo
+  botão de gerar e o aviso de "verificação de robô" só aparece quando há mesmo um desafio na tela.
+- IA guia: o OpenCode não para mais no meio do vídeo esperando você digitar. Se a sua IA parar de pegar as tarefas,
+  o registro diz isso e o que escrever para ela voltar, em vez de pedir para "se conectar".
+- Banco de vídeos que cai por alguns segundos (por exemplo, o Internet Archive sem responder) não vira mais "1 pendência"
+  no Arquivo final, nem pausa a produção antes da montagem: ele fica de fora uns minutos, a busca segue nos outros e o
+  aviso diz isso em português, sem o erro técnico.
+
 ## 1.1.2
 - Produção em blocos: a porcentagem e a etapa andam com os blocos. Antes a lista ficava parada em 10% e a tela em
   "produzindo" durante horas, enquanto cada bloco narrava e fazia as cenas na pasta dele.

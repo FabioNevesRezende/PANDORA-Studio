@@ -1,0 +1,20 @@
+{
+ "tela": "mini_painel",
+ "rotas": {
+  "/mini-painel": "src/telas/mini_painel/MiniPainel.jsx"
+ },
+ "arquivos": [
+  "src/telas/mini_painel/MiniPainel.jsx",
+  "src/telas/mini_painel/Chat.jsx",
+  "src/estilo/mini_painel.css"
+ ],
+ "funcoes": {
+  "mp_mini_painel": "feito",
+  "mp_dica_criador": "feito",
+  "mp_ia_dos_shorts": "feito",
+  "mp_motores": "feito",
+  "mp_conversas": "feito",
+  "mp_chat": "feito",
+  "mp_chat_parar": "feito"
+ }
+}

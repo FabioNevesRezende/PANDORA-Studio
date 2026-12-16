@@ -191,7 +191,7 @@ def _revisao(m: dict, pasta: Path, d: dict) -> list[dict]:
     rel = d.get("relatorio") or {}
     itens = [
         ("Coerência com a fala", ok("direcao"), conta("MOTION_SEM_EVIDENCIA", "ROTEIRO_PENDENCIA"), "dado sem evidência ou pendência no roteiro"),
-        ("Origem dos materiais", ok("midia"), conta("IA_REPROVADA", "DOWNLOAD_FALHOU", "IMAGEM_IA_FALHOU", "BANCO_INDISPONIVEL", "YOUTUBE_FALHOU"), "material trocado ou reprovado"),
+        ("Origem dos materiais", ok("midia"), conta("IA_REPROVADA", "DOWNLOAD_FALHOU", "IMAGEM_IA_FALHOU", "YOUTUBE_FALHOU"), "material trocado ou reprovado"),
         ("Legendas e tempos", ok("legenda") and ok("tempos"), conta("TEMPOS_FRACOS"), "tempos estimados demais"),
         ("Equilíbrio do áudio", ok("voz"), 0 if d.get("voz") and abs((d["voz"].get("lufs") or -14) + 14) <= 1.5 else 1, "volume fora de -14 LUFS"),
         ("Arquivo final", ok("montagem") or bool(d.get("video")), sum(1 for v in (rel.get("criterios") or {}).values() if not v), "critério reprovado"),
