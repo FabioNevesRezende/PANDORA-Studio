@@ -4,6 +4,14 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.5.1
+- **ChatGPT:** o **Conferir login** dizia "sem login" mesmo com a conta entrada, porque o ChatGPT mudou a página e a
+  caixa de texto que o PANDORA procurava sumiu. Agora ele confere a sessão do próprio site, e o ChatGPT volta a entrar
+  na geração das imagens. A extensão também acha a caixa nova.
+- Se a página do ChatGPT ou do Flow mudar de novo e o PANDORA não achar onde gerar, esse gerador fica de lado no resto
+  do vídeo, com um aviso, em vez de cada cena esperar um minuto à toa.
+- Se o ChatGPT pedir a verificação de robô ("Um momento…"), o aviso diz isso, em vez de mandar você entrar de novo.
+
 ## 1.5.0
 - Botão **Pegar minha API** em Conexões, em cada serviço que usa chave (Pexels, Pixabay, Unsplash, Europeana,
   Mapillary, Epidemic Sound, Fish Audio, ElevenLabs, Google Text-to-Speech, OpenAI, Gemini, OpenRouter e Groq): abre o

@@ -97,7 +97,8 @@ def gerar_ia(prompt: str, sufixo: str, destino, semente: int, retrato: bool = Fa
             if so_flow:
                 _falhou_no_flow(prov, str(e))
             # o externo não entra na lista de pulados: ele mesmo falha na hora sem leitor e volta sozinho quando a fila é lida
-            if prov != "externo" and any(m in str(e) for m in ("sem login", "robô", "não encontrado", "não instalado")):
+            # "mudou": a página do site mudou e não há onde gerar; cada cena esperaria 60 s à toa (1.5.1)
+            if prov != "externo" and any(m in str(e) for m in ("sem login", "robô", "não encontrado", "não instalado", "mudou")):
                 pular(prov, str(e))
                 if "sem login" in str(e) and prov in ("flow", "chatgpt"):
                     marcar_sem_login(prov, True)
@@ -149,6 +150,7 @@ def pular(prov: str, motivo: str) -> None:
     _PULADOS[prov] = ("verificação de robô: resolva no navegador do PANDORA, em Conexões" if "robô" in m
                         else "o navegador para ele não foi encontrado: instale o Chrome, o Edge ou o Brave" if "não encontrado" in m
                         else "limite de imagens da conta ou site travado: 2 esperas seguidas sem imagem" if "tempo esgotado" in m or "nenhuma imagem" in m
+                        else "a página do site mudou e o PANDORA não achou onde gerar: procure uma atualização em Buscar atualização" if "mudou" in m
                         else motivo[:160])
 
 
