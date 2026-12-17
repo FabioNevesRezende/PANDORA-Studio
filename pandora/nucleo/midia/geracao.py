@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from ..util import PROGRAMA, RAIZ, gravar_json, ler_json, log, sha
 from . import julgamento
+from .janela_login import liberar_perfil, perfil_em_uso
 
 
 # ---------------- geração por IA ----------------
@@ -284,19 +285,6 @@ def comando_login(navegador: str, perfil, provedor: str) -> list[str]:
     return [navegador, f"--user-data-dir={perfil}", "--no-first-run", "--no-default-browser-check", SITES_NAV[provedor]]
 
 
-def perfil_em_uso(perfil) -> bool:
-    """Navegador aberto com o perfil do PANDORA (a janela de login ainda aberta, ou o Edge/Brave ainda rodando depois de
-    fechar): o navegador segura o arquivo lockfile do perfil, e ninguém mais consegue abri-lo."""
-    trava = Path(perfil) / "lockfile"
-    if not trava.exists():
-        return False
-    try:
-        open(trava, "a").close()
-        return False
-    except OSError:
-        return True
-
-
 def abrir_login(provedor: str) -> str:
     """Botão Entrar: abre o navegador como programa comum e volta na hora (o Edge pode seguir rodando depois de fechar a
     janela, por isso nada espera o processo). Quem confere a sessão é o Conferir login."""
@@ -311,10 +299,11 @@ def abrir_login(provedor: str) -> str:
 
 
 def conferir_login(provedor: str) -> dict:
-    """Botão Conferir login: com o perfil ainda em uso, pede para fechar a janela (antes travava ou falhava calado); livre,
-    abre o site pelo Playwright e diz se a sessão pegou ou onde a página parou."""
-    if perfil_em_uso(NAVEGADOR_IA / "perfil"):
-        return {"ok": False, "msg": "Feche a janela de login primeiro (a que o PANDORA abriu) e clique em Conferir login de novo."}
+    """Botão Conferir login: com o perfil ainda em uso, fecha a janela que o PANDORA abriu (17/12: quem fechava só a aba
+    ficava preso em "feche a janela"); livre, abre o site pelo Playwright e diz se a sessão pegou ou onde a página parou."""
+    fechou = perfil_em_uso(NAVEGADOR_IA / "perfil")
+    if fechou and (msg := liberar_perfil(NAVEGADOR_IA / "perfil")):
+        return {"ok": False, "msg": msg}
     from . import flow_estado
     try:
         gerar_navegador(provedor, "", "", conferir=True)
@@ -323,7 +312,8 @@ def conferir_login(provedor: str) -> dict:
         flow_estado.registrar(provedor, False, msg)
         return {"ok": False, "msg": msg}
     flow_estado.registrar(provedor, True)
-    return {"ok": True, "msg": f"login confirmado no perfil do PANDORA ({nome_navegador(_navegador())})"}
+    return {"ok": True, "msg": ("fechei a janela do PANDORA que tinha ficado aberta; " if fechou else "")
+            + f"login confirmado no perfil do PANDORA ({nome_navegador(_navegador())})"}
 
 
 def gerar_navegador(provedor: str, texto: str, destino, retrato: bool = False, conferir: bool = False,

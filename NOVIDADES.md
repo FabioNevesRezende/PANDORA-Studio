@@ -4,6 +4,15 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.5.2
+- **Conferir login (ChatGPT e Flow):** se a janela de login do PANDORA continuasse aberta (você fechou só a aba, ficou
+  outra janela dela, ou o navegador seguiu rodando escondido depois de fechar), o botão ficava sempre em "Feche a janela
+  de login primeiro". Agora o próprio PANDORA fecha essa janela, como se você clicasse no X, e confere o login. O seu
+  navegador de sempre não é tocado.
+- **Placa AMD com nome de usuário do Windows com acento** (como "João"): o teste da placa e o trabalho na placa caíam em
+  "LLVM ERROR: Can't get available size". Agora funcionam. Se a sua instalação parou nesse erro, atualize, rode o
+  INSTALAR_PANDORA.bat de novo e reinicie o PC.
+
 ## 1.5.1
 - **ChatGPT:** o **Conferir login** dizia "sem login" mesmo com a conta entrada, porque o ChatGPT mudou a página e a
   caixa de texto que o PANDORA procurava sumiu. Agora ele confere a sessão do próprio site, e o ChatGPT volta a entrar

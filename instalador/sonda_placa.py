@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: LicenseRef-PANDORA-Gratuito
 """Sonda do instalador (passo 8): o PyTorch roda um kernel de verdade na placa? Imprime a linha que o instalador mostra.
 Sai 0 quando a placa responde e 3 quando não (sem placa, ou o kernel falhou: placa sem suporte na biblioteca)."""
+import os
 import sys
 
-import torch
+if not os.environ.get("LOCALAPPDATA", "").isascii():  # usuário do Windows com acento: o mesmo desvio de pandora/__init__.py
+    os.environ.setdefault("AMD_COMGR_CACHE", "0")
+import torch  # noqa: E402  depois do desvio, para a placa já carregar com ele
 
 try:
     if not torch.cuda.is_available():
