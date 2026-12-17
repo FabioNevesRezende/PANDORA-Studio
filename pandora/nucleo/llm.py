@@ -146,7 +146,7 @@ MOTION_SO = ("opus", "sonnet")
 # "claude" = o modelo padrão do Claude em Configurar APIs; "agente" = IA guia pelo MCP (hoje o caminho do Antigravity)
 PRESETS = {
     # Automático (10/12): a ordem é só o ponto de partida; cadeia_validada põe na frente quem já respondeu neste PC. O Codex é a
-    # reserva onde ele consegue (texto, imagem anexada e web; não grava arquivos): quem só tem o GPT também produz.
+    # reserva onde ele consegue (texto, imagem, web e, desde 17/12, arquivos): quem só tem o GPT também produz.
     "pre_selecionado": {"escrita": ["claude", "codex"], "direcao": ["codex", "claude"], "motion": ["opus", "sonnet"],
                         "busca": ["claude", "agente"], "visao": ["claude", "codex"], "mimico": ["claude"], "diretor": ["claude", "codex"]},
     "tudo_claude": {**{a: ["claude"] for a in ("escrita", "direcao", "busca", "visao", "mimico", "diretor")}, "motion": ["opus", "sonnet"]},
@@ -234,16 +234,12 @@ def precisa_de(ferramentas: list[str] | None, imagens) -> set[str]:
 
 
 def capacidades(modelo: str) -> set[str]:
-    """O que cada IA faz pelo PANDORA. Codex: vê imagens (--image) e pesquisa na web; não grava arquivos (só leitura)."""
-    if modelo.split(":")[0] == "codex":
-        return {"imagens", "web"}
-    if modelo.split(":")[0] == "antigravity":  # o agy abre sozinho a imagem copiada para a pasta dele (testado 10/11 com Gemini)
-        return {"imagens", "web"}  # e pesquisa na web com a ferramenta própria (testado 17/11 com Gemini 4 Hydrogen)
-    if modelo.split(":")[0] == "opencode":  # só texto: o OpenCode das etapas roda sem --auto (o do Mini Painel tem --auto)
-        return set()
-    if _provedor(modelo):
-        return set()
-    return {"web", "imagens", "abrir_arquivos", "escrever"}  # Claude Code e IA guia
+    """O que cada IA faz pelo PANDORA. Desde 17/12 nada fica preso ao Claude: Codex, Antigravity e OpenCode abrem e gravam arquivos."""
+    if modelo.split(":")[0] in ("codex", "antigravity"):
+        return {"imagens", "web", "abrir_arquivos", "escrever"}
+    if modelo.split(":")[0] == "opencode":  # grava com --auto, como o do Mini Painel; ver imagem depende do modelo: fica de fora
+        return {"abrir_arquivos", "escrever"}
+    return set() if _provedor(modelo) else {"web", "imagens", "abrir_arquivos", "escrever"}  # API: só texto; Claude Code e IA guia: tudo
 
 
 def area_da_etapa(etapa: str, precisa: set[str] = frozenset()) -> str:
@@ -418,7 +414,7 @@ def perguntar(
     capazes = [m for m in cadeia if precisa <= capacidades(m)]
     if not capazes and precisa - {"web"}:
         raise ErroLLM(f"'{etapa}' precisa {'gravar arquivos' if 'escrever' in precisa else 'abrir arquivos' if 'abrir_arquivos' in precisa else 'olhar imagens'}: "
-                      f"nenhuma IA de '{FUNCOES.get(area, area)}' faz isso pelo PANDORA. Escolha o Claude Code ou ligue a sua IA pelo plugue (IA guia).")
+                      f"nenhuma IA de '{FUNCOES.get(area, area)}' faz isso pelo PANDORA. Escolha uma IA instalada no PC (Claude Code, Codex, Antigravity ou OpenCode) ou ligue a sua IA pelo plugue.")
     sem_web = [m for m in cadeia if m not in capazes and precisa - {"web"} <= capacidades(m)]
     capazes += sem_web  # só falta a web: quem não pesquisa é a última reserva e usa o que já sabe (11/12: Claude sem login parava o vídeo)
     if capazes[0] != cadeia[0]:
@@ -447,7 +443,7 @@ def perguntar(
             continue
         try:
             try:
-                r = chamar(i, m, cadeia_validada.prazo(m, capazes[i + 1:], timeout))
+                r = chamar(i, m, timeout if "escrever" in precisa else cadeia_validada.prazo(m, capazes[i + 1:], timeout))
             except ErroTempo:
                 if prox:
                     raise
@@ -481,14 +477,14 @@ def perguntar(
 
 def _perguntar_codex(nome: str, prompt: str, schema: dict, sistema: str | None, pasta: Path | None, tentativas: int,
                      timeout: int, projeto, etapa: str, imagens, ferramentas: list[str] | None) -> dict:
-    """Codex CLI (`codex exec`) com o login do ChatGPT. Só leitura, sem a config do usuário; pesquisa ao vivo se a etapa pede.
-    O esquema vai no texto (o --output-schema do Codex exige esquema estrito, que os do PANDORA não são)."""
+    """Codex CLI (`codex exec`) com o login do ChatGPT, sem a config do usuário; web ao vivo se a etapa pede; só leitura, menos na
+    etapa que grava arquivos (grava só na pasta dela). O esquema vai no texto (o --output-schema exige esquema estrito)."""
     exe = _codex_exe()
     saida = RAIZ / "cache" / "prompts" / f"codex_{os.getpid()}_{threading.get_ident()}.txt"
     saida.parent.mkdir(parents=True, exist_ok=True)
     args = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--color", "never",
             "-c", f'web_search="{"live" if "web" in precisa_de(ferramentas, None) else "disabled"}"',  # web só na etapa que pede
-            "-s", "read-only", "-o", str(saida)] + (["-m", nome] if nome else []) + (["-C", str(pasta)] if pasta else [])
+            "-s", "workspace-write" if pasta and "escrever" in precisa_de(ferramentas, None) else "read-only", "-o", str(saida)] + (["-m", nome] if nome else []) + (["-C", str(pasta)] if pasta else [])
     args += [f"--image={i}" for i in imagens or []]  # "=": o --image aceita vários e engoliria o que vem depois
     texto = (f"{sistema or SISTEMA_CURTO}\n\n{prompt}\n\nResponda SOMENTE com um objeto JSON válido que siga este esquema "
              f"(sem texto fora do JSON):\n{json.dumps(schema, ensure_ascii=False)}")
@@ -533,19 +529,20 @@ LIMITE_LINHA = 30_000  # a linha de comando do Windows aceita 32.767 caracteres
 
 
 def _perguntar_antigravity(nome: str, prompt: str, schema: dict, sistema: str | None, tentativas: int, timeout: int,
-                           projeto, etapa: str, imagens: list[Path] | None = None) -> dict:
+                           projeto, etapa: str, imagens: list[Path] | None = None, trabalho: Path | None = None, ferramentas=None) -> dict:
     """Antigravity (`agy`, login do PC): pedido pela entrada padrão (stream-json, sem o limite da linha de comando); resposta na linha
     {"event":"result",...}, objeto em "structured_output". Modelo: "antigravity:<modelo>" ou antigravity_modelo (lista em `agy models`)."""
     exe = _antigravity_exe()
     nome = _modelo_do_plano("antigravity", nome or str(cfg().get("antigravity_modelo") or "").strip(), projeto)
-    pasta = RAIZ / "cache" / "antigravity"  # conversa do agy fora das pastas do projeto
-    nomes = []
+    mexe = precisa_de(ferramentas, None) & {"abrir_arquivos", "escrever"} if trabalho else set()  # abre ou grava na pasta da etapa
+    pasta = Path(trabalho) if mexe else RAIZ / "cache" / "antigravity"  # sem isso, a conversa do agy fica fora das pastas do projeto
+    anexos, nomes = RAIZ / "cache" / "antigravity" / "anexos", []  # a cópia nunca fica na pasta da etapa (--add-dir)
     for img in imagens or []:  # o agy não tem opção de anexo: a imagem vai para a pasta dele e ele a abre com a leitura própria
-        (pasta / "anexos").mkdir(parents=True, exist_ok=True)
-        destino = pasta / "anexos" / f"{hashlib.sha1(str(img).encode('utf-8')).hexdigest()[:10]}_{Path(img).name}"
+        anexos.mkdir(parents=True, exist_ok=True)
+        destino = anexos / f"{hashlib.sha1(str(img).encode('utf-8')).hexdigest()[:10]}_{Path(img).name}"
         shutil.copyfile(img, destino)
-        nomes.append(destino.relative_to(pasta).as_posix())
-    abrir = ("Antes de responder, abra e OLHE estas imagens (estão nesta pasta): " + ", ".join(nomes) + "\n\n") if nomes else ""
+        nomes.append(str(destino))
+    abrir = ("Antes de responder, abra e OLHE estas imagens: " + ", ".join(nomes) + "\n\n") if nomes else ""
     esquema = json.dumps(schema, ensure_ascii=False)
     # o esquema vai também no texto: sem ele o Gemini respondeu certo no texto e preencheu o objeto errado (17/11)
     # a busca do Gemini devolve link de redirecionamento (vertexaisearch...grounding-api-redirect), que não serve de fonte (17/11)
@@ -554,7 +551,8 @@ def _perguntar_antigravity(nome: str, prompt: str, schema: dict, sistema: str | 
              f"formato (JSON Schema), com todos os campos obrigatórios:\n{esquema}")
     entrada = json.dumps({"event": "user", "message": {"content": texto}}, ensure_ascii=False) + "\n"
     args = [exe, "--input-format", "stream-json", "--output-format", "stream-json", "--json-schema", esquema,
-            "--disable-slash-commands", "--print-timeout", f"{timeout}s"] + (["--model", nome] if nome else []) + ["--print="]
+            "--disable-slash-commands", "--print-timeout", f"{timeout}s"] + (["--model", nome] if nome else []) + (["--add-dir", str(anexos)] if nomes else []) + (
+            ["--mode", "accept-edits", "--dangerously-skip-permissions"] if "escrever" in mexe else []) + ["--print="]  # como o Mini Painel
     pasta.mkdir(parents=True, exist_ok=True)
     ultimo = ""
     for n in range(1, tentativas + 1):
@@ -612,15 +610,17 @@ def _perguntar_antigravity(nome: str, prompt: str, schema: dict, sistema: str | 
 
 
 def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | None, tentativas: int, timeout: int,
-                        projeto, etapa: str) -> dict:
+                        projeto, etapa: str, trabalho: Path | None = None, ferramentas=None) -> dict:
     """OpenCode Desktop (`opencode-cli run --format json`): uma linha JSON por evento; o texto vem nos eventos "text".
     Cada pedido vira uma conversa "PANDORA · <etapa>" no histórico do OpenCode (é assim que ele guarda)."""
     exe, modelo = _opencode_exe(), _modelo_do_plano("opencode", nome or cfg().get("opencode_modelo") or "", projeto)
     texto = (f"{sistema or SISTEMA_CURTO}\n\n{prompt}\n\nResponda SÓ com um objeto JSON válido, com as chaves e os textos entre "
              f"aspas duplas, neste formato (JSON Schema): {json.dumps(schema, ensure_ascii=False)}")
-    pasta = RAIZ / "cache" / "opencode"  # a "pasta da conversa" que o Desktop pede: fora das pastas do projeto
+    pasta = RAIZ / "cache" / "opencode"  # a "pasta da conversa" que o Desktop pede: fora das pastas do projeto, salvo a etapa que mexe nelas
     pasta.mkdir(parents=True, exist_ok=True)
-    args = [exe, "run", "--format", "json"] + (["-m", modelo] if modelo else []) + ["--title", f"PANDORA · {etapa}"]  # sem -m: o padrão do OpenCode
+    mexe = precisa_de(ferramentas, None) & {"abrir_arquivos", "escrever"} if trabalho else set()  # abre ou grava na pasta da etapa
+    onde = Path(trabalho) if mexe else pasta
+    args = [exe, "run", "--format", "json"] + (["--auto"] if "escrever" in mexe else []) + (["-m", modelo] if modelo else []) + ["--title", f"PANDORA · {etapa}"]
     if len(texto) > LIMITE_LINHA:  # pedido grande (a direção tem ~55 mil caracteres): vai anexado num arquivo
         anexo = pasta / f"pedido_{hashlib.sha1(texto.encode('utf-8')).hexdigest()[:12]}.md"
         anexo.write_text(texto, encoding="utf-8")
@@ -632,7 +632,7 @@ def _perguntar_opencode(nome: str, prompt: str, schema: dict, sistema: str | Non
         t0 = time.time()
         try:
             p = rodar_com_prazo(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                               cwd=str(pasta), stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                               cwd=str(onde), env={**os.environ, "PWD": str(onde)}, stdin=subprocess.DEVNULL,  # o OpenCode trabalha no PWD (17/12)
                                silencio=silencio_maximo_s(), rotulo=f"OpenCode em {etapa}")
         except subprocess.TimeoutExpired as e:
             ultimo = motivo_do_prazo(e, timeout)
@@ -785,9 +785,9 @@ def _um(modelo, prompt, schema, sistema, ferramentas, pasta, tentativas, timeout
     if modelo.split(":")[0] == "codex":
         return _perguntar_codex(modelo.partition(":")[2], prompt, schema, sistema, pasta, tentativas, timeout, projeto, etapa, imagens, ferramentas)
     if modelo.split(":")[0] == "opencode":
-        return _perguntar_opencode(modelo.partition(":")[2], prompt, schema, sistema, tentativas, timeout, projeto, etapa)
+        return _perguntar_opencode(modelo.partition(":")[2], prompt, schema, sistema, tentativas, timeout, projeto, etapa, pasta, ferramentas)
     if modelo.split(":")[0] == "antigravity":
-        return _perguntar_antigravity(modelo.partition(":")[2], prompt, schema, sistema, tentativas, timeout, projeto, etapa, imagens)
+        return _perguntar_antigravity(modelo.partition(":")[2], prompt, schema, sistema, tentativas, timeout, projeto, etapa, imagens, pasta, ferramentas)
     if imagens and modelo == "agente":  # a IA guia abre os arquivos ela mesma
         prompt += "\n\nImagens (abra com Read):\n" + "\n".join(str(i) for i in imagens)
         ferramentas, pasta, imagens = ["Read"], Path(imagens[0]).parent, None
@@ -810,7 +810,7 @@ def _um(modelo, prompt, schema, sistema, ferramentas, pasta, tentativas, timeout
             if projeto is not None:
                 projeto.aviso("IA_SEM_FERRAMENTA", msg)
         if imagens or "Read" in (ferramentas or []):
-            raise ErroLLM(f"'{etapa}' precisa olhar imagens: escolha em Olhar imagens o Claude, o Codex ou o Antigravity.")
+            raise ErroLLM(f"'{etapa}' precisa olhar imagens ou abrir arquivos: escolha uma IA instalada no PC (Claude Code, Codex, Antigravity ou OpenCode).")
         ultimo = ""
         for n in range(1, tentativas + 1):
             t0 = time.time()

@@ -22,10 +22,12 @@ import numpy as np
 import requests
 
 from ...util import RAIZ, TravaGPU, ffmpeg_exe, gravar_json, ler_json, log
+from ..escuta import escuta_ruim, texto_ouvido
 from . import descricao, longo, motor, vozes
 
 REFERENCIA_MAX_S = 12.0     # acima disto, corta uma cópia
 REFERENCIA_CORTE_S = 10.0   # tamanho alvo da cópia
+TRANSCRICOES = "omnivoice_transcricoes"  # em cache/: o que o Whisper ouviu em cada áudio enviado no Clonar, com os tempos
 _trabalhos: dict[str, dict] = {}
 _trava_hist = threading.Lock()
 HISTORICO_MAX = 200  # gerações guardadas; as mais velhas saem da lista (o áudio vai para a Lixeira)
@@ -80,16 +82,57 @@ def caminho_referencia_avulsa(ref_id: str) -> Path | None:
     return p if p.exists() else None
 
 
-def _referencia_curta(caminho: str) -> str | None:
-    """Referência de mais de 12 s: uma cópia de ~10 s cortada numa pausa (a original não muda)."""
+def transcrever_referencia(ref_id: str, idioma: str) -> tuple[str, int]:
+    """Clonar (t37): o texto que o Whisper ouviu no áudio enviado e quantas palavras. Os tempos de cada palavra ficam
+    guardados (o mesmo áudio não é ouvido duas vezes; o corte da referência usa os tempos). Escuta sem fala não fica."""
+    import soundfile as sf
+
+    from ..tempos import reconhecer
+    audio = caminho_referencia_avulsa(ref_id)
+    if not audio:
+        raise ValueError("Envie o áudio da voz primeiro.")
+    destino, segundos = _pasta(TRANSCRICOES) / f"{ref_id}_{idioma}.json", sf.info(str(audio)).duration
+    palavras = (ler_json(destino) or {}).get("palavras") if destino.exists() else None
+    if palavras is None or escuta_ruim(texto_ouvido(palavras), segundos):  # o guardado sem fala (1.3.3, GTX 16xx) ouve de novo
+        palavras = reconhecer(audio, destino, idioma)
+    if escuta_ruim(texto := texto_ouvido(palavras), segundos):
+        destino.unlink(missing_ok=True)  # não fica guardado: o próximo Transcrever ouve de novo
+        raise ValueError(f"não ouviu fala neste áudio (saiu \"{texto[:40]}\"); confira se o áudio tem voz")  # a tela põe "O Whisper não transcreveu: …" e "Escreva o que é falado."
+    return texto, len(palavras)
+
+
+def palavras_ouvidas(ref_id: str, texto: str | None) -> list[dict] | None:
+    """Os tempos de cada palavra que o Whisper ouviu nesta referência (Clonar → Transcrever), só se batem com o texto da
+    voz: texto que a pessoa corrigiu não tem tempos (o motor ouve a cópia curta sozinho). Sem texto: a escuta mais nova."""
+    if not ref_id or not ref_id.isalnum():
+        return None
+    for a in sorted(_pasta(TRANSCRICOES).glob(f"{ref_id}_*.json"), key=lambda a: a.stat().st_mtime, reverse=True):
+        palavras = (ler_json(a) or {}).get("palavras") or []
+        if palavras and (not texto or texto_ouvido(palavras) == texto.strip()):
+            return palavras
+    return None
+
+
+def _referencia_curta(caminho: str, palavras: list[dict] | None = None) -> tuple[str, str | None] | None:
+    """Referência de mais de 12 s: uma cópia de ~10 s cortada numa pausa (a original não muda), com o texto das palavras
+    que cabem nela quando o Whisper já ouviu a referência. Sem texto, o motor de voz ouve a cópia sozinho e põe mais um
+    Whisper na placa (relato de 17/12: 5,8 dos 6 GB de uma GTX 1660 SUPER ocupados e a geração parada em 100%)."""
     import soundfile as sf
 
     if sf.info(caminho).duration <= REFERENCIA_MAX_S:
         return None
     h = hashlib.sha256(Path(caminho).read_bytes()).hexdigest()[:20]
     destino = _pasta("omnivoice_referencias") / f"ref10_{h}.wav"
-    if destino.is_file():
-        return str(destino)
+    if not destino.is_file():
+        _cortar_na_pausa(caminho, destino)
+    segundos = sf.info(str(destino)).duration
+    texto = texto_ouvido([p for p in palavras or [] if (p["ini"] + p["fim"]) / 2 < segundos])  # o meio da palavra cabe no corte
+    return str(destino), (None if escuta_ruim(texto, segundos) else texto)
+
+
+def _cortar_na_pausa(caminho: str, destino: Path) -> None:
+    import soundfile as sf
+
     onda, sr = sf.read(caminho, dtype="float32", always_2d=False)
     if onda.ndim > 1:
         onda = onda.mean(axis=1)
@@ -104,30 +147,31 @@ def _referencia_curta(caminho: str) -> str | None:
     if fade:
         onda[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
     sf.write(str(destino), onda, sr)
-    return str(destino)
 
 
 def _resolver_voz(pedido: dict) -> tuple[str, str | None]:
     origem, ref_txt = pedido.get("origem"), (pedido.get("texto_referencia") or "").strip() or None
+    palavras = None  # os tempos de cada palavra, quando o Whisper já ouviu a referência (Clonar → Transcrever)
     if origem == "biblioteca":
         v, p = vozes.voz(pedido.get("voz_id") or ""), vozes.amostra(pedido.get("voz_id") or "")
         if not v or p is None:
             raise ValueError("A voz escolhida da biblioteca não tem amostra de áudio.")
         caminho, ref_txt = str(p), ref_txt or v.get("reference_text")
+        palavras = palavras_ouvidas(v.get("ref_id") or "", ref_txt)
     elif origem == "catalogo":
         p = vozes.caminho_catalogo(pedido.get("catalogo_nome") or "")
         if p is None:
             raise ValueError("Voz do catálogo não encontrada.")
         caminho = str(p)
     elif origem == "arquivo":
-        p = caminho_referencia_avulsa(pedido.get("referencia_id") or "")
+        rid = pedido.get("referencia_id") or ""
+        p = caminho_referencia_avulsa(rid)
         if p is None:
             raise ValueError("O arquivo enviado não foi encontrado; envie de novo.")
-        caminho = str(p)
+        caminho, palavras = str(p), palavras_ouvidas(rid, ref_txt)
     else:
         raise ValueError("Escolha de onde vem a voz.")
-    curta = _referencia_curta(caminho)
-    return (curta, None) if curta else (caminho, ref_txt)  # a cópia curta não bate mais com o texto da inteira
+    return _referencia_curta(caminho, palavras) or (caminho, ref_txt)  # a cópia curta leva só o texto que cabe nela
 
 
 from .longo import Cancelado as _Cancelado  # o mesmo sinal do texto longo: cancelar nunca vira "tentar de novo"

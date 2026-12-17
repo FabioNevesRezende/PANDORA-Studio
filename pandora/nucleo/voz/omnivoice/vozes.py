@@ -127,7 +127,7 @@ def remover(vid: str) -> dict:
 
 
 def registrar_propria(vid: str, nome: str, audio: Path, texto: str, idioma: str = "pt", ajustes: dict | None = None,
-                      descricao: str = "") -> dict:
+                      descricao: str = "", ref_id: str = "") -> dict:
     """Voz do próprio PANDORA (não vem do VozLab): fica no topo da lista e não some ao reimportar."""
     with _trava:
         destino = AUDIO_DIR / vid / f"referencia{audio.suffix.lower()}"
@@ -136,6 +136,8 @@ def registrar_propria(vid: str, nome: str, audio: Path, texto: str, idioma: str 
         nova = {"id": vid, "name": nome, "original_name": nome, "alias": None, "language": idioma, "voice_type": "cloned",
                 "description": descricao, "audio": f"{vid}/{destino.name}", "reference_text": texto, "propria": True,
                 "ajustes": ajustes or {}}
+        if ref_id:  # o áudio enviado no Clonar: acha a escuta dele (os tempos de cada palavra) para cortar a referência
+            nova["ref_id"] = ref_id
         gravar_json(BIBLIOTECA, [nova] + [v for v in _todas() if v["id"] != vid])
     return nova
 

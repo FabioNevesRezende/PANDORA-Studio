@@ -22,7 +22,7 @@ Agora você produz quantos vídeos quiser direto no seu PC — limitado apenas p
 
 Estúdio local que transforma uma ideia em vídeo longo (16:9) pronto: pesquisa, roteiro, narração, direção, motion e montagem. O programa roda no seu computador; o texto (roteiro e direção) é escrito pela IA da sua conta.
 
-Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-17 · versão 1.3.3. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
+Criado por **Suavi** ([github.com/Suaviiiii](https://github.com/Suaviiiii)). Versão: PANDORA Gratuito 2026-12-17 · versão 1.4.0. Repositório: [github.com/Suaviiiii/PANDORA-Studio](https://github.com/Suaviiiii/PANDORA-Studio).
 
 **Quer instalar já?** Vá para [Como instalar e abrir, em 3 passos](#como-instalar-e-abrir-em-3-passos). Mas leia a página antes: tem muita coisa aqui dentro que você não espera de um programa gratuito.
 
@@ -242,7 +242,7 @@ No PANDORA, mesmo que o vídeo montado sozinho não tenha ficado suficiente, voc
 
 18 estilos prontos, em três famílias (documentário e investigação, dados e explicação, editorial e textura). O PANDORA recomenda 3 estilos para o seu vídeo, ou você escolhe na biblioteca. A lista completa está em [Estilos de motion](#estilos-de-motion).
 
-O 19º é o **História de palito**, em **Vídeo 100% animado**: o vídeo longo inteiro desenhado por código, com bonecos de palito. A IA escreve as cenas e o PANDORA grava o vídeo na sua placa de vídeo. Precisa de uma IA que grave os arquivos das cenas: o Claude Code, ou a sua IA (o Codex também) ligada pelo plugue do PANDORA. Nesta primeira versão ele sai sem legenda e sem miniatura. O vídeo de teste dele é o número 13 da lista dos motores, mais abaixo.
+O 19º é o **História de palito**, em **Vídeo 100% animado**: o vídeo longo inteiro desenhado por código, com bonecos de palito. A IA escreve as cenas e o PANDORA grava o vídeo na sua placa de vídeo. Precisa de uma IA que grave os arquivos das cenas: o Claude Code, o Codex, o Antigravity, o OpenCode ou a sua IA ligada pelo plugue do PANDORA. Nesta primeira versão ele sai sem legenda e sem miniatura. O vídeo de teste dele é o número 13 da lista dos motores, mais abaixo.
 
 ### 8. Mini Painel de Shorts: 3 motores, feitos pela sua própria IA
 

@@ -296,6 +296,8 @@ def python_gpu() -> str:
 
 
 FALTA_MEMORIA = ("MemoryError", "ArrayMemoryError", "ERRO_VRAM", "out of memory", "Unable to allocate", "0xC0000005")  # 0xC0000005: driver disputado
+QUEDA_CALADA = ("caiu sem mensagem (0xC0000005): a placa de vídeo ficou sem memória ou o driver de vídeo caiu. Feche os "
+                "programas que usam a placa e tente de novo; se repetir, atualize o driver de vídeo")
 
 
 TRAVA_GPU = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "gpu_compartilhada" / "trava"
@@ -878,6 +880,8 @@ def _rodar_gpu(script: str, *args: str, timeout: int = 6 * 3600, tentativas: int
                 f"({n}/{tentativas - 1})")
             time.sleep(espera)
             continue
+        if not resumo and codigo in (3221225477, -1073741819):  # queda nativa: nada no texto, o código é a única pista
+            resumo = QUEDA_CALADA
         raise ErroGPU(f"worker GPU {script} falhou ({codigo}): " + resumo)
     raise ErroGPU(f"worker GPU {script}: memória continuou ocupada após {tentativas} tentativas")
 

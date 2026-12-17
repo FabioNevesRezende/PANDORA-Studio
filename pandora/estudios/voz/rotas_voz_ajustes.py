@@ -95,7 +95,7 @@ def salvar_clone(d: dict) -> dict:
     if not nome or not texto:
         raise ValueError("Dê um nome à voz e escreva o que é falado no áudio (a transcrição).")
     idioma = str(d.get("idioma") or "pt")[:5]
-    v = vozes.registrar_propria(f"pandora_{slug(nome, 30)}_{ref[:6]}", nome, audio, texto, idioma)
+    v = vozes.registrar_propria(f"pandora_{slug(nome, 30)}_{ref[:6]}", nome, audio, texto, idioma, ref_id=ref)
     return {"ok": True, "voz": {"id": v["id"], "name": v["name"]}}
 
 
@@ -120,19 +120,8 @@ def transcrever(d: dict) -> dict:
     """Clonar (t37): o Whisper ouve o áudio enviado e escreve o que é falado. Na placa de vídeo (tempos.reconhecer →
     rodar_gpu, com a trava da placa); o mesmo áudio não é ouvido duas vezes (guarda em cache)."""
     from ...nucleo.voz.omnivoice import painel
-    from ...nucleo.voz.tempos import reconhecer
-    from ...nucleo.util import RAIZ, ler_json
-    ref = str(d.get("ref_id") or "")
-    audio = painel.caminho_referencia_avulsa(ref)
-    if not audio:
-        raise ValueError("Envie o áudio da voz primeiro.")
-    idioma = str(d.get("idioma") or "pt")[:5]
-    destino = RAIZ / "cache" / "omnivoice_transcricoes" / f"{ref}_{idioma}.json"
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    palavras = (ler_json(destino) or {}).get("palavras") if destino.exists() else None
-    if palavras is None:
-        palavras = reconhecer(audio, destino, idioma)
-    return {"texto": " ".join(p["t"] for p in palavras).strip(), "palavras": len(palavras)}
+    texto, palavras = painel.transcrever_referencia(str(d.get("ref_id") or ""), str(d.get("idioma") or "pt")[:5])
+    return {"texto": texto, "palavras": palavras}
 
 
 def arquivos() -> dict:

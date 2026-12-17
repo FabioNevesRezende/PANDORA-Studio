@@ -26,7 +26,8 @@ const NOTA = {
   </>,
   motion: <>
     <span data-fn="ia_motion_outras_ias">As suas outras IAs ficam de reserva do motion. </span>
-    <span data-fn="motion_pelo_plugue_sem_claude">Sem o Claude, o que grava arquivos vai para a sua IA ligada pelo plugue.</span>
+    <span data-fn="motion_pelo_plugue_sem_claude">Sem o Claude, o que grava arquivos vai para a sua outra IA (Codex, Antigravity ou OpenCode) ou para a ligada pelo plugue. </span>
+    <span data-fn="ias_sem_trava_do_claude">Nada fica preso ao Claude: a cota é de cada IA.</span>
   </>,
   visao: <>
     <span data-fn="ia_revisor_com_a_ia_da_pessoa">Sem o Claude no PC, a revisão das imagens usa esta IA. </span>

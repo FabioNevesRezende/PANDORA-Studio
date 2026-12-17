@@ -231,6 +231,8 @@ def pedido_olhar(arq: str, vistos: list[tuple[dict, float, str]], cap: list[dict
 
 def olhar(p, proj: Path, mid: str, arq: str, cap: list[dict], idioma: str, modelo) -> dict | None:
     """A IA olha um quadro de cada plano do trecho que escreveu e conserta o que só se vê na imagem. None = nada a olhar."""
+    if "imagens" not in llm.capacidades(modelo):  # a IA que não vê imagem (o OpenCode) não confere os quadros às cegas
+        return None
     meu = f"scenes/{arq}.js"
     pl = [x for x in _ponte(proj, "info").get("planos") or [] if x.get("arquivo") == meu]
     if len(pl) > QUADROS_MAX:  # trecho com planos demais: uma amostra espalhada por ele
@@ -308,7 +310,8 @@ def _consertar(p, proj: Path, mid: str, arq: str, cap: list[dict], herdados, mod
 
 
 def escritor(p=None) -> str:
-    """A IA que grava as cenas: a 1ª instalada que grava arquivos, o Claude Code ou a IA ligada pelo plugue (13/12)."""
+    """A IA que grava as cenas: a 1ª instalada que grava arquivos, desde 17/12 qualquer uma (Claude Code, Codex, Antigravity,
+    OpenCode ou a IA ligada pelo plugue); a que recusou o login nas últimas 24 h passa a vez (cadeia_validada.primeira)."""
     return llm.modelo_da_area(ETAPA_IA, p, llm.precisa_de(FERRAMENTAS, None))
 
 

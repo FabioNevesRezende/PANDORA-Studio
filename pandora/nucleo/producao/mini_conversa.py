@@ -147,7 +147,8 @@ def abrir_ia(ia: str, sessao: str | None, cwd: Path, base: Path, enviado: str) -
         # texto que começa com "-" viraria opção do programa: o espaço na frente deixa ele ser só a mensagem
         cmd.append(" " + enviado if enviado.startswith("-") else enviado)  # o maior texto (4000 da conversa ou o pedido de abertura) fica longe dos 32 mil da linha do Windows
     with open(f"{base}.jsonl", "wb") as saida, open(f"{base}.err", "wb") as erros:
-        p = subprocess.Popen(cmd, cwd=cwd, env=_ambiente(base.parent), stdin=subprocess.PIPE if pela_entrada else subprocess.DEVNULL,
+        p = subprocess.Popen(cmd, cwd=cwd, env={**_ambiente(base.parent), "PWD": str(cwd)},  # o OpenCode grava no PWD, não no cwd (17/12)
+                             stdin=subprocess.PIPE if pela_entrada else subprocess.DEVNULL,
                              stdout=saida, stderr=erros, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if pela_entrada:
         p.stdin.write(enviado.encode("utf-8"))

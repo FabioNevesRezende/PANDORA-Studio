@@ -23,12 +23,12 @@ def campos(d: dict, out: dict) -> None:
         if d["animado"] and (nome := animado.sem_login()):  # 16/12: está no PC, mas recusou o login
             raise ValueError(f"O vídeo 100% animado precisa de uma IA que grave os arquivos das cenas, e o {nome} "
                              "deste PC recusou o login da última vez. Entre de novo na sua conta em Ajustes › IA de texto › "
-                             "Suas contas (botão \"Verificar login\") e crie o projeto de novo; ou ligue a sua IA pelo plugue do "
-                             "PANDORA, em Ajustes › Conexões › IAs conectadas.")
+                             "Suas contas (botão \"Verificar login\") e crie o projeto de novo; ou escolha outra IA do PC para o "
+                             "Motion em Ajustes › IA de texto › Quem faz cada função, ou ligue a sua IA pelo plugue do PANDORA.")
         if d["animado"] and not animado.tem_quem_escreva():  # 13/12: a falta também só aparecia depois do roteiro e da voz
-            raise ValueError("O vídeo 100% animado precisa de uma IA que grave os arquivos das cenas: o Claude Code, ou a sua IA "
-                             "(o Codex também) ligada pelo plugue do PANDORA, em Conexões, Outras IAs no PANDORA. Se ela já está ligada, abra "
-                             "a sua IA e peça para ela pegar as tarefas do PANDORA.")
+            raise ValueError("O vídeo 100% animado precisa de uma IA que grave os arquivos das cenas: o Claude Code, o Codex, o Antigravity "
+                             "ou o OpenCode instalados neste PC, ou a sua IA ligada pelo plugue do PANDORA, em Conexões, Outras IAs no PANDORA. "
+                             "Se ela já está ligada, abra a sua IA e peça para ela pegar as tarefas do PANDORA.")
         out["animado"] = d["animado"] or None
 
 

@@ -88,8 +88,7 @@ def leigo(texto: str, etapa: str = "") -> str:
     else:  # erro de uma IA só, sem a fila ("Claude sem login: ..."): só quando começa pelo nome dela e a causa é certa
         prog = next((curto for curto, _ in PROGRAMAS_DE_IA if texto.lower().startswith(curto.lower())), "")
         pedacos = [{"ia": prog, "oque": "", "det": texto}] if prog else []
-    animado = "animado" in etapa  # só o Claude Code e a IA do plugue gravam as cenas: trocar de IA não serve
-    outra = f"ligue a sua IA pelo plugue do PANDORA em {PLUGUE}" if animado else f"escolha outra IA em {QUEM_FAZ}"
+    outra = f"escolha outra IA em {QUEM_FAZ}"  # desde 17/12 toda IA instalada grava as cenas do vídeo animado
     vistos, ditos = set(), []
     for p in pedacos:
         prog, curto = _programa(p["ia"])
@@ -102,9 +101,7 @@ def leigo(texto: str, etapa: str = "") -> str:
     if not ditos:
         return ""
     fazer = list(dict.fromkeys(f for _, f in ditos))[:2]
-    return ("A produção parou porque " + "; e ".join(h for h, _ in ditos) + ". "
-            + ("O vídeo 100% animado precisa do Claude Code ou de uma IA ligada pelo plugue: só elas gravam as cenas. "
-               if animado else "") + " ".join(fazer) + f" {CONTINUAR}")
+    return "A produção parou porque " + "; e ".join(h for h, _ in ditos) + ". " + " ".join(fazer) + f" {CONTINUAR}"
 
 
 def frase_simples(texto: str, ia: str | None, etapa: str = "") -> str:
