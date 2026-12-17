@@ -8,12 +8,13 @@ sozinha depois de cada atualização e quando você clica na versão (no rodapé
 - Nada mais fica preso ao Claude. O Codex, o Antigravity e o OpenCode agora também gravam os arquivos das cenas do
   Vídeo 100% animado e das cenas novas de motion, e abrem arquivos quando a etapa pede. Se o Claude não estiver no PC
   ou sem login, a etapa vai sozinha para a outra IA que você tem, e a janela "a IA parou" oferece trocar de IA também
-  no vídeo animado. A cota é a da sua conta em cada IA.
+  no vídeo animado. A cota é a da sua conta em cada IA. O OpenCode não enxerga imagens: com ele, o vídeo animado sai
+  sem a conferência dos quadros pela IA (as cenas são conferidas só pelo código).
 - Conserto para placas NVIDIA GTX 16xx (1630, 1650, 1660), MX450/MX550 e Quadro T400 a T2000: nelas a conta em meia
   precisão saía errada. Em Voz › Clonar, o Transcrever escrevia "!!!!!!!!" e a voz clonada ficava parada em 100%. Agora
   o PANDORA reconhece essas placas e faz a conta de outro jeito, ainda na placa de vídeo. As outras placas não mudam.
-- A transcrição que não ouviu fala nenhuma (só pontuação) não é mais aceita nem guardada: aparece um aviso para conferir
-  o áudio ou escrever o texto você mesmo. Uma voz que ficou guardada com esse texto vazio é preparada de novo sozinha.
+- A transcrição que não ouviu fala (só pontuação, ou menos de uma letra por segundo de áudio) não é mais aceita nem
+  guardada: aparece um aviso para conferir o áudio ou escrever o texto você mesmo. Uma voz que ficou guardada com esse texto vazio é preparada de novo sozinha.
 - Áudio de referência com mais de 12 segundos: a cópia curta que vai para o motor de voz agora leva o texto das
   palavras que cabem nela, quando você já usou o Transcrever. Isso evita carregar outro Whisper na placa (pesava em
   placas de 6 GB).
