@@ -4,6 +4,14 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.5.0
+- Botão **Pegar minha API** em Conexões, em cada serviço que usa chave (Pexels, Pixabay, Unsplash, Europeana,
+  Mapillary, Epidemic Sound, Fish Audio, ElevenLabs, Google Text-to-Speech, OpenAI, Gemini, OpenRouter e Groq): abre o
+  site oficial onde você entra na sua conta e cria a chave. Depois é só colar em **Colar chave**. Wikimedia, NASA,
+  Internet Archive, Pollinations, Edge TTS e YouTube não precisam de chave.
+- O link da Europeana foi atualizado: a chave agora sai da sua conta no site da Europeana (menu ao lado do seu nome,
+  Manage API key). O do Unsplash abre direto a página dos seus aplicativos, onde sai a Access Key.
+
 ## 1.4.0
 - Nada mais fica preso ao Claude. O Codex, o Antigravity e o OpenCode agora também gravam os arquivos das cenas do
   Vídeo 100% animado e das cenas novas de motion, e abrem arquivos quando a etapa pede. Se o Claude não estiver no PC

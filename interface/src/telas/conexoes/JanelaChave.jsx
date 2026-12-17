@@ -64,7 +64,7 @@ export default function JanelaChave({ s, config, aoFechar, aoPronto }) {
       ) : (
         <button type="button" className="bt bt-pequeno" onClick={() => setConfirmando(true)} disabled={!tem || ocupado} title={tem ? undefined : "Nenhuma chave guardada"}><Trash2 className="ico ico-p" />Remover a chave</button>
       ))}
-      {s.url && !s.aviso && <a className="bt bt-fantasma bt-pequeno" href={s.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="ico ico-p" />Obter chave</a>}
+      {s.url && !s.aviso && <a className="bt bt-fantasma bt-pequeno" href={s.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="ico ico-p" />Pegar minha API</a>}
       <button type="button" className="bt bt-fantasma bt-pequeno" onClick={aoFechar}>Fechar</button>
     </>
   );

@@ -49,7 +49,7 @@ export const paraQue = s => PARA_QUE[s.id] || s.q;
 export const DICA = {
   pixabay: "Com a conta aberta, a chave aparece na própria página, no item key.",
   unsplash: "Crie um aplicativo (New Application) e copie a Access Key, não a Secret Key.",
-  europeana: "Preencha o pedido de chave; ela aparece na tela ou chega no seu e-mail.",
+  europeana: "Crie a conta e confirme o e-mail; depois, no menu ao lado do seu nome, abra Manage API key, marque o aceite dos termos e clique em Request a personal API key.",
   mapillary: "Registre um aplicativo (nome e descrição à vontade; se pedir um endereço, use https://localhost; basta a permissão de leitura) e copie o Client Token, que começa com MLY|.",
 };
 export const passo3 = s => (DICA[s.id] ? `${DICA[s.id]} Depois cole aqui embaixo.`

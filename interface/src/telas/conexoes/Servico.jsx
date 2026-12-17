@@ -50,6 +50,9 @@ export default function Servico({ s, i = 0, config: C, testes: T, acoes }) {
         <span className="texto-p cx-ultimo">{ult}</span>
         <div className="fila">
           {s.site && <a className="bt bt-fantasma bt-pequeno" href={s.site} target="_blank" rel="noopener noreferrer"><ExternalLink className="ico ico-p" />Abrir o site</a>}
+          {s.chave && s.url && !s.pendente && !s.opcional && (s.aviso  // a do Openverse, opcional, só sai por comando
+            ? <button type="button" className="bt bt-fantasma bt-pequeno" onClick={() => acoes.chave(s)} data-fn="cx_pegar_minha_api"><ExternalLink className="ico ico-p" />Pegar minha API</button>  // cobra na conta: antes, a janela com o aviso e os passos
+            : <a className="bt bt-fantasma bt-pequeno" href={s.url} target="_blank" rel="noopener noreferrer" data-fn="cx_pegar_minha_api"><ExternalLink className="ico ico-p" />Pegar minha API</a>)}
           {s.chave ? (
             <button type="button" className="bt bt-pequeno" onClick={() => acoes.chave(s)}><KeyRound className="ico ico-p" />{temChave ? "Trocar chave" : "Colar chave"}</button>
           ) : s.extra ? (

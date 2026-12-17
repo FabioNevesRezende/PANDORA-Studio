@@ -283,7 +283,8 @@
     "cx_openai_qualidade": "feito",
     "cx_imagem_externo": "feito",
     "cx_chaves_bancos_extras": "feito",
-    "cx_testar_nasa_archive": "feito"
+    "cx_testar_nasa_archive": "feito",
+    "cx_pegar_minha_api": "feito"
    }
   },
   "conexoes_cerebros": {

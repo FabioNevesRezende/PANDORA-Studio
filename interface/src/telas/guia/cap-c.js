@@ -80,7 +80,7 @@ export const CAP_C = [
       h3("Passo a passo"),
       passos([
         "Veja a lista de serviços, com custo e estado.",
-        "Clique em **Obter chave**, cole a **Chave de API** e salve (“Remover a chave” desfaz).",
+        "Clique em **Pegar minha API**: abre o site do serviço, onde você entra na sua conta e cria a chave. Depois, em **Colar chave**, cole a **Chave de API** e salve (“Remover a chave” desfaz).",
         "Clique em **Validar tudo agora**.",
         "Em **Quem atende cada área**, escolha voz, imagens, YouTube e juiz visual.",
       ]),
