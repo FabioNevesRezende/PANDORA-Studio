@@ -160,7 +160,7 @@ export default function NovaVoz({ modoInicial, refInicial, v, mudar, som, aoFech
                   </button>
                 </div>
                 <textarea className="campo" id="vb-trans" rows={3} value={trans} onChange={ev => setTrans(ev.target.value)} placeholder={transcrevendo ? "o Whisper está ouvindo…" : "o que é dito no áudio"} />
-                <span className="texto-p" role="status">{transcrevendo ? "O Whisper está ouvindo o áudio na placa de vídeo…" : "O Whisper transcreve sozinho · dá para corrigir. A voz sai melhor quando o texto bate com o áudio."}</span>
+                <span className="texto-p" role="status" data-fn="voz_escuta_segura_gtx16">{transcrevendo ? "O Whisper está ouvindo o áudio na placa de vídeo…" : "O Whisper transcreve sozinho · dá para corrigir. A voz sai melhor quando o texto bate com o áudio."}</span>
               </div>
             )}
             <div className="vb-duas">

@@ -309,6 +309,7 @@ var AS_SITES = [
     input: [
       "#prompt-textarea",
       "textarea#prompt-textarea",
+      "textarea[name='prompt']",  // a caixa da página nova de 12/2026 (o #prompt-textarea sumiu)
       "form div[contenteditable='true']",
       "main textarea"
     ],

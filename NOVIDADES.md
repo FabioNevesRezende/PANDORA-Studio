@@ -4,6 +4,67 @@ O que mudou em cada versão, a mais nova primeiro. O número tem três partes: o
 com funções novas e o primeiro com mudanças grandes. O PANDORA mostra estas notas na janela "O que mudou", que abre
 sozinha depois de cada atualização e quando você clica na versão (no rodapé ou em Ajustes › Sobre).
 
+## 1.5.2
+- **Conferir login (ChatGPT e Flow):** se a janela de login do PANDORA continuasse aberta (você fechou só a aba, ficou
+  outra janela dela, ou o navegador seguiu rodando escondido depois de fechar), o botão ficava sempre em "Feche a janela
+  de login primeiro". Agora o próprio PANDORA fecha essa janela, como se você clicasse no X, e confere o login. O seu
+  navegador de sempre não é tocado.
+- **Placa AMD com nome de usuário do Windows com acento** (como "João"): o teste da placa e o trabalho na placa caíam em
+  "LLVM ERROR: Can't get available size". Agora funcionam. Se a sua instalação parou nesse erro, atualize, rode o
+  INSTALAR_PANDORA.bat de novo e reinicie o PC.
+
+## 1.5.1
+- **ChatGPT:** o **Conferir login** dizia "sem login" mesmo com a conta entrada, porque o ChatGPT mudou a página e a
+  caixa de texto que o PANDORA procurava sumiu. Agora ele confere a sessão do próprio site, e o ChatGPT volta a entrar
+  na geração das imagens. A extensão também acha a caixa nova.
+- Se a página do ChatGPT ou do Flow mudar de novo e o PANDORA não achar onde gerar, esse gerador fica de lado no resto
+  do vídeo, com um aviso, em vez de cada cena esperar um minuto à toa.
+- Se o ChatGPT pedir a verificação de robô ("Um momento…"), o aviso diz isso, em vez de mandar você entrar de novo.
+
+## 1.5.0
+- Botão **Pegar minha API** em Conexões, em cada serviço que usa chave (Pexels, Pixabay, Unsplash, Europeana,
+  Mapillary, Epidemic Sound, Fish Audio, ElevenLabs, Google Text-to-Speech, OpenAI, Gemini, OpenRouter e Groq): abre o
+  site oficial onde você entra na sua conta e cria a chave. Depois é só colar em **Colar chave**. Wikimedia, NASA,
+  Internet Archive, Pollinations, Edge TTS e YouTube não precisam de chave.
+- O link da Europeana foi atualizado: a chave agora sai da sua conta no site da Europeana (menu ao lado do seu nome,
+  Manage API key). O do Unsplash abre direto a página dos seus aplicativos, onde sai a Access Key.
+
+## 1.4.0
+- Nada mais fica preso ao Claude. O Codex, o Antigravity e o OpenCode agora também gravam os arquivos das cenas do
+  Vídeo 100% animado e das cenas novas de motion, e abrem arquivos quando a etapa pede. Se o Claude não estiver no PC
+  ou sem login, a etapa vai sozinha para a outra IA que você tem, e a janela "a IA parou" oferece trocar de IA também
+  no vídeo animado. A cota é a da sua conta em cada IA. O OpenCode não enxerga imagens: com ele, o vídeo animado sai
+  sem a conferência dos quadros pela IA (as cenas são conferidas só pelo código).
+- Conserto para placas NVIDIA GTX 16xx (1630, 1650, 1660), MX450/MX550 e Quadro T400 a T2000: nelas a conta em meia
+  precisão saía errada. Em Voz › Clonar, o Transcrever escrevia "!!!!!!!!" e a voz clonada ficava parada em 100%. Agora
+  o PANDORA reconhece essas placas e faz a conta de outro jeito, ainda na placa de vídeo. As outras placas não mudam.
+- A transcrição que não ouviu fala (só pontuação, ou menos de uma letra por segundo de áudio) não é mais aceita nem
+  guardada: aparece um aviso para conferir o áudio ou escrever o texto você mesmo. Uma voz que ficou guardada com esse texto vazio é preparada de novo sozinha.
+- Áudio de referência com mais de 12 segundos: a cópia curta que vai para o motor de voz agora leva o texto das
+  palavras que cabem nela, quando você já usou o Transcrever. Isso evita carregar outro Whisper na placa (pesava em
+  placas de 6 GB).
+- Quando o programa da placa cai sem dizer nada, o aviso explica: a placa ficou sem memória ou o driver de vídeo caiu,
+  e o que fazer.
+
+## 1.3.3
+- Conserto: a tela Voz dizia "Mais 627 vozes na versão Pro", mas o Pro traz 422 vozes: as 10 que você já tem e mais
+  412, em 10 idiomas. A lista agora mostra só essas 412, e o README diz 422.
+
+## 1.3.2
+- Avisos mais claros quando o vídeo para por causa de uma IA. Antes aparecia o erro técnico, às vezes em inglês ("Not
+  logged in · Please run /login"). Agora o aviso começa dizendo, em português, qual IA parou, por quê (sem login, a cota
+  do plano acabou, não está instalada, demorou demais) e onde resolver no PANDORA, por exemplo "Ajustes › IA de texto ›
+  Suas contas". O texto técnico continua na janela ("O que a IA disse") e no Registro, para quem precisar mandar ao
+  suporte.
+- Conserto: com "A IA conectada escreve" ligado, se a sua IA parasse de pegar as tarefas (a janela dela encerrou a vez),
+  o vídeo ficava esperando até 2 horas. Agora, se ninguém pegar a tarefa em 10 minutos, o PANDORA passa a tarefa para
+  outra IA do seu PC, quando houver, ou para com um aviso dizendo o que fazer. Se ela já estava calada quando a tarefa
+  nasceu e há outra IA pronta na lista, a outra assume na hora.
+- Conserto: no vídeo 100% animado, um Claude Code sem login ficava com as cenas, e o vídeo fazia o roteiro e a voz para
+  parar só no fim. Agora o PANDORA pula a IA que recusou o login nas últimas 24 horas (a IA ligada pelo plugue assume, se
+  estiver ligada) e, se não sobrar quem grave as cenas, avisa já ao criar o projeto, dizendo que é o login e onde entrar
+  de novo.
+
 ## 1.3.1
 - Conserto: em Conexões, o teste da Wikimedia Commons às vezes dava "falhou" com "Wikimedia não respondeu à busca
   (HTTP 200)". Não era defeito do PANDORA nem limite de uso: os servidores da Wikimedia estavam atrasados e ela pedia

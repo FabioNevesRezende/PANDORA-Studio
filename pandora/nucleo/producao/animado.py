@@ -237,6 +237,8 @@ def pedido_olhar(arq: str, vistos: list[tuple[dict, float, str]], cap: list[dict
 
 def olhar(p, proj: Path, mid: str, arq: str, cap: list[dict], idioma: str, modelo) -> dict | None:
     """A IA olha um quadro de cada plano do trecho que escreveu e conserta o que só se vê na imagem. None = nada a olhar."""
+    if "imagens" not in llm.capacidades(modelo):  # a IA que não vê imagem (o OpenCode) não confere os quadros às cegas
+        return None
     meu = f"scenes/{arq}.js"
     pl = [x for x in _ponte(proj, "info").get("planos") or [] if x.get("arquivo") == meu]
     if len(pl) > QUADROS_MAX:  # trecho com planos demais: uma amostra espalhada por ele
@@ -314,14 +316,22 @@ def _consertar(p, proj: Path, mid: str, arq: str, cap: list[dict], herdados, mod
 
 
 def escritor(p=None) -> str:
-    """A IA que grava as cenas: a 1ª instalada que grava arquivos, o Claude Code ou a IA ligada pelo plugue (13/12)."""
+    """A IA que grava as cenas: a 1ª instalada que grava arquivos, desde 17/12 qualquer uma (Claude Code, Codex, Antigravity,
+    OpenCode ou a IA ligada pelo plugue); a que recusou o login nas últimas 24 h passa a vez (cadeia_validada.primeira)."""
     return llm.modelo_da_area(ETAPA_IA, p, llm.precisa_de(FERRAMENTAS, None))
 
 
 def tem_quem_escreva(p=None) -> bool:
-    """Há quem grave as cenas neste PC? A tela confere ao criar o projeto, antes do roteiro e da voz (13/12)."""
+    """Há quem grave as cenas neste PC? A tela confere ao criar o projeto, antes do roteiro e da voz (13/12). O Claude que
+    recusou o login não conta (16/12: o vídeo fazia roteiro e voz e parava no fim); outra falha (o prazo) não barra."""
     m = escritor(p)
-    return llm.precisa_de(FERRAMENTAS, None) <= llm.capacidades(m) and cadeia_validada.instalada(m)
+    return llm.precisa_de(FERRAMENTAS, None) <= llm.capacidades(m) and cadeia_validada.instalada(m) and not sem_login(p)
+
+
+def sem_login(p=None) -> str:
+    """O nome da IA que gravaria as cenas, se a última notícia dela é a recusa por login ("" = não é isso)."""
+    m = escritor(p)
+    return ("Claude Code" if llm.programa(m) == "claude" else llm.nome_ia(m)) if cadeia_validada.recusou_login(m) else ""
 
 
 def escrever(p, proj: Path, linhas: list[dict], fim: float, mid: str) -> int:

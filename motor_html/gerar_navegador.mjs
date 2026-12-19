@@ -18,38 +18,54 @@ if (!NOME || !job.site) sair({ ok: false, erro: `provedor desconhecido: ${job.pr
 
 // o navegador já instalado no PC (Brave, Chrome ou Edge), nunca um baixado; sem a faixa "controlado por software" e sem a
 // de "sinalização não suportada" (a swiftshader do Playwright, que ainda jogava o desenho 3D no processador)
+const args = ["--no-first-run", "--no-default-browser-check", "--window-size=1400,900"];
+if (process.platform !== "win32") args.push("--disable-blink-features=AutomationControlled");
+// no Linux, sem isto o Cloudflare desafia a página inteira e o ChatGPT do porte nunca passa (medido em Fedora, 13/12:
+// navigator.webdriver true → "Just a moment…" na carga toda). No Windows fica como a main decidiu (a bandeira não entra).
 const ctx = await chromium.launchPersistentContext(job.perfil, { executablePath: job.navegador, headless: false, viewport: null,
-  ignoreDefaultArgs: ["--enable-automation", "--enable-unsafe-swiftshader"],
-  args: ["--no-first-run", "--no-default-browser-check", "--window-size=1400,900",
-         "--disable-blink-features=AutomationControlled"] })  // sem o sinal de automação (medido 13/12: sem ele o
-// Cloudflare desafia a página toda e a sessão do perfil nunca é vista; é o mesmo espírito da faixa removida acima)
+  ignoreDefaultArgs: ["--enable-automation", "--enable-unsafe-swiftshader"], args })
   .catch(e => sair({ ok: false, erro: `não consegui abrir o navegador com o perfil do PANDORA (feche a janela de login, se estiver aberta): ${String(e).slice(0, 200)}` }, 7));
 let pag = ctx.pages()[0] || await ctx.newPage();  // let: no Flow o editor pode abrir noutra aba
 const fechar = async (o, cod) => { await ctx.close().catch(() => {}); sair(o, cod); };
 await pag.goto(job.site, { waitUntil: "domcontentloaded", timeout: 120000 });
 
-// sinal de sessão aberta em cada site. O ChatGPT de hoje (12/2026) tem a caixa de prompt como contenteditable e a mostra
-// até DESLOGADO: o que distingue a sessão é NÃO haver botão "Log in"/"Sign up" (medido nos dois estados). No Flow, a
-// conta Google no alto da página (a tela nova tirou o botão "novo projeto" da tela inicial, e o login dava "sem login" com a conta entrada)
-const logado = job.provedor === "chatgpt" ? pag.locator("#prompt-textarea, [contenteditable=true]").first()
-  : pag.locator("[aria-label^='Google Account' i], [aria-label*='Conta do Google' i]").first();
-const tem_login = job.provedor === "chatgpt" ? pag.locator("button, a").filter({ hasText: /^log ?in$|^sign ?up$|^entrar$/i }).first() : null;
+// sinal de sessão aberta em cada site. ChatGPT: a sessão que o próprio site lê (/api/auth/session só traz "user" com a
+// conta entrada). A caixa #prompt-textarea sumiu na página nova de 12/2026 (relato na 1.5.0: "sem login" com a conta
+// entrada) e a página sem conta também tem caixa: a caixa não prova o login. Flow: a conta Google no alto da página (a
+// tela nova de 12/2026 tirou o botão "novo projeto" da tela inicial, e o login dava "sem login" com a conta entrada)
+const contaFlow = pag.locator("[aria-label^='Google Account' i], [aria-label*='Conta do Google' i]").first();
+const logado = () => job.provedor === "chatgpt"  // só o sim/não sai da página: o resto da sessão fica nela
+  ? pag.evaluate(() => fetch("/api/auth/session").then(r => r.ok ? r.json() : {}).then(j => !!(j && j.user))).catch(() => false)
+  : contaFlow.isVisible().catch(() => false);
 
 const semLogin = async () => {  // onde a página parou: é o que a tela mostra quando o login não pegou
-  if (avisou_robo.sim)  // o desafio ficou na frente: a solução é na JANELA ABERTA, não em entrar de novo
-    return `${NOME} pediu verificação de robô ("Just a moment…"): na janela que o PANDORA abriu, resolva o desafio (clique na caixa). ` +
-      `Depois clique em Conferir login de novo: a conferência agora espera até 4 min e fecha sozinha quando a página passar.`;
   const u = new URL(pag.url());
   return `${NOME} sem login neste perfil: a página parou em ${u.host}${u.pathname} ("${(await pag.title().catch(() => "")).slice(0, 80)}"). ` +
     `Em Conexões, clique em "Entrar no ${NOME}" e entre na janela que o PANDORA abrir`;
 };
-const avisou_robo = { sim: false };
+// 11/12: o desafio do Cloudflare na carga ("Um momento…", "Confirme que é humano") saía como "sem login" e mandava a
+// pessoa entrar de novo, à toa. É verificação de robô: para e avisa, nunca contorna. Olha só o que está visível.
+// título exato (uma conversa chamada "Um momento de calma..." não conta) e a caixa só se estiver à vista
+// o texto solto só na carga: na geração a conversa traz o prompt, que pode ter a frase
+const desafio = (comTexto = true) => pag.evaluate(t => /^\s*(um momento|just a moment)\W*$/i.test(document.title)
+  || [...document.querySelectorAll('iframe[src*="challenges.cloudflare.com"]')].some(f => f.offsetWidth > 50 && f.offsetHeight > 30)
+  || (t && /confirme que é humano|verify you are human/i.test(document.body?.innerText || "")), comTexto).catch(() => false);
+let achou = false;
+for (let s = 0, preso = 0; s < 60 && !achou && preso < 20; s++) {  // 20 s seguidos no desafio: ele não vai sair sozinho
+  achou = await logado();
+  if (!achou) { preso = await desafio() ? preso + 1 : 0; await pag.waitForTimeout(1000); }
+}
+if (!achou && await desafio()) await fechar({ ok: false, erro: `verificação de robô (Cloudflare) no ${NOME}: o site pede ao navegador ` +
+  "automático do PANDORA para confirmar que é humano, e o PANDORA nunca passa por ela" }, 4);
+if (job.conferir) await fechar(achou ? { ok: true, logado: true } : { ok: false, erro: await semLogin() }, achou ? 0 : 3);
+if (!achou) await fechar({ ok: false, erro: await semLogin() }, 3);
+
 
 // verificação de robô de verdade: o aviso que a pessoa VÊ ou o desafio aberto (janela de captcha visível e grande), a
 // mesma regra da extensão (extensao/content.js, checarBloqueio). O HTML inteiro não serve: o Flow traz
 // ".grecaptcha-badge{visibility:hidden}" no CSS e o selo pequeno do reCAPTCHA no canto, e toda imagem parava (16/12/2026).
 // O pedido sai do texto antes: a conversa do ChatGPT mostra o prompt, que pode ter a frase
-const robo = () => pag.evaluate(p => {
+const roboVisivel = () => pag.evaluate(p => {
   let texto = ((document.body && document.body.innerText) || "").replace(/(?:protegid[oa]|protected)\s+(?:pel[oa]|by)\s+re?captcha/gi, " ");
   if (p) texto = texto.split(p).join(" ");
   if (/verify you are human|verifique se você é humano|unusual activity|atividade incomum|não sou um robô|i'?m not a robot|confirme que você não é um robô/i.test(texto)) return true;
@@ -59,6 +75,7 @@ const robo = () => pag.evaluate(p => {
     return r.width > 120 && r.height > 60;
   });
 }, job.prompt || "").catch(() => false);
+const robo = async () => await desafio(false) || await roboVisivel();  // o desafio do Cloudflare ou o aviso à vista
 // o primeiro seletor da lista que existe na página, na ordem da lista (a lista com vírgula pegaria o primeiro da página)
 const primeiro = async (...seletores) => {
   for (const s of seletores) {
@@ -98,22 +115,13 @@ const anexar = async () => {  // imagens de referência pelo campo de arquivo da
 };
 const grandes = () => pag.evaluate(() => [...document.images].filter(i => i.naturalWidth >= 700 && i.complete).map(i => i.src));
 
-if (job.conferir) {
-  // conferir: até 4 min — o desafio do site se resolve na janela aberta, por quem está na frente dela (nunca contorna)
-  const fim = Date.now() + 240000;
-  let ok = false;
-  for (; Date.now() < fim && !ok;) {
-    ok = (await logado.count()) > 0 && !(tem_login && (await tem_login.count()));
-    if (!ok && await robo()) avisou_robo.sim = true;  // segue esperando: a solução é na janela, à mão
-    if (!ok) await pag.waitForTimeout(3000);
-  }
-  await fechar(ok ? { ok: true, logado: true } : { ok: false, erro: await semLogin() }, ok ? 0 : 3);
-}
-if (!job.conferir && tem_login && (await tem_login.count()))  // sem sessão não gera: o ChatGPT anônimo não entrega imagem
-  await fechar({ ok: false, erro: await semLogin() }, 3);
-
 try {
-  let caixa = logado;
+  let caixa = null;
+  if (job.provedor === "chatgpt") {  // a caixa à vista: a da página nova (textarea name=prompt) ou a de antes
+    caixa = pag.locator("#prompt-textarea, textarea[name=prompt], form [contenteditable=true]").filter({ visible: true }).first();
+    if (!await caixa.waitFor({ timeout: 60000 }).then(() => true, () => false))
+      await fechar({ ok: false, erro: "ChatGPT: o login valeu, mas o PANDORA não achou a caixa de texto (a página do ChatGPT mudou)" }, 6);
+  }
   if (job.provedor === "flow") {
     await entrarNoFlow();
     await pag.locator("textarea, div[contenteditable=true]").first().waitFor({ timeout: 60000 });

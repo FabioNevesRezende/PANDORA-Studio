@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from ..util import PROGRAMA, RAIZ, gravar_json, ler_json, log, sha
 from . import julgamento
+from .janela_login import liberar_perfil, perfil_em_uso
 
 
 # ---------------- geração por IA ----------------
@@ -98,7 +99,8 @@ def gerar_ia(prompt: str, sufixo: str, destino, semente: int, retrato: bool = Fa
             if so_flow:
                 _falhou_no_flow(prov, str(e))
             # o externo não entra na lista de pulados: ele mesmo falha na hora sem leitor e volta sozinho quando a fila é lida
-            if prov != "externo" and any(m in str(e) for m in ("sem login", "robô", "não encontrado", "não instalado")):
+            # "mudou": a página do site mudou e não há onde gerar; cada cena esperaria 60 s à toa (1.5.1)
+            if prov != "externo" and any(m in str(e) for m in ("sem login", "robô", "não encontrado", "não instalado", "mudou")):
                 pular(prov, str(e))
                 if "sem login" in str(e) and prov in ("flow", "chatgpt"):
                     marcar_sem_login(prov, True)
@@ -150,6 +152,7 @@ def pular(prov: str, motivo: str) -> None:
     _PULADOS[prov] = ("verificação de robô: resolva no navegador do PANDORA, em Conexões" if "robô" in m
                         else "o navegador para ele não foi encontrado: instale o Chrome, o Edge ou o Brave" if "não encontrado" in m
                         else "limite de imagens da conta ou site travado: 2 esperas seguidas sem imagem" if "tempo esgotado" in m or "nenhuma imagem" in m
+                        else "a página do site mudou e o PANDORA não achou onde gerar: procure uma atualização em Buscar atualização" if "mudou" in m
                         else motivo[:160])
 
 
@@ -301,32 +304,6 @@ def comando_login(navegador: str, perfil, provedor: str) -> list[str]:
             *(["--password-store=basic"] if os.name != "nt" else []), SITES_NAV[provedor]]
 
 
-def perfil_em_uso(perfil) -> bool:
-    """Navegador aberto com o perfil do PANDORA (a janela de login ainda aberta, ou o Edge/Brave ainda rodando depois de
-    fechar): o navegador segura o arquivo trava do perfil, e ninguém mais consegue abri-lo.
-    No Windows a trava é lockfile (abrir para escrever falha). No Linux são os Singleton* do Chromium: o
-    SingletonLock é um atalho "máquina-PID" — se o PID não existe mais, é lixo de queda de luz e o perfil está livre."""
-    if os.name != "nt":
-        single = Path(perfil) / "SingletonLock"
-        if not single.is_symlink():
-            return False  # sem trava (o atalho existe até quando pendente: exists() seguiria o alvo, que não é arquivo)
-        try:  # o alvo é "máquina-PID" (medido no Brave); readlink() devolve Path: vira str antes do split
-            partes = str(single.readlink()).split("-")
-        except (OSError, ValueError):
-            partes = []
-        if not partes or not partes[-1].isdigit():
-            return True  # trava de formato estranho: assume ocupada, o navegador diz o que é se for aberta de novo
-        import psutil
-        return psutil.pid_exists(int(partes[-1]))  # PID morto = lixo de queda de luz: o perfil está livre
-    trava = Path(perfil) / "lockfile"
-    if not trava.exists():
-        return False
-    try:
-        open(trava, "a").close()
-        return False
-    except OSError:
-        return True
-
 
 def abrir_login(provedor: str) -> str:
     """Botão Entrar: abre o navegador como programa comum e volta na hora (o Edge pode seguir rodando depois de fechar a
@@ -342,10 +319,11 @@ def abrir_login(provedor: str) -> str:
 
 
 def conferir_login(provedor: str) -> dict:
-    """Botão Conferir login: com o perfil ainda em uso, pede para fechar a janela (antes travava ou falhava calado); livre,
-    abre o site pelo Playwright e diz se a sessão pegou ou onde a página parou."""
-    if perfil_em_uso(NAVEGADOR_IA / "perfil"):
-        return {"ok": False, "msg": "Feche a janela de login primeiro (a que o PANDORA abriu) e clique em Conferir login de novo."}
+    """Botão Conferir login: com o perfil ainda em uso, fecha a janela que o PANDORA abriu (17/12: quem fechava só a aba
+    ficava preso em "feche a janela"); livre, abre o site pelo Playwright e diz se a sessão pegou ou onde a página parou."""
+    fechou = perfil_em_uso(NAVEGADOR_IA / "perfil")
+    if fechou and (msg := liberar_perfil(NAVEGADOR_IA / "perfil")):
+        return {"ok": False, "msg": msg}
     from . import flow_estado
     try:
         gerar_navegador(provedor, "", "", conferir=True)
@@ -354,7 +332,8 @@ def conferir_login(provedor: str) -> dict:
         flow_estado.registrar(provedor, False, msg)
         return {"ok": False, "msg": msg}
     flow_estado.registrar(provedor, True)
-    return {"ok": True, "msg": f"login confirmado no perfil do PANDORA ({nome_navegador(_navegador())})"}
+    return {"ok": True, "msg": ("fechei a janela do PANDORA que tinha ficado aberta; " if fechou else "")
+            + f"login confirmado no perfil do PANDORA ({nome_navegador(_navegador())})"}
 
 
 def gerar_navegador(provedor: str, texto: str, destino, retrato: bool = False, conferir: bool = False,

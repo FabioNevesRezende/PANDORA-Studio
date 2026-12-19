@@ -142,7 +142,7 @@ const ANIMADO = {
     h3("Se você quiser fazer a animação de novo"),
     p("Na Produção, com o vídeo pronto, o botão vira **Fazer a animação de novo**. A IA escreve as cenas outra vez e o vídeo é gravado de novo. O vídeo de antes fica guardado na pasta saida/versoes."),
     p("Se você quiser rodar tudo o que falta de uma vez, abra o menu **Mais** na Produção e clique em **Produzir tudo**."),
-    nota("atencao", "Precisa de uma IA que grave arquivos", "As cenas são arquivos de código, então a IA de texto precisa conseguir gravar e abrir arquivos: o **Claude Code** ou uma IA ligada pelo plugue. Com outra IA, a etapa Animação para com um aviso. Confira em **IA de texto** antes de começar."),
+    nota("atencao", "Precisa de uma IA que grave arquivos", "As cenas são arquivos de código, então a IA de texto precisa conseguir gravar e abrir arquivos: o **Claude Code**, o **Codex**, o **Antigravity**, o **OpenCode** ou uma IA ligada pelo plugue. Confira em **IA de texto** antes de começar."),
     nota("atencao", "Precisa de placa de vídeo compatível", "O vídeo só é gravado na placa de vídeo (AMD ou NVIDIA). Se a placa não servir, a gravação para com um aviso e não passa para o processador. A placa também fica ocupada: não rode outra tarefa pesada junto."),
     nota("atencao", "O que esta tela não tem", "O vídeo animado não tem **Linha do tempo**, **Prévia de 10 s**, **Trocar uma cena**, legenda, miniatura, Variações, outros idiomas nem conferência por cena. Na Entrega ficam o vídeo, a exportação e as pendências: o que a IA não conseguiu confirmar."),
     nota("", "Sobre o tempo", "Em testes, a animação levou de 3 a 5 minutos para cada minuto de vídeo, fora o roteiro e a voz. Depende do seu PC e da IA."),

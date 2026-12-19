@@ -14,6 +14,7 @@ Mensagens (dict):
 """
 
 import os
+import sys
 import time
 import hashlib
 import logging
@@ -21,6 +22,9 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 BASE_DIR = Path(__file__).resolve().parent
+sys.path.append(str(BASE_DIR.parent))  # raiz do PANDORA: a mesma proteção da placa (gpu) e a mesma escuta (pandora)
+from gpu.placa_segura import proteger_meia_precisao  # noqa: E402
+from pandora.nucleo.voz.escuta import escuta_ruim  # noqa: E402
 PROMPT_CACHE_DIR = BASE_DIR / "cache_prompts"
 MODEL_NAME = "k2-fsa/OmniVoice"
 
@@ -38,6 +42,25 @@ def prazo_gerar(pedido: Dict[str, Any]) -> float:
     letras = len(str(pedido.get("text") or "")) + sum(len(str(t)) for t in pedido.get("lote") or [])
     passos = max(1.0, float(pedido.get("num_step") or 16) / 16)
     return max(PRAZO_GERAR_MIN_S, PRAZO_POR_LETRA_S * letras * passos)
+
+
+# Aqui a escuta é ruim só sem nenhuma letra (o lixo da GTX 16xx): o modelo apara o áudio e a fala pode ser esparsa,
+# então a conta por segundo reprovaria voz de verdade (essa fica no Clonar → Transcrever, onde a pessoa corrige)
+def _texto_da_referencia(ref_text: Optional[str]) -> Optional[str]:
+    """Texto sem fala (o "!!!!" que a GTX 16xx ouvia, salvo na voz pela 1.3.3) vale como sem texto: o modelo ouve sozinho."""
+    if ref_text and escuta_ruim(ref_text):
+        logger.warning(f"O texto da referência não tem fala ({ref_text[:40]!r}): o modelo vai ouvir o áudio sozinho.")
+        return None
+    return ref_text or None
+
+
+def _preparar_voz(model, ref_audio_path: str, ref_text: Optional[str]):
+    """Prepara a voz e confere o que o modelo ouviu: lixo não segue para a geração (ela travava) nem fica guardado."""
+    prompt = model.create_voice_clone_prompt(ref_audio=ref_audio_path, ref_text=ref_text)
+    if escuta_ruim(prompt.ref_text):
+        raise RuntimeError(f"não deu para ouvir a fala da voz de referência (saiu {prompt.ref_text[:40]!r}). Use um áudio "
+                           "com fala clara, ou escreva o que é falado no áudio ao salvar a voz (Clonar).")
+    return prompt
 
 
 def _cache_prompt(model, memoria: Dict[str, Any], ref_audio_path: str, ref_text: Optional[str]):
@@ -67,13 +90,17 @@ def _cache_prompt(model, memoria: Dict[str, Any], ref_audio_path: str, ref_text:
             try:
                 logger.info(f"Carregando VoiceClonePrompt do cache em disco: {candidato.name}")
                 prompt = VoiceClonePrompt.load(str(candidato))
+                if escuta_ruim(prompt.ref_text):  # guardado com "-." (1.3.3 na GTX 16xx): prepara de novo
+                    logger.warning(f"Prompt em cache sem fala ({prompt.ref_text[:40]!r}): apagando e preparando de novo.")
+                    candidato.unlink(missing_ok=True)
+                    continue
                 memoria[chave] = prompt
                 return prompt
             except Exception as e:
                 logger.warning(f"Falha ao carregar prompt em cache ({e}), reextraindo...")
     logger.info(f"Extraindo novo VoiceClonePrompt para {Path(ref_audio_path).name}...")
     t0 = time.time()
-    prompt = model.create_voice_clone_prompt(ref_audio=ref_audio_path, ref_text=ref_text or None)
+    prompt = _preparar_voz(model, ref_audio_path, ref_text)
     logger.info(f"VoiceClonePrompt extraído e compilado em {time.time() - t0:.2f}s.")
     try:
         PROMPT_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -111,11 +138,12 @@ def _gerar(model, memoria, p: Dict[str, Any]):
         ref = p.get("ref_audio_path")
         if not ref or not os.path.exists(ref):
             raise ValueError(f"Áudio de referência não encontrado: {ref}")
+        ref_text = _texto_da_referencia(p.get("ref_text"))
         if p.get("usar_cache", True):
-            kw["voice_clone_prompt"] = _cache_prompt(model, memoria, ref, p.get("ref_text"))
+            kw["voice_clone_prompt"] = _cache_prompt(model, memoria, ref, ref_text)
         else:
             # o painel nativo sempre preparou a voz na hora, sem cache (arquivos enviados são temporários)
-            kw["voice_clone_prompt"] = model.create_voice_clone_prompt(ref_audio=ref, ref_text=p.get("ref_text") or None)
+            kw["voice_clone_prompt"] = _preparar_voz(model, ref, ref_text)
     if p.get("instruct") and str(p["instruct"]).strip():
         kw["instruct"] = str(p["instruct"]).strip()
     if p.get("seed") is not None:
@@ -175,6 +203,8 @@ def principal(conexao, cancelar=None, nivel_log=logging.INFO):
     os.environ.setdefault("HIP_VISIBLE_DEVICES" if torch.version.hip else "CUDA_VISIBLE_DEVICES", "0")
     if torch.version.hip and busca_curta(True, torch.cuda.get_device_properties(0).total_memory / 2 ** 30 if torch.cuda.is_available() else 0.0):
         logger.info("Busca curta do MIOpen ligada (placa AMD com 7,5 GB ou mais).")
+    if proteger_meia_precisao(torch):
+        logger.info("Placa Turing sem tensor core (GTX 16xx): cuDNN desligado, senão a conta em meia precisão sai NaN.")
 
     model = None
     memoria: Dict[str, Any] = {}

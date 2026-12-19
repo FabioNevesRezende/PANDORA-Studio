@@ -26,6 +26,7 @@ import torch
 import torch.nn.functional as F
 
 from PIL import Image, ImageDraw, ImageFont
+import placa_segura  # noqa: E402  GTX 16xx: cuDNN desligado antes do 1º uso da placa (em _espera_sem_giro)
 import render_filtros_gpu  # noqa: E402  cena de foto pelos filtros do FFmpeg (só o modo PC fraco)
 from enquadramento_gpu import conter_caixa, foco_saliente, theta_foto, theta_vista  # noqa: E402,F401  moram lá desde 11/12 (teto de linhas deste arquivo)
 from leitura_ffmpeg_gpu import HWACCEL, abrir, avisar, tamanho_video  # noqa: E402  decodificação de vídeo pela placa
@@ -36,12 +37,12 @@ def _espera_sem_giro() -> None:
     """Esperar pela GPU dormindo, não girando: o padrão do HIP no Windows ocupa um núcleo inteiro do processador enquanto
     a GPU trabalha (medido no Mímico: 4,2 s de processador × 0,1 s). Vale para todo worker que importa este arquivo
     antes do 1º uso da GPU; depois disso o HIP recusa a troca, sem efeito.
-    B14 (Beta): só na AMD (torch.version.hip); na NVIDIA nada disto existe. Inclui a busca curta do MIOpen: cada
+    B14 (Beta): só na AMD (torch.version.hip); na NVIDIA, só o cuDNN das GTX 16xx. Inclui a busca curta do MIOpen: cada
     formato novo de recorte disparava a busca longa de kernel (05/11, QC: 251,8 s → 41,7 s, mesmos vereditos)."""
     import ctypes
     import glob
-    if not torch.version.hip:
-        return
+    if not torch.version.hip:  # no modo PC fraco a conta destes trabalhadores nem vai para a placa
+        return os.environ.get("PANDORA_DISPOSITIVO") == "cpu" or placa_segura.proteger_meia_precisao(torch)
     os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
     t = os.path.dirname(torch.__file__)  # a biblioteca do HIP: no Windows, no pacote do ROCm; no Linux, junto do torch (torch/lib)
     dll = glob.glob(os.path.join(os.path.dirname(t), "_rocm_sdk_core", "bin", "amdhip64*.dll") if os.name == "nt" else os.path.join(t, "lib", "libamdhip64.so*"))
