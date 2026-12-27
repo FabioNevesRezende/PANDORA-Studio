@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 from .usados import reciclada
 from ..util import gravar_json, guia_pacote, ler_json, log, sha
-from . import bancos, etiquetas
+from . import bancos, etiquetas, mesma_cena
 
 
 PARALELO_REDE = 8  # cenas buscadas nos bancos ao mesmo tempo e miniaturas baixadas juntas (só rede; cada banco tem a trava dele)
@@ -671,13 +671,17 @@ def julgar(cena: dict, cands: list[dict], pasta, p, pendentes: bool = False, rec
         gpu = [cands[i] for i in validos if (cands[i].get("juiz") or {}).get("por") == "gpu" and i not in barradas]
         for c in gpu:
             c["juiz"]["sem_juiz"] = True  # sem a IA, a nota da placa é a reserva (o aviso abaixo fica visível)
+        # sem a IA e sem a placa, o título não aprova: a foto que ele confirma fica de reserva e só entra se a imagem gerada
+        # não sair (16/12: o título aprovou uma igreja de Brasília para a fala da ordem assinada nos EUA)
         limpas = [i for i in validos if i not in barradas]
-        res_fallback = gpu or [c for c in relevancia.pontuar_cena(cena, cands, limpas, barradas, motivo="sem juiz visual")
-                               if c["juiz"]["encaixe"] == "certo"]  # sem a IA, só o que o texto confirma; o resto vai ao gerador
+        reserva = [] if gpu else [c for c in relevancia.pontuar_cena(cena, cands, limpas, barradas, motivo="sem juiz visual")
+                                  if c["juiz"]["encaixe"] == "certo"]
+        for c in reserva:
+            c["juiz"].update(encaixe="generico", so_titulo=True)  # "certo" pararia a busca no YouTube e iria ao Flow sem ninguém ter visto
         p.aviso("JUIZ_INDISPONIVEL", f"cena {cena['n']} ({_tempo(cena)}): {motivo(e)} e a imagem ficou sem a conferência da IA"
-                + (", só com a nota da placa de vídeo" if gpu else ", escolhida pela aderência do título/descrição" if res_fallback else "")
-                + ". Confira esta cena antes de publicar.")
-        return res_fallback  # reserva: nota da placa ou triagem lexical das candidatas reais (evita cair em tela de texto)
+                + (", só com a nota da placa de vídeo" if gpu else "; a foto escolhida pela aderência do título/descrição fica de "
+                   "reserva, para se a imagem gerada não sair" if reserva else "") + ". Confira esta cena antes de publicar.")
+        return gpu or reserva
     for a in r["avaliacoes"]:
         if a["i"] in claude:
             cands[a["i"]]["juiz"] = a
@@ -748,7 +752,7 @@ def _ficam(cenas: list[dict], anterior: dict[int, dict]) -> set[int]:
     Só vale quando a direção INTEIRA foi refeita (DIRECAO_REFEITA): a cena editada à mão na tela continua refazendo a
     mídia dela, como sempre. Quem quer mídia nova numa cena tira a cena da lista (ou usa "corrigir só esta cena")."""
     com = [c for c in cenas if c["n"] in anterior and not c.get("revisor_visual")]  # a marcada pelo revisor refaz sempre
-    outras = [c for c in com if anterior[c["n"]].get("assinatura") != sha(repr(c))]
+    outras = [c for c in com if not mesma_cena.vale(anterior[c["n"]].get("assinatura"), c)]
     if len(outras) <= DIRECAO_REFEITA * len(com):
         return set()
     return {c["n"] for c in outras if anterior[c["n"]].get("fala_sha") == _marca_da_fala(c)}
@@ -854,7 +858,7 @@ def escolher(avaliados: list[dict], cena: dict, usados: set, reciclados: bool = 
         do_lugar = ((geografia._nivel_do_lugar(c, cena) or 0), (c["meio"] == "video") != quer_video) if cena.get("lugar") else (0, False)
         # por último: só desempata fotos iguais em todo o resto (antes do meio, a pequena perdia para um vídeo que o plano não pediu)
         pequena = c["meio"] == "foto" and (c.get("lado") or etapa.PEQUENA_PX) < etapa.PEQUENA_PX
-        return (*do_lugar, RANK_ENCAIXE[j["encaixe"]] + usado + (longa and c["meio"] != "video"), tem_grave, parecida(c.get("dhash"), cena), usado,
+        return (*do_lugar, RANK_ENCAIXE[j["encaixe"]] + usado + (longa and c["meio"] != "video") + bool(j.get("so_titulo")), tem_grave, parecida(c.get("dhash"), cena), usado,
                 RANK_QUALIDADE[j["qualidade"]], (c["meio"] == "video") != quer_video, pequena, -float(c.get("nota_texto") or 0.0))
 
     aptos.sort(key=chave)

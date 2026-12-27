@@ -31,6 +31,7 @@ from ..producao import blocos, edicao
 from ..motion import motion_estilos, pacotes
 from ..producao.ritmo import validar as validar_ritmo
 from .sinal_de_vida import CPU_VISTA, andamento_dos_blocos, andamento_etapa, ultimo_sinal  # noqa: F401  moram lá desde 11/12 (teto de linhas deste arquivo)
+from ..producao.ritmo import ritmo_do_video
 from ..producao.roteiro import chars_por_minuto, normalizar_skills
 from .. import gavetas
 from ..util import PROGRAMA, RAIZ, ler_json
@@ -129,6 +130,7 @@ def _detalhe(pasta: Path) -> dict:
     d["relatorio"] = {"criterios": rel.get("criterios"), "duracao": rel.get("video", {}).get("duracao"), "cenas": rel.get("cenas")} if rel else None
     d["entrada"] = m.get("entrada", {})
     d["cpm"] = chars_por_minuto(d["entrada"])  # caracteres por minuto da voz do projeto (a tela estima os minutos)
+    d["ritmo_publico"] = ritmo_do_video(pasta, d["entrada"])  # o que o ritmo "Automático" usa neste vídeo (a tela mostra)
     rot = ler_json(pasta / "roteiro.json")
     d["roteiro"] = {k: rot.get(k) for k in ("titulo", "texto", "caracteres", "alvo_caracteres", "pendencias", "fontes")} if rot else None
     d["aprovacoes"] = m.get("aprovacoes", {})
@@ -403,11 +405,9 @@ def _campos(d: dict, base: dict | None = None) -> dict:
         if not GOOGLE_VOZ.fullmatch(str(vg.get("id") or "")):
             raise ValueError("Voz do Google inválida.")
         out["voz_google"] = {"id": vg["id"], "nome": str(vg.get("nome") or "")[:80]}
-    if "voz_gemini" in d:  # uma das 30 vozes prontas do Gemini
-        from ..voz.gemini import VOZES
-        if (vg := dict(d["voz_gemini"] or {})).get("id") not in VOZES:
-            raise ValueError("Voz do Gemini inválida.")
-        out["voz_gemini"] = {"id": vg["id"], "nome": vg["id"]}
+    if "voz_gemini" in d:  # uma das 30 vozes prontas do Gemini, com o sotaque e o jeito de falar
+        from ..voz.gemini_vozes import escolha
+        out["voz_gemini"] = escolha(d["voz_gemini"])
     if "legenda" in d:
         if d["legenda"] not in ("palavra", "frase", "nenhuma"):
             raise ValueError("Legenda inválida.")
@@ -625,7 +625,8 @@ def _rota_extra(metodo: str, partes: list[str], dados: dict, h) -> bool:
 # Tipo de vídeo: cada classe abre a pré-produção com o seu padrão; a pessoa muda cada campo depois.
 # Notícia: material real do assunto com edição por cima, câmera no padrão de hoje. Animação: cenas criadas do zero, câmera dinâmica.
 TIPOS_VIDEO = {
-    "noticia": {"tipos": {"video_real": 60, "imagem_real": 40}, "busca": {"origem": "real", "proporcao": "manual", "real_pct": 100}},
+    # documentário com filmagem e foto reais: a receita do documentário (mistura.RECEITA_DOCUMENTARIO, 20% em motion de tela cheia)
+    "noticia": {"tipos": {"video_real": 50, "imagem_real": 30, "motion_inteiro": 20}, "busca": {"origem": "real", "proporcao": "manual", "real_pct": 100}},
     "animacao": {"tipos": {"motion_inteiro": 60, "imagem_gerada": 40}, "busca": {"origem": "gerada", "proporcao": "manual", "real_pct": 0},
                  "camera": "dinamica"},
 }
@@ -660,7 +661,7 @@ def _novo(d: dict) -> str:
     if d.get("animado") and not entrada.get("animado"):  # sem isto nasceria um vídeo longo comum, com busca de mídia
         raise ValueError("O vídeo 100% animado não está disponível nesta instalação.")
     if entrada["formato"] != "9:16" and "ritmo" not in d:  # vídeo longo: painel de montagem com o mesmo padrão
-        from ..producao.mistura import ritmo_da_regra  # decisão de 04/11: montagem mais calma nos longos (ritmo lento, abertura 30 s)
+        from ..producao.mistura import ritmo_da_regra  # a receita do documentário (18/12), com a abertura de 30 s de 04/11
         entrada["ritmo"] = ritmo_da_regra({"formato": entrada["formato"]})
     # Shorts feitos pela interface: capricho Padrão (nível 3) e câmera dinâmica; o longo fica no
     # Rápido (os níveis 3 e 4 são só para Shorts). A tela pode mandar outro capricho (Claude PANDORA) ou câmera.
@@ -1324,16 +1325,12 @@ class Handler(BaseHTTPRequestHandler):
         projeto, nome = (q.get("projeto") or [""])[0], (q.get("nome") or [""])[0]
         tam = int(re.sub(r"\D", "", self.headers.get("Content-Length") or "") or 0)
         fila = (q.get("fila") or [""])[0]  # resposta a um pedido da fila de imagens (midia.fila_externa)
-        from .rotas_navegador import anotar_envio, drenar, recusa_envio, registrar_entrega
-        corpo, ped = None, {}
+        from .rotas_navegador import anotar_envio, drenar, pedido_da_fila, recusa_envio, registrar_entrega
+        corpo, ped, pasta = None, {}, ""
         try:
             if fila:
                 from ..midia.geracao import FILA_EXTERNA
-                arq_ped = FILA_EXTERNA / f"{fila}.json"
-                if re.fullmatch(r"[0-9a-f]{16}", fila) and not arq_ped.exists():  # a produção desistiu antes: guarda (11/12)
-                    arq_ped = FILA_EXTERNA / "atrasadas" / f"{fila}.json"
-                if not re.fullmatch(r"[0-9a-f]{16}", fila) or not arq_ped.exists():
-                    raise ValueError("pedido da fila inválido")
+                pedido_da_fila(fila)
             elif not re.fullmatch(r"[\w\-]+", projeto) or not (PASTA_PROJETOS / projeto / "projeto.json").exists():
                 raise ValueError("projeto inválido")
             if not (fila or re.fullmatch(r"cena_\d{1,4}", nome)) or not 1000 < tam <= 200 * 2**20:
@@ -1347,6 +1344,7 @@ class Handler(BaseHTTPRequestHandler):
             if ext in IMAGEM_OK and tam > 30 * 2**20:
                 raise ValueError("imagem grande demais (máximo 30 MB)")
             if fila:
+                arq_ped = pedido_da_fila(fila)  # de novo: a produção pode ter sido pausada enquanto o arquivo chegava
                 ped = ler_json(arq_ped) or {}  # lido antes de a fila apagar o pedido: o prompt vai para a galeria
                 if (ext in IMAGEM_OK) == bool(ped.get("video")):
                     raise ValueError("o pedido da fila esperava " + ("vídeo" if ext in IMAGEM_OK else "imagem"))
